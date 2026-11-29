@@ -122,9 +122,9 @@
 
 ## Section 6: 5-Viewport Homepage Component Audit (18 items)
 
-- [ ] **[LOCAL-WIP]** `CHK-079`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Dark Theme (M09-C Automation/CRM fixes implemented in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting CI & PR verification).
-- [ ] **[LOCAL-WIP]** `CHK-080`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Light Theme (M09-C Automation/CRM fixes implemented in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting CI & PR verification).
-- [ ] **[LOCAL-WIP]** `CHK-081`: Verify graphical and large text contrast compliance (minimum 3:1) in both themes (opaque dark-mode `#navbar-theme-toggle` fix `D-02` implemented in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting CI & PR verification).
+- [ ] **[LOCAL-WIP]** `CHK-079`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Dark Theme (M09-C Automation/CRM & Hero sample-shop `#c2410c` contrast fixes + Lighthouse 100/100 A11y verified locally in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting PR & CI verification).
+- [ ] **[LOCAL-WIP]** `CHK-080`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Light Theme (M09-C Automation/CRM & Hero sample-shop `#c2410c` contrast fixes + Lighthouse 100/100 A11y verified locally in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting PR & CI verification).
+- [ ] **[LOCAL-WIP]** `CHK-081`: Verify graphical and large text contrast compliance (minimum 3:1) in both themes (opaque dark-mode `#navbar-theme-toggle` fix `D-02`, Hero link accessible name, Header decorative logo `alt=""`, Store `<div role="group">`, 200% zoom, and Lighthouse 100/100 A11y + median Perf 100 verified locally in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting PR & CI verification).
 - [x] **[VERIFIED]** `CHK-082`: Homepage Component Audit at 375px (Mobile Small) in Dark Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).
 - [x] **[VERIFIED]** `CHK-083`: Homepage Component Audit at 375px (Mobile Small) in Light Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).
 - [x] **[VERIFIED]** `CHK-084`: Homepage Component Audit at 768px (Tablet) in Dark Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).

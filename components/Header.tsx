@@ -544,6 +544,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         <div id="navbar-logo-slot" className="flex items-center z-20 pointer-events-auto">
           <Link
             href="/"
+            prefetch={false}
             className="flex items-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
             aria-label="YCN Labs — home"
           >
@@ -557,7 +558,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                 {/* Dark-letter logo on light canvas */}
                 <Image
                   src="/brand/ycn-logo-light-transparent-448.png"
-                  alt="YCN Labs"
+                  alt=""
                   fill
                   priority
                   sizes="(max-width: 640px) 44px, 52px"
@@ -566,7 +567,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                 {/* White-letter logo on dark canvas */}
                 <Image
                   src="/brand/ycn-logo-dark-transparent-448.png"
-                  alt="YCN Labs"
+                  alt=""
                   fill
                   priority
                   sizes="(max-width: 640px) 44px, 52px"
@@ -660,6 +661,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                           <Link
                             key={item.href}
                             href={item.href}
+                            prefetch={false}
                             aria-current={isActive ? "page" : undefined}
                             onClick={() => setIsDesktopExpanded(false)}
                             className={`relative px-3 py-1.5 rounded-full text-xs font-medium transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] group ${
@@ -682,6 +684,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                       })}
                       <Link
                         href="/engineering"
+                        prefetch={false}
                         aria-current={pathname === "/engineering" ? "page" : undefined}
                         onClick={() => setIsDesktopExpanded(false)}
                         className={`relative px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
@@ -799,6 +802,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch={false}
                       aria-current={isActive ? "page" : undefined}
                       onClick={() => {
                         if (pathname === item.href) {
@@ -825,6 +829,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                 <div className="pt-2 border-t border-[var(--border-subtle)]/60">
                   <Link
                     href="/engineering"
+                    prefetch={false}
                     aria-current={pathname === "/engineering" ? "page" : undefined}
                     onClick={() => {
                       if (pathname === "/engineering") {

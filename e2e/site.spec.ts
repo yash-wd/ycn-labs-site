@@ -529,11 +529,12 @@ test.describe("Integrated Homepage Hero & Six-Mode Showroom", () => {
 
     const panel = page.locator("#panel-store");
 
-    // 1. Test all four category filters scoped to category navigation group
-    const filterAll = panel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="All"]');
-    const filterPlumbing = panel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="Plumbing"]');
-    const filterElectrical = panel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="Electrical"]');
-    const filterTools = panel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="Tools and paint"]');
+    // 1. Test all four category filters scoped to category group
+    const categoryGroup = panel.getByRole("group", { name: "Shop category" });
+    const filterAll = categoryGroup.getByRole("button", { name: "All", exact: true });
+    const filterPlumbing = categoryGroup.getByRole("button", { name: "Plumbing", exact: true });
+    const filterElectrical = categoryGroup.getByRole("button", { name: "Electrical", exact: true });
+    const filterTools = categoryGroup.getByRole("button", { name: "Tools and paint", exact: true });
 
     // Plumbing: Basin tap, Pipe tape pack (2 items)
     await filterPlumbing.click();

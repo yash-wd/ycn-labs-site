@@ -16,10 +16,10 @@ export function HeroSection() {
             We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.
           </p>
           <div className={styles.ctas}>
-            <Link className={`${styles.btn} ${styles.btnPrimary}`} href="/contact">
+            <Link className={`${styles.btn} ${styles.btnPrimary}`} href="/contact" prefetch={false}>
               Start a Project <span aria-hidden="true">↗</span>
             </Link>
-            <Link className={styles.btn} href="/what-we-solve">
+            <Link className={styles.btn} href="/what-we-solve" prefetch={false}>
               See what we solve <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -32,7 +32,6 @@ export function HeroSection() {
         <a
           className={styles.heroPreview}
           href="#showroom"
-          aria-label="Example shop on a laptop and a phone. See the interactive examples below."
         >
           <HeroDeviceVisual />
         </a>
