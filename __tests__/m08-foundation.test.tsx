@@ -53,8 +53,12 @@ describe('M08-A Foundation: Component & Integrity Verification', () => {
     });
 
     it('wraps the device visual in an accessible link to the showroom', () => {
-      expect(html).toContain(
-        'aria-label="Example shop on a laptop and a phone. See the interactive examples below."'
+      const previewLink = html.match(/<a[^>]*heroPreview[^>]*>/);
+      expect(previewLink).not.toBeNull();
+      expect(previewLink?.[0]).toContain('href="#showroom"');
+      expect(previewLink?.[0]).not.toContain('aria-label=');
+      expect(html).toMatch(
+        /<a[^>]*heroPreview[^>]*>[\s\S]*Example shop on a laptop and a phone\. See the interactive examples below\.[\s\S]*Example shop\. Not a real business or client\./
       );
     });
   });

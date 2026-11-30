@@ -325,7 +325,7 @@ export function ExampleStore({ isActive = true }: ExampleStoreProps = {}) {
               </section>
 
               {/* Category Filter */}
-              <nav className={styles.storeFilter} role="group" aria-label="Shop category">
+              <div className={styles.storeFilter} role="group" aria-label="Shop category">
                 {STORE_CATEGORIES.map((cat) => (
                   <button
                     key={cat}
@@ -342,7 +342,7 @@ export function ExampleStore({ isActive = true }: ExampleStoreProps = {}) {
                     {cat}
                   </button>
                 ))}
-              </nav>
+              </div>
 
               {/* Inline Product Detail (if selected) */}
               {selectedProduct && (

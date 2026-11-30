@@ -536,7 +536,8 @@ test.describe('M08-B Showroom Demos Verification', () => {
     await expect(panel.locator('button[data-action="store-cart"]')).toContainText('Cart (0)');
 
     // 1. Category Filtering
-    const plumbingFilter = panel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="Plumbing"]');
+    const categoryGroup = panel.getByRole('group', { name: 'Shop category' });
+    const plumbingFilter = categoryGroup.getByRole('button', { name: 'Plumbing', exact: true });
     await plumbingFilter.click();
     await expect(plumbingFilter).toHaveAttribute('aria-pressed', 'true');
     // Only Basin tap and Pipe tape pack should be visible
@@ -546,7 +547,7 @@ test.describe('M08-B Showroom Demos Verification', () => {
     await expect(visibleCards.nth(1)).toContainText('Pipe tape pack');
 
     // Reset filter to All
-    const allFilter = panel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="All"]');
+    const allFilter = categoryGroup.getByRole('button', { name: 'All', exact: true });
     await allFilter.click();
     await expect(visibleCards).toHaveCount(6);
 
@@ -881,9 +882,10 @@ function getContrastRatio(rgb1: [number, number, number], rgb2: [number, number,
       await expect(storePanel).toBeVisible();
 
       // Sequential Category Filter Selection & Contrast Verification
+      const storeCategoryGroup = storePanel.getByRole('group', { name: 'Shop category' });
       const categories = ['All', 'Plumbing', 'Electrical', 'Tools and paint'] as const;
       for (const cat of categories) {
-        const catBtn = storePanel.locator(`nav[role="group"] button[data-action="store-filter"][data-filter="${cat}"]`);
+        const catBtn = storeCategoryGroup.getByRole('button', { name: cat, exact: true });
         await catBtn.click();
 
         // Selected button: white text on dark navy, contrast >= 4.5:1
@@ -898,7 +900,7 @@ function getContrastRatio(rgb1: [number, number, number], rgb2: [number, number,
         // All other categories: readable inactive style, contrast >= 4.5:1
         for (const otherCat of categories) {
           if (otherCat === cat) continue;
-          const otherBtn = storePanel.locator(`nav[role="group"] button[data-action="store-filter"][data-filter="${otherCat}"]`);
+          const otherBtn = storeCategoryGroup.getByRole('button', { name: otherCat, exact: true });
           const otherStyles = await otherBtn.evaluate((el) => {
             const s = window.getComputedStyle(el);
             return { color: s.color, bg: s.backgroundColor };
@@ -910,7 +912,7 @@ function getContrastRatio(rgb1: [number, number, number], rgb2: [number, number,
       }
 
       // Test hover on an inactive category filter
-      const inactiveFilter = storePanel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="Plumbing"]');
+      const inactiveFilter = storeCategoryGroup.getByRole('button', { name: 'Plumbing', exact: true });
       await inactiveFilter.hover();
       const hoverFilterStyles = await inactiveFilter.evaluate((el) => {
         const s = window.getComputedStyle(el);
@@ -938,7 +940,7 @@ function getContrastRatio(rgb1: [number, number, number], rgb2: [number, number,
       expect(cartHoverRatio).toBeGreaterThanOrEqual(4.5);
 
       // Reset filter to 'All' so that all products including 'tap' are visible
-      await storePanel.locator('nav[role="group"] button[data-action="store-filter"][data-filter="All"]').click();
+      await storeCategoryGroup.getByRole('button', { name: 'All', exact: true }).click();
 
       // Product "Add to cart" primary button (default and hover)
       const addBtn = storePanel.locator('button[data-action="store-add"][data-id="tap"]');
