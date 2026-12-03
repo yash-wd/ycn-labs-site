@@ -5,10 +5,13 @@ import sitemap from "@/app/sitemap";
 describe("Post-Merge SEO: robots.ts & sitemap.ts fail-safe behavior", () => {
   const originalSiteEnv = process.env.NEXT_PUBLIC_SITE_ENV;
   const originalEnv = process.env.NEXT_PUBLIC_ENV;
+  const originalNodeEnv = process.env.NODE_ENV;
+  const envMutable = process.env as Record<string, string | undefined>;
 
   beforeEach(() => {
     delete process.env.NEXT_PUBLIC_SITE_ENV;
     delete process.env.NEXT_PUBLIC_ENV;
+    envMutable.NODE_ENV = originalNodeEnv;
   });
 
   afterEach(() => {
@@ -22,6 +25,7 @@ describe("Post-Merge SEO: robots.ts & sitemap.ts fail-safe behavior", () => {
     } else {
       delete process.env.NEXT_PUBLIC_ENV;
     }
+    envMutable.NODE_ENV = originalNodeEnv;
   });
 
   describe("Non-production / Staging / Unset Environment (Fail-Safe)", () => {
@@ -50,14 +54,25 @@ describe("Post-Merge SEO: robots.ts & sitemap.ts fail-safe behavior", () => {
     it("does not expose /blog or approved articles in sitemap under legacy NEXT_PUBLIC_ENV fallback alone", () => {
       delete process.env.NEXT_PUBLIC_SITE_ENV;
       process.env.NEXT_PUBLIC_ENV = "production";
+      envMutable.NODE_ENV = "production";
       const urls = sitemap().map((e) => e.url);
+      expect(urls).not.toContain("https://ycnlabs.com/blog");
+      expect(urls).not.toContain("https://ycnlabs.com/blog/before-you-rebuild-your-business-website");
+    });
+
+    it("does not expose /blog or approved articles in sitemap when NODE_ENV=development even if NEXT_PUBLIC_SITE_ENV=production", () => {
+      envMutable.NODE_ENV = "development";
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      const urls = sitemap().map((e) => e.url);
+      expect(urls).toContain("https://ycnlabs.com");
       expect(urls).not.toContain("https://ycnlabs.com/blog");
       expect(urls).not.toContain("https://ycnlabs.com/blog/before-you-rebuild-your-business-website");
     });
   });
 
-  describe("Explicit Production Environment (NEXT_PUBLIC_SITE_ENV=production)", () => {
+  describe("Explicit Production Environment (NODE_ENV=production & NEXT_PUBLIC_SITE_ENV=production)", () => {
     beforeEach(() => {
+      envMutable.NODE_ENV = "production";
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
     });
 

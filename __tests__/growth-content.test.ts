@@ -132,10 +132,25 @@ describe('YCN editorial safety and correctness', () => {
       expect(getPublishedArticle(slug)).toBeUndefined();
     }
 
-    // Blog indexability requires explicit NEXT_PUBLIC_SITE_ENV=production and no active preview
-    expect(isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_SITE_ENV: 'production' }))).toBe(true);
-    expect(isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_ENV: 'production' }))).toBe(false);
-    expect(isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_SITE_ENV: 'staging' }))).toBe(false);
+    // Blog indexability requires both NODE_ENV=production and explicit NEXT_PUBLIC_SITE_ENV=production with no active preview
+    expect(
+      isProductionBlogIndexable(devEnv({ NODE_ENV: 'production', NEXT_PUBLIC_SITE_ENV: 'production' }))
+    ).toBe(true);
+    expect(
+      isProductionBlogIndexable(devEnv({ NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'production' }))
+    ).toBe(false);
+    expect(
+      isProductionBlogIndexable(devEnv({ NODE_ENV: 'test', NEXT_PUBLIC_SITE_ENV: 'production' }))
+    ).toBe(false);
+    expect(
+      isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_SITE_ENV: 'production' }))
+    ).toBe(false);
+    expect(
+      isProductionBlogIndexable(devEnv({ NODE_ENV: 'production', NEXT_PUBLIC_ENV: 'production' }))
+    ).toBe(false);
+    expect(
+      isProductionBlogIndexable(devEnv({ NODE_ENV: 'production', NEXT_PUBLIC_SITE_ENV: 'staging' }))
+    ).toBe(false);
     expect(isProductionBlogIndexable(devEnv({}))).toBe(false);
     expect(
       isProductionBlogIndexable(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development' }))

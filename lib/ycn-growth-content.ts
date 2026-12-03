@@ -204,11 +204,16 @@ export function isEditorialPreviewEnabled(env: NodeJS.ProcessEnv = process.env):
 }
 
 /**
- * Blog pages and blog sitemap URLs are indexable only when NEXT_PUBLIC_SITE_ENV is explicitly
- * 'production' (never via legacy NEXT_PUBLIC_ENV fallback alone) and editorial preview is inactive.
+ * Blog pages and blog sitemap URLs are indexable only when NODE_ENV === 'production',
+ * NEXT_PUBLIC_SITE_ENV is explicitly 'production' (never via legacy NEXT_PUBLIC_ENV
+ * fallback alone), and editorial preview is inactive.
  */
 export function isProductionBlogIndexable(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.NEXT_PUBLIC_SITE_ENV === 'production' && !isEditorialPreviewEnabled(env);
+  return (
+    env.NODE_ENV === 'production' &&
+    env.NEXT_PUBLIC_SITE_ENV === 'production' &&
+    !isEditorialPreviewEnabled(env)
+  );
 }
 
 export const EDITORIAL_PREVIEW = isEditorialPreviewEnabled();

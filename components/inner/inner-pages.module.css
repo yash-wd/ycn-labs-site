@@ -237,32 +237,31 @@
   min-height: 44px;
   max-width: 100%;
   margin-top: 8px;
-  color: var(--action-blue, #0470B4);
+  color: var(--link-text, #0470B4);
   font-size: 0.9rem;
   font-weight: 650;
   line-height: 1.4;
   text-decoration: underline;
   text-underline-offset: 4px;
   overflow-wrap: anywhere;
-  transition: opacity 0.15s ease;
 }
 
 :global(.dark) .situationGuideLink {
-  color: var(--action-blue, #02C1F7);
+  color: var(--link-text, #7DD3FC);
 }
 
 .situationGuideLink:hover {
-  opacity: 0.85;
+  text-decoration-thickness: 2px;
 }
 
 .situationGuideLink:focus-visible {
-  outline: 3px solid var(--action-blue, #0470B4);
+  outline: 3px solid var(--focus-ring, #0470B4);
   outline-offset: 3px;
   border-radius: 4px;
 }
 
 :global(.dark) .situationGuideLink:focus-visible {
-  outline-color: var(--action-blue, #02C1F7);
+  outline-color: var(--focus-ring, #8BD4FF);
 }
 
 /* 3. Decision Triad (What We Solve comparison) */

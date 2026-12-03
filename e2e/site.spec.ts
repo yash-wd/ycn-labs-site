@@ -1243,9 +1243,15 @@ test.describe("contact page (API mocked)", () => {
     await expect(guide.page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await guide.ctx.close();
 
-    const draft = await open(browser, "/blog/from-whatsapp-enquiries-to-a-clear-workflow");
-    expect(draft.status).toBe(404);
-    await draft.ctx.close();
+    for (const draftSlug of [
+      "from-whatsapp-enquiries-to-a-clear-workflow",
+      "does-your-business-need-a-website-or-web-app",
+      "questions-before-hiring-a-website-developer",
+    ]) {
+      const draft = await open(browser, `/blog/${draftSlug}`);
+      expect(draft.status, draftSlug).toBe(404);
+      await draft.ctx.close();
+    }
   });
 
   test("@preview in non-production preview mode, displays preview notice and disables submit button", async ({ browser }) => {
@@ -1413,9 +1419,10 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
   });
 
   test("M10-B approved /blog index and first guide metadata, JSON-LD, byline, lists, and draft isolation", async ({ browser }) => {
-    // 1. /blog index lists only the single approved guide
+    // 1. /blog index lists only the single approved guide and is indexable in explicit production
     const index = await open(browser, "/blog");
     expect(index.status).toBe(200);
+    await expect(index.page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
     await expect(index.page.locator("main article, main a[href^='/blog/']")).toHaveCount(1);
     await expect(index.page.getByText("Before you rebuild your website, check these six things")).toBeVisible();
     await expect(index.page.getByText("When customer requests live in WhatsApp")).toHaveCount(0);
@@ -1426,6 +1433,7 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
     // 2. Approved first guide article page
     const guide = await open(browser, "/blog/before-you-rebuild-your-business-website");
     expect(guide.status).toBe(200);
+    await expect(guide.page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
     await expect(guide.page.locator("h1")).toHaveCount(1);
     await expect(guide.page.locator("h1")).toHaveText("Before you rebuild your website, check these six things");
     await expect(guide.page).toHaveTitle("Before you rebuild your website: 6 things to check | YCN Labs");
