@@ -48,11 +48,6 @@ export default function BlogPage() {
           <p>If customers cannot understand your offer, begin with the website guides. If your team is losing track of requests, look at business workflows. If you are choosing someone to build software, read the project-planning guides.</p>
           <p>Already have a specific problem? <Link className={styles.textLink} href="/contact">Tell us what is difficult today</Link>.</p>
         </details>
-        <section className={styles.section} aria-labelledby="learning-more">
-          <h2 id="learning-more" className={styles.h2}>Prefer to watch an explanation?</h2>
-          <p className={styles.lede}>Our media gallery will collect short, original lessons and screen walkthroughs. Full videos will link to our verified YouTube or Instagram posts.</p>
-          <Link className={styles.textLink} href="/gallery">Visit the learning gallery ↗</Link>
-        </section>
       </div>
     </div>
   );

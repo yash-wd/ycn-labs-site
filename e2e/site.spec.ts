@@ -1428,7 +1428,19 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
     await expect(index.page.getByText("When customer requests live in WhatsApp")).toHaveCount(0);
     await expect(index.page.getByText("Do you need a website, a web app, or both?")).toHaveCount(0);
     await expect(index.page.getByText("Seven questions to ask before hiring someone")).toHaveCount(0);
+    await expect(index.page.locator("main").getByText("Prefer to watch an explanation?")).toHaveCount(0);
+    await expect(index.page.locator("main").getByText(/verified YouTube or Instagram/i)).toHaveCount(0);
+    await expect(index.page.locator("main").getByText("Visit the learning gallery")).toHaveCount(0);
+    await expect(index.page.locator('main a[href="/gallery"]')).toHaveCount(0);
+    const sitemapRes = await index.page.request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+    expect(await sitemapRes.text()).not.toContain("/gallery");
     await index.ctx.close();
+
+    const gallery = await open(browser, "/gallery");
+    expect(gallery.status).toBe(200);
+    await expect(gallery.page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
+    await gallery.ctx.close();
 
     // 2. Approved first guide article page
     const guide = await open(browser, "/blog/before-you-rebuild-your-business-website");
