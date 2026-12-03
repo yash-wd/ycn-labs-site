@@ -43,15 +43,59 @@ describe("Homepage R2 Candidate: Exact Copy & Integrity Verification", () => {
     expect(html).toContain("Explore interactive examples ↓");
   });
 
-  it("contains all three service offerings with approved concise benefits", () => {
+  it("renders exactly six equal service offerings in #what-we-build with approved concise benefits and /contact links", () => {
     expect(html).toContain("Clear for your customers.");
     expect(html).toContain("Useful for your team.");
-    expect(html).toContain("Make a strong first impression.");
-    expect(html).toContain("A clear, fast website: what you offer, where you are, how to reach you.");
-    expect(html).toContain("Bring the work together.");
-    expect(html).toContain("Orders, bookings and requests on one screen, with a name against each.");
-    expect(html).toContain("Less copying. More doing.");
-    expect(html).toContain("When a form comes in, the sheet updates and the right person is told.");
+    expect(html).toContain("Need support after launch? We also offer maintenance under an agreed scope.");
+
+    const buildStart = html.indexOf('id="what-we-build"');
+    const buildEnd = html.indexOf('id="how-it-works"');
+    expect(buildStart).toBeGreaterThan(-1);
+    expect(buildEnd).toBeGreaterThan(buildStart);
+    const buildHtml = html.slice(buildStart, buildEnd);
+
+    const cards = Array.from(buildHtml.matchAll(/<a([^>]*class="ycnr-offer"[^>]*)>([\s\S]*?)<\/a>/g));
+    expect(cards).toHaveLength(6);
+
+    const expected = [
+      {
+        num: "01 / BUSINESS WEBSITES",
+        headline: "Make a strong first impression.",
+        body: "A clear, fast website: what you offer, where you are, how to reach you.",
+      },
+      {
+        num: "02 / WEB APPLICATIONS",
+        headline: "Bring the work together.",
+        body: "Orders, bookings and requests on one screen, with a name against each.",
+      },
+      {
+        num: "03 / AUTOMATION",
+        headline: "Less copying. More doing.",
+        body: "When a form comes in, the sheet updates and the right person is told.",
+      },
+      {
+        num: "04 / CRM &amp; ADMIN",
+        headline: "Know where each customer stands.",
+        body: "Every enquiry in one list, with its status and who is handling it.",
+      },
+      {
+        num: "05 / ONLINE STORES",
+        headline: "Let customers order on their own.",
+        body: "Customers browse products, fill a cart and place an order.",
+      },
+      {
+        num: "06 / LEARNING PLATFORMS",
+        headline: "See who has finished what.",
+        body: "Students follow lessons at their own pace and see their progress.",
+      },
+    ];
+
+    cards.forEach((m, idx) => {
+      expect(m[1]).toContain('href="/contact"');
+      expect(m[2]).toContain(expected[idx].num);
+      expect(m[2]).toContain(expected[idx].headline);
+      expect(m[2]).toContain(expected[idx].body);
+    });
   });
 
   it("renders the transparent 3-step delivery process with scope in rupees", () => {

@@ -9,8 +9,11 @@ import {
   CheckCircle2,
   Circle,
   Globe,
+  GraduationCap,
   LayoutDashboard,
+  PanelLeft,
   RotateCcw,
+  ShoppingBag,
   Smartphone,
   Workflow,
 } from "lucide-react";
@@ -505,33 +508,75 @@ export function HomepageR2() {
           </div>
           <div className="ycnr-offers">
             <Link className="ycnr-offer" href="/contact">
-              <span className="ycnr-offer-num">01 / BUSINESS WEBSITES</span>
-              <span className="ycnr-offer-icon" aria-hidden="true">
-                <Globe size={24} strokeWidth={1.8} />
-              </span>
+              <div className="ycnr-offer-top">
+                <span className="ycnr-offer-num">01 / BUSINESS WEBSITES</span>
+                <span className="ycnr-offer-icon" aria-hidden="true">
+                  <Globe size={24} strokeWidth={1.8} />
+                </span>
+              </div>
               <h3>Make a strong first impression.</h3>
               <p>
                 A clear, fast website: what you offer, where you are, how to reach you.
               </p>
             </Link>
             <Link className="ycnr-offer" href="/contact">
-              <span className="ycnr-offer-num">02 / WEB APPLICATIONS</span>
-              <span className="ycnr-offer-icon" aria-hidden="true">
-                <LayoutDashboard size={24} strokeWidth={1.8} />
-              </span>
+              <div className="ycnr-offer-top">
+                <span className="ycnr-offer-num">02 / WEB APPLICATIONS</span>
+                <span className="ycnr-offer-icon" aria-hidden="true">
+                  <LayoutDashboard size={24} strokeWidth={1.8} />
+                </span>
+              </div>
               <h3>Bring the work together.</h3>
               <p>
                 Orders, bookings and requests on one screen, with a name against each.
               </p>
             </Link>
             <Link className="ycnr-offer" href="/contact">
-              <span className="ycnr-offer-num">03 / AUTOMATION</span>
-              <span className="ycnr-offer-icon" aria-hidden="true">
-                <Workflow size={24} strokeWidth={1.8} />
-              </span>
+              <div className="ycnr-offer-top">
+                <span className="ycnr-offer-num">03 / AUTOMATION</span>
+                <span className="ycnr-offer-icon" aria-hidden="true">
+                  <Workflow size={24} strokeWidth={1.8} />
+                </span>
+              </div>
               <h3>Less copying. More doing.</h3>
               <p>
                 When a form comes in, the sheet updates and the right person is told.
+              </p>
+            </Link>
+            <Link className="ycnr-offer" href="/contact">
+              <div className="ycnr-offer-top">
+                <span className="ycnr-offer-num">04 / CRM &amp; ADMIN</span>
+                <span className="ycnr-offer-icon" aria-hidden="true">
+                  <PanelLeft size={24} strokeWidth={1.8} />
+                </span>
+              </div>
+              <h3>Know where each customer stands.</h3>
+              <p>
+                Every enquiry in one list, with its status and who is handling it.
+              </p>
+            </Link>
+            <Link className="ycnr-offer" href="/contact">
+              <div className="ycnr-offer-top">
+                <span className="ycnr-offer-num">05 / ONLINE STORES</span>
+                <span className="ycnr-offer-icon" aria-hidden="true">
+                  <ShoppingBag size={24} strokeWidth={1.8} />
+                </span>
+              </div>
+              <h3>Let customers order on their own.</h3>
+              <p>
+                Customers browse products, fill a cart and place an order.
+              </p>
+            </Link>
+            <Link className="ycnr-offer" href="/contact">
+              <div className="ycnr-offer-top">
+                <span className="ycnr-offer-num">06 / LEARNING PLATFORMS</span>
+                <span className="ycnr-offer-icon" aria-hidden="true">
+                  <GraduationCap size={24} strokeWidth={1.8} />
+                </span>
+              </div>
+              <h3>See who has finished what.</h3>
+              <p>
+                Students follow lessons at their own pace and see their progress.
               </p>
             </Link>
           </div>

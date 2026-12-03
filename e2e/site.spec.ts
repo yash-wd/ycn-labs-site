@@ -909,6 +909,100 @@ test.describe("Integrated Homepage Hero & Six-Mode Showroom", () => {
       await ctx.close();
     }
   });
+
+  test("M10-A #what-we-build six service cards: exact copy, /contact links, equal widths, and 3/2/1 responsive grid", async ({ browser }) => {
+    const expectedCards = [
+      {
+        num: "01 / BUSINESS WEBSITES",
+        headline: "Make a strong first impression.",
+        body: "A clear, fast website: what you offer, where you are, how to reach you.",
+      },
+      {
+        num: "02 / WEB APPLICATIONS",
+        headline: "Bring the work together.",
+        body: "Orders, bookings and requests on one screen, with a name against each.",
+      },
+      {
+        num: "03 / AUTOMATION",
+        headline: "Less copying. More doing.",
+        body: "When a form comes in, the sheet updates and the right person is told.",
+      },
+      {
+        num: "04 / CRM & ADMIN",
+        headline: "Know where each customer stands.",
+        body: "Every enquiry in one list, with its status and who is handling it.",
+      },
+      {
+        num: "05 / ONLINE STORES",
+        headline: "Let customers order on their own.",
+        body: "Customers browse products, fill a cart and place an order.",
+      },
+      {
+        num: "06 / LEARNING PLATFORMS",
+        headline: "See who has finished what.",
+        body: "Students follow lessons at their own pace and see their progress.",
+      },
+    ];
+
+    for (const [width, expectedCols] of [
+      [1440, 3],
+      [768, 2],
+      [375, 1],
+    ] as const) {
+      const { ctx, page } = await open(browser, "/", { width, height: 900 });
+      const section = page.locator("#what-we-build");
+      const links = section.locator("a.ycnr-offer");
+      await expect(links).toHaveCount(6);
+
+      const layout = await page.evaluate(() => {
+        const sec = document.getElementById("what-we-build");
+        if (!sec) return null;
+        const offers = Array.from(sec.querySelectorAll<HTMLAnchorElement>("a.ycnr-offer"));
+        const rects = offers.map((el) => {
+          const r = el.getBoundingClientRect();
+          const num = el.querySelector(".ycnr-offer-num")?.getBoundingClientRect();
+          const icon = el.querySelector(".ycnr-offer-icon")?.getBoundingClientRect();
+          const overlap = Boolean(
+            num && icon && num.right > icon.left && num.bottom > icon.top && num.left < icon.right && num.top < icon.bottom
+          );
+          return {
+            href: el.getAttribute("href"),
+            numText: el.querySelector(".ycnr-offer-num")?.textContent?.trim() ?? "",
+            h3Text: el.querySelector("h3")?.textContent?.trim() ?? "",
+            pText: el.querySelector("p")?.textContent?.trim() ?? "",
+            width: Math.round(r.width),
+            top: Math.round(r.top),
+            overlap,
+          };
+        });
+        return {
+          overflow: document.documentElement.scrollWidth > window.innerWidth,
+          rects,
+        };
+      });
+
+      expect(layout).not.toBeNull();
+      expect(layout!.overflow).toBe(false);
+      expect(layout!.rects).toHaveLength(6);
+
+      const widths = layout!.rects.map((r) => r.width);
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(2);
+
+      // Verify row count matches 3 / 2 / 1 columns
+      const uniqueRows = new Set(layout!.rects.map((r) => Math.round(r.top / 10)));
+      expect(uniqueRows.size).toBe(6 / expectedCols);
+
+      layout!.rects.forEach((card, idx) => {
+        expect(card.href).toBe("/contact");
+        expect(card.numText).toBe(expectedCards[idx].num);
+        expect(card.h3Text).toBe(expectedCards[idx].headline);
+        expect(card.pText).toBe(expectedCards[idx].body);
+        expect(card.overlap).toBe(false);
+      });
+
+      await ctx.close();
+    }
+  });
 });
 
 test.describe("Work portfolio and case studies", () => {
@@ -982,23 +1076,47 @@ test.describe("inner pages integrity & accessibility", () => {
     }
   });
 
-  test("SituationExplorer: keyboard operability and announced state toggle", async ({ browser }) => {
+  test("SituationExplorer: eight situations, metadata, accessible names, keyboard and selection toggle", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/what-we-solve");
-    const firstToggle = page.locator('button[aria-label*="Highlight situation 01"]').first();
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      "Pick the business problem that sounds familiar. We build websites, web apps, automation, admin systems, online stores and learning platforms."
+    );
+
+    const region = page.getByRole("region", { name: "Eight common business situations" });
+    await expect(region).toBeVisible();
+    await expect(region.locator("article")).toHaveCount(8);
+    await expect(region).toContainText("We check what a first-time visitor sees and how many steps an enquiry takes.");
+    await expect(region).not.toContainText("We check what a first-time visitor sees and how many steps an enquiry takes. A rebuild is the last option, not the first.");
+    await expect(region).toContainText("07 / ONLINE STORE");
+    await expect(region).toContainText("Customers order on WhatsApp, and we copy every order by hand.");
+    await expect(region).toContainText("08 / LEARNING PLATFORM");
+    await expect(region).toContainText("We share lessons on WhatsApp and lose track of who has finished what.");
+
+    const firstToggle = region.getByRole("button", { name: /Select situation 01:/ });
+    const seventhToggle = region.getByRole("button", { name: /Select situation 07:/ });
     await expect(firstToggle).toBeVisible();
     await expect(firstToggle).toHaveAttribute("aria-pressed", "false");
     await expect(firstToggle).toContainText("Select");
 
-    // Keyboard activation with Enter
+    // Keyboard activation with Enter selects card 01 and updates accessible name
     await firstToggle.focus();
     await page.keyboard.press("Enter");
-    await expect(firstToggle).toHaveAttribute("aria-pressed", "true");
-    await expect(firstToggle).toContainText("Selected");
+    const firstSelected = region.getByRole("button", { name: /Selected situation 01:/ });
+    await expect(firstSelected).toHaveAttribute("aria-pressed", "true");
+    await expect(firstSelected).toContainText("Selected");
 
-    // Toggle off with Space
+    // Selecting card 07 switches active selection off card 01
+    await seventhToggle.focus();
     await page.keyboard.press("Space");
-    await expect(firstToggle).toHaveAttribute("aria-pressed", "false");
-    await expect(firstToggle).toContainText("Select");
+    const seventhSelected = region.getByRole("button", { name: /Selected situation 07:/ });
+    await expect(seventhSelected).toHaveAttribute("aria-pressed", "true");
+    await expect(region.getByRole("button", { name: /Select situation 01:/ })).toHaveAttribute("aria-pressed", "false");
+
+    // Toggle card 07 off with Space
+    await page.keyboard.press("Space");
+    await expect(seventhToggle).toHaveAttribute("aria-pressed", "false");
+    await expect(seventhToggle).toContainText("Select");
     await ctx.close();
   });
 
@@ -1034,14 +1152,23 @@ test.describe("inner pages integrity & accessibility", () => {
       await hww.ctx.close();
 
       const wws = await open(browser, "/what-we-solve", { width, height: 900 });
-      const btnHeights = await wws.page.evaluate(() =>
-        Array.from(document.querySelectorAll('button[aria-label*="Highlight situation"]')).map((el) =>
-          el.getBoundingClientRect().height
-        )
-      );
-      expect(btnHeights.length).toBeGreaterThan(0);
-      for (const h of btnHeights) {
-        expect(h).toBeGreaterThanOrEqual(44);
+      const btnMetrics = await wws.page.evaluate(() => {
+        const reg = document.querySelector('[role="region"][aria-label="Eight common business situations"]');
+        if (!reg) return [];
+        return Array.from(reg.querySelectorAll("button")).map((el) => {
+          const btn = el.getBoundingClientRect();
+          const num = el.parentElement?.querySelector("span")?.getBoundingClientRect();
+          const overlap = Boolean(
+            num && num.right > btn.left && num.bottom > btn.top && num.left < btn.right && num.top < btn.bottom
+          );
+          return { height: btn.height, ariaLabel: el.getAttribute("aria-label") ?? "", overlap };
+        });
+      });
+      expect(btnMetrics).toHaveLength(8);
+      for (const m of btnMetrics) {
+        expect(m.height).toBeGreaterThanOrEqual(44);
+        expect(m.ariaLabel.startsWith("Select situation ")).toBe(true);
+        expect(m.overlap).toBe(false);
       }
       expect(await wws.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await wws.ctx.close();
@@ -1220,12 +1347,18 @@ test.describe("contact page (API mocked)", () => {
   });
 });
 
-test.describe("M08 preview route isolation", () => {
+test.describe("M08 preview and unpublished editorial route isolation", () => {
   test("/m08-preview returns HTTP 404 in production environment", async ({ browser }) => {
     const { ctx, page, status } = await open(browser, "/m08-preview");
     expect(status).toBe(404);
     await expect(page.locator("h1")).toContainText("This path does not go anywhere.");
     await expect(page.getByText("404 Not Found")).toBeVisible();
+    await ctx.close();
+  });
+
+  test("unpublished draft blog article returns HTTP 404 when editorial preview is disabled", async ({ browser }) => {
+    const { ctx, status } = await open(browser, "/blog/before-you-rebuild-your-business-website");
+    expect(status).toBe(404);
     await ctx.close();
   });
 });

@@ -62,7 +62,7 @@
 /* 2. Situations / Grid */
 .situationGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 20px;
   margin-top: 36px;
 }
@@ -75,6 +75,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
   transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -94,12 +95,21 @@
   box-shadow: 0 16px 40px -20px rgba(2, 193, 247, 0.2);
 }
 
+.situationTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 .situationNum {
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--action-blue, #0470B4);
-  margin-bottom: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 :global(.dark) .situationNum {
@@ -107,6 +117,7 @@
 }
 
 .situationToggleBtn {
+  flex: none;
   background: transparent;
   color: var(--action-blue, #0470B4);
   border: 1px solid var(--action-blue, #0470B4);

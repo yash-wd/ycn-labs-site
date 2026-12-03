@@ -13,6 +13,36 @@
 
 ---
 
+## CURRENT STATUS — 3 December 2026 (read this first)
+
+This block supersedes older current-status blocks below without erasing their historical records.
+
+- **Milestone M09 (`YCN-M09-C-INTEGRATED-A11Y-PERF-01` — PR #52) Accepted & Merged into `main` on 30 November 2026; site remains unlaunched.**
+  - **Reviewed Source Head:** `af87e7d65f985ed763bf3ce670fff5be0b496744`.
+  - **Owner-Authorized Merge Commit:** `1f7a5bbc749e06338c831934452e5ff13f760978` (Merged Tree SHA: `db9161ee55937a7432ff88316661d63e87fc62d2`).
+  - **GitHub CI Verification:** Post-merge Quality CI run `46377002550` (`SUCCESS`) and post-merge Gitleaks run `46377002538` (`SUCCESS`).
+  - **Independent Reviews & Owner Acceptance:** Seat #2 final technical review PASS, Seat #4 visual gate PASS (carrying two low non-blocking watchpoints for M14: `#C2410C` hero shop view and dark theme toggle over white demo panel), Seat #5 independent technical gate PASS, Owner acceptance received.
+  - **Preserved Lighthouse Evidence Distinctions (Not a Controlled Before/After Experiment or Full WCAG Certification):**
+    - *Historical Owner Chrome DevTools baseline runs (`Lighthouse 13.5.0 / Chromium 158`):* initial run Performance `69`, Accessibility `92`, Best Practices `96`, SEO `100` (with extension/storage warnings); clean Owner baseline run Performance `91`, Accessibility `97`, Best Practices `100`, SEO `100`.
+    - *Final builder CLI runs (`Lighthouse 13.6.0 / HeadlessChrome 149`):* 3 clean mobile runs all `100/100/100/100` (Median Performance `100`, `LCP` ~`1.211s`, `CLS` `0`). Evidence archive `m09-c-evidence-af87e7d.zip` (SHA-256 `4f9bf3781e4bd0db7cfae7ba5270826eb7f98a7f953ae898884a2eaa8c525447`) preserved privately outside GitHub.
+  - **Zoom & Historical Scope Deviation Records:**
+    - *Zoom distinction:* Builder verified equivalent 200% viewport geometry (`640x360` and `720x450` at 2× DPR); Owner separately confirmed conventional Chrome 200% browser zoom PASS.
+    - *Prospective retention (not retrospective authorization):* Owner accepted retaining `#C2410C` hero shop contrast, `Header.tsx` `prefetch={false}`, and `__tests__/m08-foundation.test.tsx` allowlist substitution on `af87e7d`. Deferred `D-06` hero wrapping and header/footer logo geometry were NOT changed.
+  - **Milestone M09:** `[VERIFIED]`.
+
+- **Active Task: `YCN-M10-A-CONTENT-ALIGNMENT-01` (Milestone M10-A: Homepage Six-Card Service Alignment, What We Solve Expansion, First Guide Refinements & M09 Reconciliation).**
+  - **Branch:** `wip/YCN-M10-A-CONTENT-ALIGNMENT-01` (branched from `1f7a5bbc749e06338c831934452e5ff13f760978`).
+  - **Approved Reference:** `YCN_M10A_Content_Review_Candidate_01.html` (`26,208` bytes, SHA-256 `2a563f5412eac761d2edad5ac426e63db1ff77f6c80047a7d6a380b8448257c1`, approved `M10-A COPY AND DEMO PASS`).
+  - **Status:** `[LOCAL-WIP]` Expanded `#what-we-build` in `components/r2/HomepageR2.tsx` & `app/ycn-r2.css` to 6 equal-width cards (`3 / 2 / 1` columns) with flex label/icon header; expanded `/what-we-solve` in `components/inner/SituationExplorer.tsx`, `components/inner/inner-pages.module.css`, and `app/what-we-solve/page.tsx` to 8 situations (`07 / ONLINE STORE`, `08 / LEARNING PLATFORM`), corrected Card 05 copy, updated `Select`/`Selected` accessible names (`aria-label`), region label, and metadata; applied 5 editorial corrections to unpublished draft `before-you-rebuild-your-business-website` (`lib/ycn-growth-content.ts`, `app/blog/[slug]/page.tsx`, `components/growth/growth.module.css`) while keeping all articles `draft`; reconciled M09 closure & `DECISION-060`. Remaining planned work packages across M10–M15: `14` (including `M10-A`).
+
+- **Current Progress Metrics (3 December 2026):**
+  - **Detailed Checklist Progress:** `51 / 143` items verified (`35.7%` recorded readiness; `92` unchecked, including `23` actual unchecked `[OWNER-GATE]` items — reconciling the prior legend-inflated `25` count and closing `CHK-079`, `CHK-080`, `CHK-081`, and `CHK-094` from M09 PR #52).
+  - **V1 Major Milestone Progress:** `9 / 15` accepted major milestones (`60.0%` milestone-count progress; M01–M09 accepted; `M10` `[IN PROGRESS]` with `M10-A` `[LOCAL-WIP]` and `M10-B` `[PENDING]`; `M11`–`M15` pending in `docs/BACKLOG.md`).
+
+- **Next Delivery Milestones:** Complete M10-A PR/CI & independent judge acceptance; proceed to M10-B (First approved blog article publication & SEO metadata/robots/sitemap/structured data, without authorizing production deployment); parallel tracks: M11 business inputs, M12 legal/privacy prep (`PR #35`), and `MEDIA-01`.
+
+---
+
 ## CURRENT STATUS — 28 November 2026 (read this first)
 
 This block supersedes older current-status blocks below without erasing their historical records.

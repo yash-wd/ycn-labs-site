@@ -450,4 +450,18 @@ If the Owner wants to allow a WIP commit/push for that single doc reconciliation
 3. **Development Isolation Boundary (`/m08-preview`).** To maintain production integrity and prevent unlaunched showroom states from polluting the public homepage before all interactive device interiors are completed, the M08 components are previewed via a dedicated development-only route (`/m08-preview`). This route strictly returns HTTP 404 (`notFound()`) in production, Netlify staging, branch deploys, and deploy previews.
 4. **Preserved Authority.** The public homepage (`app/page.tsx`), header navigation, contact safety boundaries, and frozen systems remain untouched until all six device demonstrations and accessibility reviews are formally accepted.
 
+### DECISION-060: M10-A Content Alignment — Six Outcome-Led Service Cards, Eight Business Situations & First Guide Refinements (Owner, 3 Dec 2026)
+
+**Status: ADOPTED by Owner, 3 Dec 2026**  
+**Task:** `YCN-M10-A-CONTENT-ALIGNMENT-01`
+
+1. **Approved Visual & Copy Reference.** The Owner ratified `YCN_M10A_Content_Review_Candidate_01.html` (`26,208` bytes, SHA-256 `2a563f5412eac761d2edad5ac426e63db1ff77f6c80047a7d6a380b8448257c1`, decision `M10-A COPY AND DEMO PASS`) for exact wording, layout, and interactions.
+2. **Homepage `#what-we-build` Reconciliation with `DECISION-021`, `DECISION-052 O-02` & `DECISION-059`.**
+   - Expands homepage `#what-we-build` from three cards to six equal-width cards (`3` desktop / `2` tablet / `1` mobile columns): `01 / BUSINESS WEBSITES`, `02 / WEB APPLICATIONS`, `03 / AUTOMATION`, `04 / CRM & ADMIN`, `05 / ONLINE STORES`, and `06 / LEARNING PLATFORMS`, all linking to `/contact`.
+   - **Outcome-First Alignment (`DECISION-021`):** Preserves `DECISION-021`'s outcome-first communication rule — each card leads with the customer/team outcome headline while the numbered capability category serves as secondary orientation.
+   - **Commercial Offer Alignment (`DECISION-059` vs `DECISION-052 O-02`):** `DECISION-059` previously expanded YCN's active commercial service scope to all six digital product capabilities beyond the four-item baseline in historical `DECISION-052 O-02`; this reconciliation does NOT authorize unsupported services or claims of prior client delivery. Historical decisions remain preserved.
+3. **`/what-we-solve` Expansion & Accessible Naming.** Expands `SituationExplorer` to eight situations (adding `07 / ONLINE STORE` and `08 / LEARNING PLATFORM`, correcting Card 05 build copy to remove the duplicated sentence, updating the region label to `"Eight common business situations"`, updating button accessible names to `Select` / `Selected situation <num>: <quote>`, and aligning the `/what-we-solve` metadata description).
+4. **First Guide Draft Boundary (`before-you-rebuild-your-business-website`).** Applies the five Owner-approved editorial refinements (numbered 1–6 opening checklist with later list kept unordered, and the four wording updates) strictly as an unpublished `draft` with no `reviewedOn` date; publication and SEO belong to separate task `M10-B`.
+5. **M09 Closure & Prospective Scope Retention Record.** Records Owner acceptance of M09 (PR #52 merged on `main` at `1f7a5bbc749e06338c831934452e5ff13f760978` on 30 Nov 2026) and preserves prospective Owner retention (not retrospective authorization) of the three M09-C deviations (`#C2410C`, `Header.tsx` `prefetch={false}`, and `__tests__/m08-foundation.test.tsx`).
+
 

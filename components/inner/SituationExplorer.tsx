@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare, ListTodo, FileSpreadsheet, Layers, Compass, BarChart3 } from "lucide-react";
+import {
+  MessageSquare,
+  ListTodo,
+  FileSpreadsheet,
+  Layers,
+  Compass,
+  BarChart3,
+  ShoppingBag,
+  GraduationCap,
+} from "lucide-react";
 import styles from "./inner-pages.module.css";
 
 export const SITUATIONS = [
@@ -46,7 +55,7 @@ export const SITUATIONS = [
     num: "05",
     icon: Compass,
     quote: "Our website looks fine, but nobody enquires.",
-    build: "We check what a first-time visitor sees and how many steps an enquiry takes. A rebuild is the last option, not the first.",
+    build: "We check what a first-time visitor sees and how many steps an enquiry takes.",
     honest: "A rebuild is the last option, not the first.",
     category: "Journey Clarity",
   },
@@ -59,13 +68,31 @@ export const SITUATIONS = [
     honest: "Only worth it if the same report repeats.",
     category: "Reporting Automation",
   },
+  {
+    id: "online-store",
+    num: "07",
+    icon: ShoppingBag,
+    quote: "Customers order on WhatsApp, and we copy every order by hand.",
+    build: "An online shop where customers browse products, fill a cart and place an order.",
+    honest: "With only a few products and orders, a simple order form may be enough.",
+    category: "Online Store",
+  },
+  {
+    id: "learning-platform",
+    num: "08",
+    icon: GraduationCap,
+    quote: "We share lessons on WhatsApp and lose track of who has finished what.",
+    build: "One place where students follow lessons at their own pace and see their progress.",
+    honest: "If you run only a few short courses, shared videos and a sheet may be enough.",
+    category: "Learning Platform",
+  },
 ] as const;
 
 export function SituationExplorer() {
   const [activeId, setActiveId] = useState<string | null>(null);
 
   return (
-    <div className={styles.situationGrid} role="region" aria-label="Six common business situations">
+    <div className={styles.situationGrid} role="region" aria-label="Eight common business situations">
       {SITUATIONS.map((s) => {
         const Icon = s.icon;
         const isSelected = activeId === s.id;
@@ -78,13 +105,13 @@ export function SituationExplorer() {
             }}
           >
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <div className={styles.situationTop}>
                 <span className={styles.situationNum}>{s.num} / {s.category.toUpperCase()}</span>
                 <button
                   type="button"
                   className={styles.situationToggleBtn}
                   aria-pressed={isSelected}
-                  aria-label={`Highlight situation ${s.num}: ${s.quote}`}
+                  aria-label={`${isSelected ? "Selected" : "Select"} situation ${s.num}: ${s.quote}`}
                   onClick={() => setActiveId(isSelected ? null : s.id)}
                 >
                   <Icon size={14} strokeWidth={1.8} aria-hidden="true" />

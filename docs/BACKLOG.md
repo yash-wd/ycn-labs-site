@@ -3,15 +3,15 @@
 **Strategy:** Ship customer-facing functionality and verify real enquiry workflows under risk-tiered gates.  
 **Operating Principle:** Raw command evidence strictly outranks narrative summaries.  
 **Governing Execution Order:** Master Plan §14.7 (`docs/YCN_MASTER_PLAN.md`).  
-**Master Readiness Tracker:** [`docs/YCN_READINESS_CHECKLIST.md`](YCN_READINESS_CHECKLIST.md) (143-point control ledger; recorded status: 47/143 = 32.9%).  
-**V1 Milestone Progress:** 8 / 15 accepted major milestones (53.3% milestone-count progress; baseline v1.1 adopted 18 Nov 2026 under DECISION-057 Clarification, updated 28 Nov 2026).
+**Master Readiness Tracker:** [`docs/YCN_READINESS_CHECKLIST.md`](YCN_READINESS_CHECKLIST.md) (143-point control ledger; recorded status: 51/143 = 35.7%, 23 Owner gates).  
+**V1 Milestone Progress:** 9 / 15 accepted major milestones (60.0% milestone-count progress; baseline v1.1 adopted 18 Nov 2026 under DECISION-057 Clarification, updated 3 Dec 2026; 14 remaining work packages across M10–M15).
 
 ---
 
 ## 1. V1 Release Major-Milestone Baseline (Version 1.1 — 18 Nov 2026, updated 24 Nov 2026)
 
 > **Measurement Formula:**  
-> $$\text{Milestone Progress \%} = \frac{\text{Accepted Major Milestones}}{\text{Total Baseline Milestones (15)}} \times 100 = \frac{8}{15} \times 100 = 53.3\%$$  
+> $$\text{Milestone Progress \%} = \frac{\text{Accepted Major Milestones}}{\text{Total Baseline Milestones (15)}} \times 100 = \frac{9}{15} \times 100 = 60.0\%$$  
 > *Note: This represents milestone-count progress across agreed deliverables, NOT elapsed engineering hours, remaining effort, or audited launch readiness.* The denominator is fixed at 15 and may only be revised with explicit Owner approval and a versioned record. (Note on history: An earlier draft proposed 14 milestones at 28.6%, which bundled release operations into M13 and included video-dependent media; superseded before merge by this 15-milestone baseline).
 
 | ID | Major Deliverable | Status | Acceptance Evidence / Prerequisite |
@@ -24,8 +24,8 @@
 | **M06** | **NAV-07 mobile navigation accessibility** | **[VERIFIED]** | Merged PR #44 (commit `d47fe73`). `#mobile-nav-sheet` initial focus, tab containment, background inertness, WCAG keyboard pass (`YCN-NAV-07-A11Y-01`). |
 | **M07** | **Homepage hero visual prototype & wording** | **[VERIFIED — OWNER-ACCEPTED]** | Prototype `YCN_M07_Candidate_04_Hero_Polish.html` (SHA-256 `d779c92af7b339ec9146118c381e8c37d4219f9d86f561706e121852249e748f`) accepted by Owner on 20 Nov 2026. Ratified 6-capability showroom scope and lightweight two-device hero; DECISION-059. |
 | **M08** | **Six-mode hero & showroom implementation** | **[VERIFIED — OWNER-ACCEPTED]** | All six showroom demonstration interiors implemented and verified on `main`: M08-A Foundation (PR #45, `cf6932c`), M08-B Demos (PR #46, `e7b35db`), M08-C Automation (PR #47, `bdcf0f5`), M08-D Store & Learning (PR #48, `27d5e21`), M08 Gate A11y & Contrast Remediation (PR #49, `32da9f3`). Owner walkthrough, visual review, and post-merge CI green (runs 45335246709, 45335246787). |
-| **M09** | **Responsive, accessibility & performance polish** | `[IN PROGRESS]` | M09-A multi-viewport reflow & typography (`101b56f`, PR #50) and M09-B homepage hero & 6-mode showroom integration (`68405777`, PR #51, post-merge CI `46160715730` / Gitleaks `46160715764`) merged & verified on `main`; M09-C integrated a11y/contrast/hierarchy/perf & Lighthouse fixes verified locally (`YCN-M09-C-INTEGRATED-A11Y-PERF-01`, median mobile Perf `100`, A11y `100`, 200% zoom pass) `[LOCAL-WIP]`. |
-| **M10** | **First approved blog publication & SEO** | `[PENDING]` | Editorial content approved by Owner, factual verification, structured metadata, sitemap check. |
+| **M09** | **Responsive, accessibility & performance polish** | `**[VERIFIED — OWNER-ACCEPTED]**` | M09-A (`101b56f`, PR #50), M09-B (`68405777`, PR #51), and M09-C (`af87e7d6`, merged as PR #52 at `1f7a5bbc749e06338c831934452e5ff13f760978`, CI `46377002550`, Gitleaks `46377002538`, Seat #2/#4/#5 PASS) completed & Owner-accepted. Note: Lighthouse metrics in M09-C evidence (`100/100/100/100`, LCP `1.2s`) are local production-build measurements; conventional Chrome 200% zoom passed; three retained M09-C scope deviations (`#c2410c` orange, header `prefetch={false}`, `m08-foundation.test.tsx` adjustment) accepted prospectively under DECISION-060. |
+| **M10** | **First approved blog publication & SEO** | `[IN PROGRESS]` | **M10-A `[LOCAL-WIP]`:** Content/service alignment (six homepage service cards, eight `/what-we-solve` situations, first editorial draft guide corrections, M09 documentation reconciliation per Candidate 01 / `DECISION-060`). **M10-B `[PENDING]`:** First approved guide publication, Owner byline/identity & factual verification (`CHK-091`, `CHK-092`), structured metadata, sitemap update (`14` remaining work packages across M10–M15). |
 | **M11** | **Owner business inputs & estimate pilot** | `[PENDING]` | Attributable case details, pricing guidance, legal entity confirmation, enquiry handling test. |
 | **M12** | **Legal pages & privacy clearance** | `[PENDING]` | Privacy policy and Terms finalized from business facts; counsel review; privacy claims reconciled. |
 | **M13** | **Enquiry operations, monitoring & backups** | `[PENDING]` | Real DB/Resend staging enquiry acceptance; monitoring payload scrub test; backup & rollback verification. |
@@ -37,7 +37,15 @@
 
 ---
 
-## 2. Current Work — 28 November 2026 (supersedes older ordering below)
+## 2. Current Work — 3 December 2026 (supersedes older ordering below)
+
+- [x] **M09-C Integrated Accessibility, Contrast & Performance Verification (`YCN-M09-C-INTEGRATED-A11Y-PERF-01`):** **[VERIFIED — OWNER-ACCEPTED]** Merged via PR #52 into `main` at `1f7a5bbc749e06338c831934452e5ff13f760978`; post-merge GitHub Actions CI (`46377002550`) and Gitleaks (`46377002538`) passed; Seat #2, Seat #4, and Seat #5 all returned PASS. Scope deviations retained prospectively under `DECISION-060` (`#c2410c` Hero sample-shop orange, Header `prefetch={false}`, `m08-foundation.test.tsx` replacement); local production Lighthouse mobile median `100/100/100/100` (`LCP 1.2s`), 200% conventional Chrome zoom passed, and Netlify preview access-protection / staging status confirmed by Owner.
+- [ ] **M10-A Content & Service Alignment (`YCN-M10-A-CONTENT-ALIGNMENT-01`) [LOCAL-WIP]:** Expand `#what-we-build` on `/` to the six approved service cards, expand `/what-we-solve` to eight common business situations, apply editorial/structural corrections to unpublished draft guide `before-you-rebuild-your-business-website` (keeping all articles `draft` / `noindex` / HTTP 404 in normal production), and reconcile M09 closure & `DECISION-060` in canonical documentation.
+- [ ] **M10-B First Guide Publication & SEO Readiness [PENDING]:** Collect Owner Q1–Q13 commercial & identity inputs (Seat #1 questionnaire), confirm approved byline & factual proof (`CHK-091`, `CHK-092`), publish approved editorial guide(s), structured metadata, and sitemap updates.
+- [ ] **Deferred documentation cleanup (M14):** Reconcile README.md hosting and agent-governance references with DECISION-058 (Netlify private staging) and DECISION-057 (Five-Seat Delivery Model). Production hosting remains undecided.
+- [ ] **M14 Visual Watchpoints (Seat #4 carry-forward):** Track (a) `ShowroomFoundation` Workflows laptop footer hairline-clip spacing across dense tablet/desktop widths and (b) `ShowroomFoundation` hero tablet mode mobile frame right-edge bleed during final M14 visual sweep.
+
+### Historical Snapshot — 28 November 2026 (preserved record; superseded above)
 
 - [x] **M08 Six-Mode Hero & Showroom Implementation (`YCN-M08-D-SHOWROOM-STORE-LEARNING-01` & `YCN-M08-GATE-A11Y-CONTRAST-01`):** **[VERIFIED — OWNER-ACCEPTED]** PR #48 merged at `27d5e2150b78bb092482364dd3dc31c4e817ce4a`; PR #49 merged at `32da9f38ec6cb5a81d1d3c4b484828cbfbae9a26`. Post-merge CI runs 45335246709 & 45335246787 passed. Completed all 6 showroom demonstration interiors, resolved Store cart accessibility semantics, aligned approved v3 copy verbatim, restored store category color (`#145a84`), resolved CRM status badge truncation at 320px/375px via fluid layout, verified with 72-screenshot matrix and browser tests.
 - [x] **M09-A Responsive, Accessibility & Performance Polish (`YCN-M09-A-RESPONSIVE-A11Y-PERF-01`):** **[VERIFIED]** PR #50 merged at `101b56fa68ce4cfc714d440ab7e6d848bce436a2`. Post-merge CI runs 45442948609 & 45442949023 passed. Completed typography polish for CRM status badge ($\ge 10\text{px}$) and Automation companion phone switch ($\ge 10\text{px}$) across 9 viewports, both themes, all 6 modes with zero overflow and clean containment.
