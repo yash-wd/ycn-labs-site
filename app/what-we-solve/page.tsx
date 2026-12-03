@@ -7,7 +7,7 @@ import styles from "@/components/inner/inner-pages.module.css";
 export const metadata: Metadata = {
   title: "What We Solve — YCN Labs",
   description:
-    "Which part of your business is harder than it should be? Pick the situation that sounds familiar. We build websites, web apps, and practical automations.",
+    "Pick the business problem that sounds familiar. We build websites, web apps, automation, admin systems, online stores and learning platforms.",
   alternates: {
     canonical: "https://ycnlabs.com/what-we-solve",
   },

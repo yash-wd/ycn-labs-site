@@ -65,6 +65,20 @@ Do not make factual promises unless `YCN_CLAIMS_AND_PROOF.md` allows publication
 5. **Online store (`online-store`):** Customers can browse products, fill a cart and place an order online.
 6. **Learning platform (`learning-platform`):** Students can follow lessons at their own pace and see their progress.
 
+### WHAT WE BUILD — SIX SERVICE CARDS [RATIFIED per DECISION-060]
+
+**Section Heading:** Clear for your customers. Useful for your team.  
+**Supporting Lead:** Look professional. Be found. Be easy to reach. The right digital tools should remove friction—not add another complicated system to manage.  
+**Cards (all link to `/contact`):**
+1. `01 / BUSINESS WEBSITES` — **Make a strong first impression.** A clear, fast website: what you offer, where you are, how to reach you.
+2. `02 / WEB APPLICATIONS` — **Bring the work together.** Orders, bookings and requests on one screen, with a name against each.
+3. `03 / AUTOMATION` — **Less copying. More doing.** When a form comes in, the sheet updates and the right person is told.
+4. `04 / CRM & ADMIN` — **Know where each customer stands.** Every enquiry in one list, with its status and who is handling it.
+5. `05 / ONLINE STORES` — **Let customers order on their own.** Customers browse products, fill a cart and place an order.
+6. `06 / LEARNING PLATFORMS` — **See who has finished what.** Students follow lessons at their own pace and see their progress.
+
+**Post-card note:** Need support after launch? We also offer maintenance under an agreed scope.
+
 ### STATEMENT-01
 
 **H2 [RATIFIED]:** Your customers shouldn't need an explanation.  
@@ -149,32 +163,39 @@ Talk → Understand → Plan → Design → Build → Test → Launch → Improv
 
 ## 4. What We Solve
 
-*(Ratified per DECISION-039; replaces historical /what-we-build)*
+*(Ratified per DECISION-039 and updated to eight approved situations per DECISION-060; replaces historical `/what-we-build` and prior five-Needs draft)*
 
 **H1 [RATIFIED]:** Which part of your business is harder than it should be?  
-*(Historical H1 'What are you trying to change?' superseded).*
+**Subhead [RATIFIED]:** You don't need to know what to ask for. Pick the situation that sounds familiar.  
+**Page Metadata Description [RATIFIED per DECISION-060]:** Pick the business problem that sounds familiar. We build websites, web apps, automation, admin systems, online stores and learning platforms.  
+**Accessible Region Label [RATIFIED per DECISION-060]:** Eight common business situations
 
-### Need 1 — Customers need to find me
-**Capability:** Websites & digital presence  
-**Plain explanation:** Make it easier for people to understand what you offer and contact you.
+1. **01 / SERVICE WEBSITE:** “Customers ask the same five questions on WhatsApp all day.”  
+   - **What we would build:** One page that answers them: services, timings, location, enquiry button.  
+   - **Honest note:** Often a two-page job, not a big website.
+2. **02 / REQUEST TRACKER:** “We can't tell which enquiries we answered.”  
+   - **What we would build:** One list: who asked, who is handling it, replied or not.  
+   - **Honest note:** Under ten enquiries a week, a well-made shared sheet may be enough.
+3. **03 / QUOTATION BUILDER:** “Every quotation takes an hour in Word.”  
+   - **What we would build:** A form that builds the quotation from your rates.  
+   - **Honest note:** Start with your three most common jobs.
+4. **04 / INVENTORY & ORDERS:** “Stock is in one sheet, orders in another, and nobody trusts either.”  
+   - **What we would build:** One screen where an order reduces stock by itself.  
+   - **Honest note:** Your existing sheets need cleaning first. We help with that.
+5. **05 / JOURNEY CLARITY:** “Our website looks fine, but nobody enquires.”  
+   - **What we would build:** We check what a first-time visitor sees and how many steps an enquiry takes.  
+   - **Honest note:** A rebuild is the last option, not the first.
+6. **06 / REPORTING AUTOMATION:** “Month-end reports take two days.”  
+   - **What we would build:** A report that prepares itself from data you already enter.  
+   - **Honest note:** Only worth it if the same report repeats.
+7. **07 / ONLINE STORE:** “Customers order on WhatsApp, and we copy every order by hand.”  
+   - **What we would build:** An online shop where customers browse products, fill a cart and place an order.  
+   - **Honest note:** With only a few products and orders, a simple order form may be enough.
+8. **08 / LEARNING PLATFORM:** “We share lessons on WhatsApp and lose track of who has finished what.”  
+   - **What we would build:** One place where students follow lessons at their own pace and see their progress.  
+   - **Honest note:** If you run only a few short courses, shared videos and a sheet may be enough.
 
-### Need 2 — Customers need an easier way to act
-**Capability:** Customer experiences  
-**Plain explanation:** Enquiries, bookings, ordering, portals and other clear customer journeys.
-
-### Need 3 — My team does too much manually
-**Capability:** Business systems & automation  
-**Plain explanation:** Dashboards, workflows, integrations and tools built around how the work actually happens.
-
-### Need 4 — I have a product idea
-**Capability:** Software products  
-**Plain explanation:** Selected web applications designed around a clearly agreed first version.
-
-### Need 5 — I need something specific
-**Capability:** Custom software  
-**Plain explanation:** Start with the problem and design the appropriate system rather than forcing a standard package.
-
-**Footer CTA:** Not sure which one you need? Tell us what is happening today.
+**Footer CTA:** Sometimes the answer is a better spreadsheet. We'll tell you when it is. / Tell us what is happening today in your business. We will suggest a practical first step. (`Start a Project`)
 
 ## 5. Work
 
@@ -335,3 +356,7 @@ Keep legal/contact/social links only where the underlying pages/accounts actuall
 On 2026-09-21, the Owner officially ratified the refined vNext homepage candidate copy (recorded in `docs/YCN_DECISIONS.md` under DECISION-040). All ratified lines have been incorporated into their canonical positions in this specification above.
 
 Historical/rejected candidate alternatives are tracked as struck in `docs/vnext/07_CONTENT_AND_MESSAGING_STANDARD.md` §13 for audit and continuity.
+
+## 13. Editorial Guides (M10-A Draft Scope)
+
+- **First Guide Draft (`before-you-rebuild-your-business-website`):** Title *"Before you rebuild your website, check these six things"* remains `draft` during M10-A (no `reviewedOn` date populated; unpublished routes return HTTP 404 outside temporary loopback preview). Includes ordered checklist formatting (items 1–6) and approved editorial refinements per `DECISION-060`; publication and SEO rollout remain gated to `M10-B`.

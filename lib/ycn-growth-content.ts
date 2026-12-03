@@ -7,7 +7,7 @@ export type ArticleCategory = 'Website decisions' | 'Business workflows' | 'Proj
 export type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'heading'; title: string }
-  | { kind: 'list'; items: string[] }
+  | { kind: 'list'; items: string[]; ordered?: boolean }
   | { kind: 'example'; title: string; text: string }
   | { kind: 'question'; title: string; answer: string };
 export type Article = {
@@ -33,27 +33,27 @@ export const articles: Article[] = [
     body: [
       { kind: 'heading', title: 'First, use your site like a stranger would' },
       { kind: 'paragraph', text: 'Open your homepage on a phone. Do not explain the business to yourself. Give it a few moments, then ask: Could someone tell what you sell, who it is for and how to contact you? If those answers need a scroll through three paragraphs, the first screen is doing too little.' },
-      { kind: 'list', items: [
+      { kind: 'list', ordered: true, items: [
         'The opening line names the actual service, not just “quality solutions”.',
         'The primary contact action is visible and understandable on a phone.',
         'A visitor can find operating area, hours or service boundaries when those matter.',
         'Buttons and navigation work without fiddly gestures or tiny targets.',
         'The site explains what happens after someone sends an enquiry.',
-        'You can correct an outdated price, photo or service without losing control of the whole site.'
+        'You can update a price, photo or service yourself, or you know who will.'
       ] },
       { kind: 'heading', title: 'Look at the enquiry path, not just the homepage' },
       { kind: 'paragraph', text: 'Follow one common question. For a repair business it might be “Do you visit my area?” For a training centre, “What happens after I enquire?” Start at the homepage and find the answer. Then try to contact the business. Count the places where you hesitate, have to guess, or are asked for unnecessary details.' },
-      { kind: 'example', title: 'Example: a home-services business', text: 'Suppose the site looks polished but never mentions which neighbourhoods it serves. The visitor may leave without calling. A clear service-area section and an enquiry button near it might help more than a larger hero animation.' },
+      { kind: 'example', title: 'Example: a home-services business', text: 'Suppose the site looks polished but never mentions which neighbourhoods it serves. The visitor may leave without calling. A clear service-area section and an enquiry button near it might help more than a bigger moving banner.' },
       { kind: 'heading', title: 'Decide what kind of change is actually needed' },
       { kind: 'list', items: [
         'If the message is unclear but the site works: start with content and page structure.',
         'If the site is difficult to use on a phone: address layout, loading and navigation.',
         'If staff cannot update information: fix the editing and ownership process.',
         'If enquiries are arriving but getting lost internally: improve the workflow behind the site.',
-        'If the current platform prevents basic changes or breaks regularly: consider a rebuild with an explicit migration plan.'
+        'If the current platform prevents basic changes or breaks regularly: consider a rebuild, with a written plan for moving your content.'
       ] },
       { kind: 'heading', title: 'Ask for a specific proposal' },
-      { kind: 'paragraph', text: 'A useful proposal should show what will be retained, what will change, which problems those changes address, what content you must supply and how the finished website will be tested. It should explain ownership, hosting and handover in writing.' },
+      { kind: 'paragraph', text: 'A useful proposal should show what will be retained, what will change, which problems those changes address, what content you must supply and how the finished website will be tested. It should state in writing who owns the site, where it is hosted, and what you receive at the end.' },
       { kind: 'question', title: 'What should I bring to a first conversation?', answer: 'Your current site if you have one, two or three common customer questions, and the part of the enquiry process that frustrates you. You do not need to prepare a technical specification.' }
     ]
   },

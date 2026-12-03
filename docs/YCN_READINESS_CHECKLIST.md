@@ -4,7 +4,7 @@
 **Effective Date:** 2026-10-17  
 **Controlling Authority:** Standing Owner Directive (Owner alone authorizes; AI seats advise and review)  
 **Total Checkpoints:** 143 Discrete Verification Items (`CHK-001` through `CHK-143`)  
-**Current Recorded Status (28 Nov 2026):** 47 / 143 items verified (32.9% recorded readiness; 96 unchecked, including 25 Owner gates). *Note: This represents recorded checklist state; only updated with direct verifiable evidence, not an audited launch-readiness estimate.*  
+**Current Recorded Status (3 Dec 2026):** 51 / 143 items verified (35.7% recorded readiness; 92 unchecked, including 23 actual unchecked `[OWNER-GATE]` items — reconciling the prior legend-counted 25 figure). *Note: This represents recorded checklist state; only updated with direct verifiable evidence, not an audited launch-readiness estimate.*  
 **Permanent Rule:** Every project requirement, architectural decision, development change, design token, test, bug fix, migration step, and Owner instruction must be tracked through this checklist. Nothing is marked completed without reproducible evidence (Git commit SHA, automated test output, or preserved hash).
 
 ---
@@ -122,9 +122,9 @@
 
 ## Section 6: 5-Viewport Homepage Component Audit (18 items)
 
-- [ ] **[LOCAL-WIP]** `CHK-079`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Dark Theme (M09-C Automation/CRM & Hero sample-shop `#c2410c` contrast fixes + Lighthouse 100/100 A11y verified locally in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting PR & CI verification).
-- [ ] **[LOCAL-WIP]** `CHK-080`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Light Theme (M09-C Automation/CRM & Hero sample-shop `#c2410c` contrast fixes + Lighthouse 100/100 A11y verified locally in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting PR & CI verification).
-- [ ] **[LOCAL-WIP]** `CHK-081`: Verify graphical and large text contrast compliance (minimum 3:1) in both themes (opaque dark-mode `#navbar-theme-toggle` fix `D-02`, Hero link accessible name, Header decorative logo `alt=""`, Store `<div role="group">`, 200% zoom, and Lighthouse 100/100 A11y + median Perf 100 verified locally in `wip/YCN-M09-C-INTEGRATED-A11Y-PERF-01`; awaiting PR & CI verification).
+- [x] **[VERIFIED]** `CHK-079`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Dark Theme (homepage & M09-C contrast audit controls verified via PR #52 merged at `1f7a5bbc749e06338c831934452e5ff13f760978`, CI `46377002550`, Gitleaks `46377002538`, Seat #4/#5 PASS; not a site-wide WCAG certification).
+- [x] **[VERIFIED]** `CHK-080`: Verify WCAG AA contrast compliance (minimum 4.5:1 body text) in Light Theme (homepage & M09-C contrast audit controls verified via PR #52 merged at `1f7a5bbc749e06338c831934452e5ff13f760978`, CI `46377002550`, Gitleaks `46377002538`, Seat #4/#5 PASS; not a site-wide WCAG certification).
+- [x] **[VERIFIED]** `CHK-081`: Verify graphical and large text contrast compliance (minimum 3:1) in both themes (homepage & M09-C controls — `#navbar-theme-toggle` `D-02`, Hero link accessible name, Header decorative logo `alt=""`, Store `<div role="group">`, Owner Chrome 200% zoom, Seat #4/#5 PASS — verified via PR #52 merged at `1f7a5bbc749e06338c831934452e5ff13f760978`; not a site-wide WCAG certification).
 - [x] **[VERIFIED]** `CHK-082`: Homepage Component Audit at 375px (Mobile Small) in Dark Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).
 - [x] **[VERIFIED]** `CHK-083`: Homepage Component Audit at 375px (Mobile Small) in Light Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).
 - [x] **[VERIFIED]** `CHK-084`: Homepage Component Audit at 768px (Tablet) in Dark Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).
@@ -137,7 +137,7 @@
 - [x] **[VERIFIED]** `CHK-091`: Homepage Component Audit at 1440px (Wide Desktop) in Light Theme (evidenced on `68405777` & post-fix vault manifest `SHA256SUMS.txt`).
 - [x] **[VERIFIED]** `CHK-092`: Verify `prefers-reduced-motion` compliance across all animated homepage sections (`reducedMotionAnimations` + `e2e/site.spec.ts` on `68405777`).
 - [x] **[VERIFIED]** `CHK-093`: Compile Homepage Discrepancy Matrix classifying findings (`D-01`–`D-06` in M09-C audit report & vault JSON reports on `68405777`).
-- [ ] **[OWNER-GATE]** `CHK-094`: Owner ruling on frozen system collisions identified during homepage audit (Owner deferred `D-06` hero wrapping & logo geometry on 28 Nov 2026; full M09 acceptance remains pending).
+- [x] **[VERIFIED]** `CHK-094`: Owner ruling on frozen system collisions identified during homepage audit (Owner deferred `D-06` hero wrapping & logo geometry on 28 Nov 2026 and accepted M09 closure via PR #52 at `1f7a5bbc749e06338c831934452e5ff13f760978`; deferred hero/logo geometry remains unmodified).
 - [x] **[VERIFIED]** `CHK-095`: Capture and hash baseline screenshots for all 10 viewport/theme permutations (`SHA256SUMS.txt` in `/home/ycn-labs/Desktop/YCN_LABS_MASTER/proof/YCN-M09-C-INTEGRATED-A11Y-PERF-01/`).
 - [x] **[VERIFIED]** `CHK-096`: Review header and footer component heights against responsive specs (`64px` fixed header; `784px` mobile / `454px` desktop footer verified across all 18 `/` sweeps).
 

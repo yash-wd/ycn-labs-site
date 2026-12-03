@@ -29,7 +29,9 @@
 .context summary::after{content:'+';font-size:1.5rem;color:var(--link-text)}
 .context[open] summary::after{content:'−'}
 .context p{line-height:1.7;color:var(--text-secondary)}
-.context ul,.article ul{padding-left:1.45rem;line-height:1.75;color:var(--text-secondary)}
+.context ul,.article ul,.article ol{padding-left:1.45rem;line-height:1.75;color:var(--text-secondary);margin:0 0 1.5rem}
+.context ul,.article ul{list-style-type:disc}
+.article ol{list-style-type:decimal}
 .article {max-width:760px;font-size:1.035rem;line-height:1.76}
 .article p{color:var(--text-secondary);margin:0 0 1.5rem}
 .article h2{font-size:clamp(1.5rem,2vw,2rem);line-height:1.2;margin:2.7rem 0 1rem;color:var(--text-primary);font-family:var(--font-space-grotesk),sans-serif}

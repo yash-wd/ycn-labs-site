@@ -38,7 +38,11 @@ export default async function BlogArticlePage({ params }: PageProps) {
           {article.body.map((block, i) => {
             if (block.kind === 'paragraph') return <p key={i}>{block.text}</p>;
             if (block.kind === 'heading') return <h2 key={i}>{block.title}</h2>;
-            if (block.kind === 'list') return <ul key={i}>{block.items.map((item,j) => <li key={j}>{item}</li>)}</ul>;
+            if (block.kind === 'list') {
+              return block.ordered
+                ? <ol key={i}>{block.items.map((item, j) => <li key={j}>{item}</li>)}</ol>
+                : <ul key={i}>{block.items.map((item, j) => <li key={j}>{item}</li>)}</ul>;
+            }
             if (block.kind === 'example') return <aside key={i} className={styles.example}><h3>{block.title}</h3><p>{block.text}</p></aside>;
             return <details key={i} className={styles.context}><summary>{block.title}</summary><p>{block.answer}</p></details>;
           })}
