@@ -4,21 +4,142 @@ import {
   allowedSocialUrl,
   estimatedReadMinutes,
   galleryItems,
+  getPublishedArticle,
+  getVisibleArticle,
+  isEditorialPreviewEnabled,
+  isProductionBlogIndexable,
+  publishedArticles,
   studioUpdates,
   visibleArticles,
 } from '../lib/ycn-growth-content';
 
+const DRAFT_SLUGS = [
+  'from-whatsapp-enquiries-to-a-clear-workflow',
+  'does-your-business-need-a-website-or-web-app',
+  'questions-before-hiring-a-website-developer',
+];
+
 describe('YCN editorial safety and correctness', () => {
   it('contains original, separately-addressed article topics with unique stable slugs', () => {
-    expect(articles.length).toBeGreaterThanOrEqual(3);
+    expect(articles.length).toBeGreaterThanOrEqual(4);
     expect(new Set(articles.map(a => a.slug)).size).toBe(articles.length);
     expect(articles.every(a => /^[a-z0-9-]+$/.test(a.slug))).toBe(true);
   });
-  it('does not publish unreviewed drafts by default and keeps reviewedOn unset', () => {
-    expect(articles.every(a => a.status === 'draft')).toBe(true);
-    expect(articles.every(a => a.reviewedOn === undefined)).toBe(true);
-    expect(visibleArticles()).toHaveLength(0);
+
+  it('approves only the first guide in the release model while keeping publishedOn unset and remaining three drafts untouched', () => {
+    const published = publishedArticles();
+    expect(published).toHaveLength(1);
+    expect(published[0].slug).toBe('before-you-rebuild-your-business-website');
+    expect(published[0].authorName).toBe('Yaseen');
+    expect(published[0].reviewedOn).toBe('2026-12-03');
+    expect(published[0].publishedOn).toBeUndefined();
+    expect(published[0].seoTitle).toBe('Before you rebuild your website: 6 things to check');
+    expect(published[0].seoDescription).toBe(
+      'A new website is not always the fix. Check what visitors see, how they enquire and what actually needs changing before you pay for a rebuild.'
+    );
+    expect(getPublishedArticle('before-you-rebuild-your-business-website')?.slug).toBe(
+      'before-you-rebuild-your-business-website'
+    );
+
+    const drafts = articles.filter(a => a.slug !== 'before-you-rebuild-your-business-website');
+    expect(drafts).toHaveLength(3);
+    expect(drafts.map(d => d.slug)).toEqual(DRAFT_SLUGS);
+    expect(drafts.every(d => d.status === 'draft')).toBe(true);
+    expect(drafts.every(d => d.reviewedOn === undefined)).toBe(true);
+    expect(drafts.every(d => d.publishedOn === undefined)).toBe(true);
+    expect(drafts.every(d => d.authorName === undefined)).toBe(true);
+
     expect(articles.every(a => estimatedReadMinutes(a) >= 2)).toBe(true);
+    expect(estimatedReadMinutes(published[0])).toBe(3);
+  });
+
+  it('permits editorial draft preview only with explicit opt-in inside a local development process', () => {
+    const devEnv = (overrides: Record<string, string | undefined>): NodeJS.ProcessEnv =>
+      overrides as unknown as NodeJS.ProcessEnv;
+
+    expect(isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development' }))).toBe(true);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'local' })
+      )
+    ).toBe(true);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'development' })
+      )
+    ).toBe(true);
+
+    // Refused across non-dev, hosted/CI, missing/invalid flag, production/staging/preview, unknown, and conflicting env values
+    expect(isEditorialPreviewEnabled(devEnv({ NODE_ENV: 'development' }))).toBe(false);
+    expect(isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: 'true', NODE_ENV: 'development' }))).toBe(false);
+    expect(isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'production' }))).toBe(false);
+    expect(isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'test' }))).toBe(false);
+    expect(isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1' }))).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'production' })
+      )
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'staging' })
+      )
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'preview' })
+      )
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_ENV: 'production' })
+      )
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NEXT_PUBLIC_SITE_ENV: 'unexpected' })
+      )
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(
+        devEnv({
+          YCN_EDITORIAL_PREVIEW: '1',
+          NODE_ENV: 'development',
+          NEXT_PUBLIC_SITE_ENV: 'local',
+          NEXT_PUBLIC_ENV: 'development',
+        })
+      )
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', NETLIFY: 'true' }))
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', VERCEL: '1' }))
+    ).toBe(false);
+    expect(
+      isEditorialPreviewEnabled(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development', CI: 'true' }))
+    ).toBe(false);
+
+    // Normal visible/getVisibleArticle excludes drafts even if YCN_EDITORIAL_PREVIEW=1 in production
+    const accidentalProd = devEnv({
+      YCN_EDITORIAL_PREVIEW: '1',
+      NODE_ENV: 'production',
+      NEXT_PUBLIC_SITE_ENV: 'production',
+    });
+    expect(visibleArticles(accidentalProd).map(a => a.slug)).toEqual(['before-you-rebuild-your-business-website']);
+    for (const slug of DRAFT_SLUGS) {
+      expect(getVisibleArticle(slug, accidentalProd)).toBeUndefined();
+      expect(getPublishedArticle(slug)).toBeUndefined();
+    }
+
+    // Blog indexability requires explicit NEXT_PUBLIC_SITE_ENV=production and no active preview
+    expect(isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_SITE_ENV: 'production' }))).toBe(true);
+    expect(isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_ENV: 'production' }))).toBe(false);
+    expect(isProductionBlogIndexable(devEnv({ NEXT_PUBLIC_SITE_ENV: 'staging' }))).toBe(false);
+    expect(isProductionBlogIndexable(devEnv({}))).toBe(false);
+    expect(
+      isProductionBlogIndexable(devEnv({ YCN_EDITORIAL_PREVIEW: '1', NODE_ENV: 'development' }))
+    ).toBe(false);
   });
   it('enforces M10-A approved editorial corrections on before-you-rebuild-your-business-website', () => {
     const firstGuide = articles.find(a => a.slug === 'before-you-rebuild-your-business-website');

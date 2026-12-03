@@ -1,15 +1,26 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import styles from '@/components/growth/growth.module.css';
-import { EDITORIAL_PREVIEW, estimatedReadMinutes, visibleArticles } from '@/lib/ycn-growth-content';
+import {
+  estimatedReadMinutes,
+  isEditorialPreviewEnabled,
+  isProductionBlogIndexable,
+  publishedArticles,
+  visibleArticles,
+} from '@/lib/ycn-growth-content';
 
-export const metadata: Metadata = {
-  title: 'Ideas & Guides',
-  description: 'Clear, useful guides for Indian business owners deciding what website, workflow or web software they actually need.',
-  robots: { index: !EDITORIAL_PREVIEW && visibleArticles().length > 0, follow: true },
-};
+export function generateMetadata(): Metadata {
+  const canIndex = isProductionBlogIndexable() && publishedArticles().length > 0;
+  return {
+    title: 'Ideas & Guides',
+    description: 'Clear, useful guides for Indian business owners deciding what website, workflow or web software they actually need.',
+    alternates: { canonical: 'https://ycnlabs.com/blog' },
+    robots: { index: canIndex, follow: true },
+  };
+}
 
 export default function BlogPage() {
+  const previewEnabled = isEditorialPreviewEnabled();
   const posts = visibleArticles();
   return (
     <div className={styles.page}>
@@ -17,12 +28,12 @@ export default function BlogPage() {
         <p className={styles.eyebrow}>YCN Labs · Practical guides</p>
         <h1 className={styles.h1}>Better decisions before bigger software.</h1>
         <p className={styles.lede}>Plain-language notes for owners who want a clearer website, a smoother way of working, or a better question to ask before paying for technology.</p>
-        {EDITORIAL_PREVIEW && <p className={styles.notice}>Editorial review mode. These drafts are not approved or published and must not appear on the production website.</p>}
+        {previewEnabled && <p className={styles.notice}>Editorial review mode. Draft articles below are not approved or published and must not appear on the production website.</p>}
         {posts.length > 0 ? (
           <div className={styles.grid}>
             {posts.map(post => (
               <Link className={styles.card} href={`/blog/${post.slug}`} key={post.slug}>
-                <small>{post.category} · {estimatedReadMinutes(post)} min read</small>
+                <small>{post.category} · {estimatedReadMinutes(post)} min read{post.status === 'draft' ? ' · Draft' : ''}</small>
                 <h2 className={styles.h3}>{post.title}</h2>
                 <p>{post.description}</p>
                 <span className={styles.cardArrow}>Read the guide ↗</span>

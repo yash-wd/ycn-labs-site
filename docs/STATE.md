@@ -30,16 +30,28 @@ This block supersedes older current-status blocks below without erasing their hi
     - *Prospective retention (not retrospective authorization):* Owner accepted retaining `#C2410C` hero shop contrast, `Header.tsx` `prefetch={false}`, and `__tests__/m08-foundation.test.tsx` allowlist substitution on `af87e7d`. Deferred `D-06` hero wrapping and header/footer logo geometry were NOT changed.
   - **Milestone M09:** `[VERIFIED]`.
 
-- **Active Task: `YCN-M10-A-CONTENT-ALIGNMENT-01` (Milestone M10-A: Homepage Six-Card Service Alignment, What We Solve Expansion, First Guide Refinements & M09 Reconciliation).**
-  - **Branch:** `wip/YCN-M10-A-CONTENT-ALIGNMENT-01` (branched from `1f7a5bbc749e06338c831934452e5ff13f760978`).
-  - **Approved Reference:** `YCN_M10A_Content_Review_Candidate_01.html` (`26,208` bytes, SHA-256 `2a563f5412eac761d2edad5ac426e63db1ff77f6c80047a7d6a380b8448257c1`, approved `M10-A COPY AND DEMO PASS`).
-  - **Status:** `[LOCAL-WIP]` Expanded `#what-we-build` in `components/r2/HomepageR2.tsx` & `app/ycn-r2.css` to 6 equal-width cards (`3 / 2 / 1` columns) with flex label/icon header; expanded `/what-we-solve` in `components/inner/SituationExplorer.tsx`, `components/inner/inner-pages.module.css`, and `app/what-we-solve/page.tsx` to 8 situations (`07 / ONLINE STORE`, `08 / LEARNING PLATFORM`), corrected Card 05 copy, updated `Select`/`Selected` accessible names (`aria-label`), region label, and metadata; applied 5 editorial corrections to unpublished draft `before-you-rebuild-your-business-website` (`lib/ycn-growth-content.ts`, `app/blog/[slug]/page.tsx`, `components/growth/growth.module.css`) while keeping all articles `draft`; reconciled M09 closure & `DECISION-060`. Remaining planned work packages across M10–M15: `14` (including `M10-A`).
+- **Milestone M10-A (`YCN-M10-A-CONTENT-ALIGNMENT-01` — PR #53) Accepted & Merged into `main` on 3 December 2026 at 15:42 IST; site remains unlaunched.**
+  - **Reviewed Source Head:** `e6e5bdd169d443ee886623e044de9b9c07901322`.
+  - **Owner-Authorized Merge Commit:** `af0df1fd0da92f8e6a2812116ee58a0466074525` (Reviewed & Merged Tree SHA: `dc4c31c1f97fb6c18352230c46f2b1ba58cc6291`).
+  - **GitHub CI Verification:** PR Quality CI `47078312031` (`SUCCESS`), PR Gitleaks `47078312066` (`SUCCESS`), Post-merge Quality CI `47083721801` (`SUCCESS`), and Post-merge Gitleaks `47083721849` (`SUCCESS`).
+  - **Independent Reviews & Owner Acceptance:** Seat #2 technical source & packet conformity PASS, Seat #4 visual gate PASS (logging sticky-header focus obstruction/scroll-padding & tablet-light logo backdrop blur for M14, plus M10-B meta-line removal), Seat #5 final technical gate PASS, Owner merged. PR #53 Netlify login gate, auto-publish lock, `NEXT_PUBLIC_SITE_ENV=staging`, zero production credentials, and disabled contact submission were Owner-attested.
+  - **Preserved M10-A Verification Distinctions:** PR CI verified `383` unit tests, `85` Chromium browser tests (`61` production, `3` staging, `21` dev-preview), and the `72`-screenshot manifest. Builder local Lighthouse (`100/100/100/100`) and `12` zoom-emulation configs (`640×360` & `720×450` at `2×` DPR) remain reported builder evidence, not field Web Vitals, WCAG certification, or conventional M10-A Chrome browser zoom.
+  - **Milestone M10-A:** `[VERIFIED]`.
+
+- **Active Task: `YCN-M10-B-FIRST-GUIDE-PUBLICATION-01` (Milestone M10-B: First Approved Guide & SEO Readiness).**
+  - **Branch:** `wip/YCN-M10-B-FIRST-GUIDE-PUBLICATION-01` (branched from `af0df1fd0da92f8e6a2812116ee58a0466074525`).
+  - **Approved Reference:** `YCN_M10B_Publication_Review_Candidate_01.html` (`18,854` bytes, SHA-256 `74313b81da1d5f9181f55198760031618b2a0ba105307dec53e67dbd122ebcce`, Owner approved `M10-B DEMO PASS`).
+  - **Status:** `[LOCAL-WIP]` Marked only `before-you-rebuild-your-business-website` `status: 'published'` in `lib/ycn-growth-content.ts` (editorial release-candidate approval; NOT publicly launched), with `authorName: 'Yaseen'`, internal `reviewedOn: '2026-12-03'`, and `publishedOn` unset; removed `"Clear advice, no sales guarantee"` and draft notice on approved guide; added approved SEO title/description, `https://ycnlabs.com` canonical, Article JSON-LD, explicit production blog indexability & sitemap inclusion (`/blog` + approved slug only under `NEXT_PUBLIC_SITE_ENV === 'production'`), Situation 05 contextual link (`Read: Before you rebuild your website`), and hardened `isEditorialPreviewEnabled()` local-dev guard. Remaining 3 draft articles stay unchanged (`draft`).
 
 - **Current Progress Metrics (3 December 2026):**
-  - **Detailed Checklist Progress:** `51 / 143` items verified (`35.7%` recorded readiness; `92` unchecked, including `23` actual unchecked `[OWNER-GATE]` items — reconciling the prior legend-inflated `25` count and closing `CHK-079`, `CHK-080`, `CHK-081`, and `CHK-094` from M09 PR #52).
-  - **V1 Major Milestone Progress:** `9 / 15` accepted major milestones (`60.0%` milestone-count progress; M01–M09 accepted; `M10` `[IN PROGRESS]` with `M10-A` `[LOCAL-WIP]` and `M10-B` `[PENDING]`; `M11`–`M15` pending in `docs/BACKLOG.md`).
+  - **Detailed Checklist Progress:** `51 / 143` items verified (`35.7%` recorded readiness; `92` unchecked, including `23` actual unchecked `[OWNER-GATE]` items — unchanged during M10-B).
+  - **V1 Major Milestone Progress:** `9 / 15` accepted major milestones (`60.0%` milestone-count progress; M01–M09 accepted; `M10` `[IN PROGRESS]` with `M10-A` `[VERIFIED]` and `M10-B` `[LOCAL-WIP]` — M10 closes to `10 / 15 = 66.7%` only after M10-B acceptance; `13` remaining work packages across M10-B–M15).
 
-- **Next Delivery Milestones:** Complete M10-A PR/CI & independent judge acceptance; proceed to M10-B (First approved blog article publication & SEO metadata/robots/sitemap/structured data, without authorizing production deployment); parallel tracks: M11 business inputs, M12 legal/privacy prep (`PR #35`), and `MEDIA-01`.
+- **Carried Watchpoints & Launch Prerequisites:**
+  - **M12 Launch Blocker:** Reconcile inaccurate `"We respect your privacy. No data is shared or sold."` copy in `components/ContactForm.tsx` with actual Neon/Upstash/Resend/Sentry processing and counsel-approved Privacy Notice before launch.
+  - **M14 Visual Watchpoints:** (a) M09-C PR #52 items (`#C2410C` hero shop view; dark theme toggle over white demo panel); (b) pre-existing showroom sweep items (`ShowroomFoundation` Workflows laptop footer hairline clipping; hero tablet mobile-frame right-edge bleed); (c) M10-A items (sticky header partially obscuring focused elements / `scroll-padding-top` review; tablet-light logo backdrop blur; conventional Chrome 200% zoom verification).
+  - **Deferred M14 Docs Cleanup:** Reconcile `README.md` hosting/agent-governance drift (`DECISION-058`, `DECISION-057`); production hosting undecided.
+  - **Next Delivery Milestones:** Complete M10-B PR/CI & Seat #4/#5/#2 acceptance to close M10 (`10/15 = 66.7%`), then proceed with M11 business inputs, M12 legal clearance (`PR #35`), M13–M15, and parallel `MEDIA-01`.
 
 ---
 

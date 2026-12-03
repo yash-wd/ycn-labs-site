@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { SituationExplorer } from "@/components/inner/SituationExplorer";
+import { getPublishedArticle } from "@/lib/ycn-growth-content";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
 };
 
 export default function WhatWeSolvePage() {
+  const quietWebsiteGuide = getPublishedArticle("before-you-rebuild-your-business-website");
+
   return (
     <div className={styles.pageWrap}>
       <header className={styles.hero}>
@@ -27,7 +30,9 @@ export default function WhatWeSolvePage() {
       </header>
 
       <div className={styles.container}>
-        <SituationExplorer />
+        <SituationExplorer
+          quietWebsiteGuideHref={quietWebsiteGuide ? `/blog/${quietWebsiteGuide.slug}` : undefined}
+        />
 
         {/* Decision Triad: A page, a shared sheet, or custom software? */}
         <section className={styles.decisionGuide} aria-labelledby="decision-guide-heading">

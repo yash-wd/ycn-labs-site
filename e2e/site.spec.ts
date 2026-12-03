@@ -1117,7 +1117,47 @@ test.describe("inner pages integrity & accessibility", () => {
     await page.keyboard.press("Space");
     await expect(seventhToggle).toHaveAttribute("aria-pressed", "false");
     await expect(seventhToggle).toContainText("Select");
+
+    // M10-B discovery link sits inside Situation 05 only, outside any button, >=44px tall, independent navigation
+    const guideLinks = region.locator('a[href="/blog/before-you-rebuild-your-business-website"]');
+    await expect(guideLinks).toHaveCount(1);
+    await expect(guideLinks).toHaveText("Read: Before you rebuild your website");
+    const linkMetrics = await guideLinks.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        height: rect.height,
+        insideButton: Boolean(el.closest("button")),
+        cardNum: el.closest("article")?.textContent?.slice(0, 2) ?? "",
+      };
+    });
+    expect(linkMetrics.insideButton).toBe(false);
+    expect(linkMetrics.height).toBeGreaterThanOrEqual(44);
+    expect(linkMetrics.cardNum).toBe("05");
+
+    // Keyboard Enter navigation works without toggling selection
+    await guideLinks.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/blog\/before-you-rebuild-your-business-website$/);
     await ctx.close();
+  });
+
+  test("M10-B discovery link works across phone (375px) & desktop (1440px) in dark and light themes without card selection", async ({ browser }) => {
+    for (const theme of ["dark", "light"] as const) {
+      for (const width of [375, 1440]) {
+        const { ctx, page } = await open(browser, "/what-we-solve", { theme, width, height: 900 });
+        const region = page.getByRole("region", { name: "Eight common business situations" });
+        const card05Btn = region.getByRole("button", { name: /Select situation 05:/ });
+        const guideLink = region.getByRole("link", { name: "Read: Before you rebuild your website" });
+        await expect(card05Btn).toHaveAttribute("aria-pressed", "false");
+        await expect(guideLink).toBeVisible();
+        await Promise.all([
+          page.waitForURL(/\/blog\/before-you-rebuild-your-business-website$/),
+          guideLink.click(),
+        ]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await ctx.close();
+      }
+    }
   });
 
   test("EngineeringSimulator: interactive failure mode simulations and example notice", async ({ browser }) => {
@@ -1190,6 +1230,22 @@ test.describe("contact page (API mocked)", () => {
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await ctx.close();
+  });
+
+  test("@preview in staging mode, /blog and approved first guide remain reviewable with noindex while drafts return 404", async ({ browser }) => {
+    const blog = await open(browser, "/blog");
+    expect(blog.status).toBe(200);
+    await expect(blog.page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await blog.ctx.close();
+
+    const guide = await open(browser, "/blog/before-you-rebuild-your-business-website");
+    expect(guide.status).toBe(200);
+    await expect(guide.page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await guide.ctx.close();
+
+    const draft = await open(browser, "/blog/from-whatsapp-enquiries-to-a-clear-workflow");
+    expect(draft.status).toBe(404);
+    await draft.ctx.close();
   });
 
   test("@preview in non-production preview mode, displays preview notice and disables submit button", async ({ browser }) => {
@@ -1356,9 +1412,79 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
     await ctx.close();
   });
 
-  test("unpublished draft blog article returns HTTP 404 when editorial preview is disabled", async ({ browser }) => {
-    const { ctx, status } = await open(browser, "/blog/before-you-rebuild-your-business-website");
-    expect(status).toBe(404);
-    await ctx.close();
+  test("M10-B approved /blog index and first guide metadata, JSON-LD, byline, lists, and draft isolation", async ({ browser }) => {
+    // 1. /blog index lists only the single approved guide
+    const index = await open(browser, "/blog");
+    expect(index.status).toBe(200);
+    await expect(index.page.locator("main article, main a[href^='/blog/']")).toHaveCount(1);
+    await expect(index.page.getByText("Before you rebuild your website, check these six things")).toBeVisible();
+    await expect(index.page.getByText("When customer requests live in WhatsApp")).toHaveCount(0);
+    await expect(index.page.getByText("Do you need a website, a web app, or both?")).toHaveCount(0);
+    await expect(index.page.getByText("Seven questions to ask before hiring someone")).toHaveCount(0);
+    await index.ctx.close();
+
+    // 2. Approved first guide article page
+    const guide = await open(browser, "/blog/before-you-rebuild-your-business-website");
+    expect(guide.status).toBe(200);
+    await expect(guide.page.locator("h1")).toHaveCount(1);
+    await expect(guide.page.locator("h1")).toHaveText("Before you rebuild your website, check these six things");
+    await expect(guide.page).toHaveTitle("Before you rebuild your website: 6 things to check | YCN Labs");
+    await expect(guide.page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      "A new website is not always the fix. Check what visitors see, how they enquire and what actually needs changing before you pay for a rebuild."
+    );
+    await expect(guide.page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://ycnlabs.com/blog/before-you-rebuild-your-business-website"
+    );
+    await expect(guide.page.locator('meta[property="og:type"]')).toHaveAttribute("content", "article");
+    await expect(guide.page.locator('meta[property="og:title"]')).toHaveAttribute(
+      "content",
+      "Before you rebuild your website: 6 things to check"
+    );
+    await expect(guide.page.locator('meta[name="twitter:title"]')).toHaveAttribute(
+      "content",
+      "Before you rebuild your website: 6 things to check"
+    );
+    await expect(guide.page.getByText("Yaseen · YCN Labs")).toBeVisible();
+    await expect(guide.page.getByText("Clear advice, no sales guarantee")).toHaveCount(0);
+    await expect(guide.page.getByText("Unpublished editorial draft")).toHaveCount(0);
+    await expect(guide.page.locator("time")).toHaveCount(0);
+
+    // 6 decimal ordered checklist items and later unordered list
+    await expect(guide.page.locator("article ol li")).toHaveCount(6);
+    await expect(guide.page.locator("article ul li")).toHaveCount(5);
+
+    // Exactly one Article JSON-LD object with truthful fields and no invented dates
+    const ldScripts = await guide.page.locator('script[type="application/ld+json"]').allTextContents();
+    const parsedLd = ldScripts.map((raw) => JSON.parse(raw));
+    const articleSchemas = parsedLd.filter((obj) => obj["@type"] === "Article");
+    expect(articleSchemas).toHaveLength(1);
+    expect(articleSchemas[0]).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: "Before you rebuild your website, check these six things",
+      url: "https://ycnlabs.com/blog/before-you-rebuild-your-business-website",
+      mainEntityOfPage: "https://ycnlabs.com/blog/before-you-rebuild-your-business-website",
+      author: { "@type": "Person", name: "Yaseen" },
+      publisher: { "@type": "Organization", name: "YCN Labs", url: "https://ycnlabs.com" },
+    });
+    expect(articleSchemas[0]).not.toHaveProperty("datePublished");
+    expect(articleSchemas[0]).not.toHaveProperty("dateModified");
+
+    await expect(guide.page.locator('main a[href="/contact"]')).toBeVisible();
+    await expect(guide.page.getByRole("link", { name: "← More practical guides" })).toBeVisible();
+    await guide.ctx.close();
+
+    // 3. Remaining three draft slugs still return HTTP 404 in production
+    for (const draftSlug of [
+      "from-whatsapp-enquiries-to-a-clear-workflow",
+      "does-your-business-need-a-website-or-web-app",
+      "questions-before-hiring-a-website-developer",
+    ]) {
+      const { ctx, status } = await open(browser, `/blog/${draftSlug}`);
+      expect(status, draftSlug).toBe(404);
+      await ctx.close();
+    }
   });
 });

@@ -357,6 +357,14 @@ On 2026-09-21, the Owner officially ratified the refined vNext homepage candidat
 
 Historical/rejected candidate alternatives are tracked as struck in `docs/vnext/07_CONTENT_AND_MESSAGING_STANDARD.md` §13 for audit and continuity.
 
-## 13. Editorial Guides (M10-A Draft Scope)
+## 13. Editorial Guides (M10-A Draft & M10-B Release-Candidate Scope)
 
-- **First Guide Draft (`before-you-rebuild-your-business-website`):** Title *"Before you rebuild your website, check these six things"* remains `draft` during M10-A (no `reviewedOn` date populated; unpublished routes return HTTP 404 outside temporary loopback preview). Includes ordered checklist formatting (items 1–6) and approved editorial refinements per `DECISION-060`; publication and SEO rollout remain gated to `M10-B`.
+- **First Approved Guide (`before-you-rebuild-your-business-website` — `DECISION-061`):**
+  - **Visible H1:** Before you rebuild your website, check these six things
+  - **Visible Byline:** `Yaseen · YCN Labs` (approved disclaimer removal: `"Clear advice, no sales guarantee"` removed; draft banner suppressed for approved guide)
+  - **SEO Title (without suffix):** `Before you rebuild your website: 6 things to check` (renders with layout `%s | YCN Labs` suffix once)
+  - **SEO Meta Description:** `A new website is not always the fix. Check what visitors see, how they enquire and what actually needs changing before you pay for a rebuild.`
+  - **Canonical URL:** `https://ycnlabs.com/blog/before-you-rebuild-your-business-website`
+  - **Contextual Discovery Link (`/what-we-solve`, Situation 05 `quiet-website` only):** `Read: Before you rebuild your website` → `/blog/before-you-rebuild-your-business-website` (placed after Honest Note, outside `<button>`)
+  - **Date-Free Release-Candidate Rule:** `status: 'published'` in `lib/ycn-growth-content.ts` signifies Owner editorial approval for release-candidate inclusion (`reviewedOn: '2026-12-03'`), NOT that `ycnlabs.com` has publicly launched. Public `publishedOn`, Article `datePublished`/`dateModified`, and sitemap `lastModified` remain omitted until actual public publication occurs under M15.
+  - **Remaining Drafts & Hosted Isolation:** `from-whatsapp-enquiries-to-a-clear-workflow`, `does-your-business-need-a-website-or-web-app`, and `questions-before-hiring-a-website-developer` remain `status: 'draft'` and return HTTP 404 in production/staging builds. Only explicit `NEXT_PUBLIC_SITE_ENV=production` (without preview mode) marks `/blog` & approved guide indexable and includes them in `sitemap.ts`; staging remains `noindex` and empty sitemap.

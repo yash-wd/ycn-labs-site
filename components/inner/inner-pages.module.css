@@ -231,6 +231,40 @@
   color: var(--text-secondary, #B4C1D1);
 }
 
+.situationGuideLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: 8px;
+  color: var(--action-blue, #0470B4);
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+  transition: opacity 0.15s ease;
+}
+
+:global(.dark) .situationGuideLink {
+  color: var(--action-blue, #02C1F7);
+}
+
+.situationGuideLink:hover {
+  opacity: 0.85;
+}
+
+.situationGuideLink:focus-visible {
+  outline: 3px solid var(--action-blue, #0470B4);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+:global(.dark) .situationGuideLink:focus-visible {
+  outline-color: var(--action-blue, #02C1F7);
+}
+
 /* 3. Decision Triad (What We Solve comparison) */
 .decisionGuide {
   margin-top: 60px;
@@ -652,7 +686,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .situationCard, .ctaButton, .simBtn, .situationToggleBtn {
+  .situationCard, .ctaButton, .simBtn, .situationToggleBtn, .situationGuideLink {
     transition: none !important;
     animation: none !important;
   }

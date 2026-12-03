@@ -1,6 +1,7 @@
 /**
- * YCN Labs editorial content: PREPUBLICATION DRAFTS.
- * None is live until the Owner approves and status becomes `published`.
+ * YCN Labs editorial content.
+ * `status: 'published'` marks Owner editorial approval for the release candidate,
+ * not that the public site has launched; `publishedOn` remains unset until actual public launch.
  * No CMS, database, API, tracking, dependency or third-party media is required.
  */
 export type ArticleCategory = 'Website decisions' | 'Business workflows' | 'Project planning';
@@ -13,12 +14,16 @@ export type Block =
 export type Article = {
   slug: string;
   title: string;
+  seoTitle?: string;
   description: string;
+  seoDescription?: string;
   category: ArticleCategory;
   intro: string;
   takeaway: string;
   status: 'draft' | 'published';
+  authorName?: string;
   reviewedOn?: string;
+  publishedOn?: string;
   body: Block[];
 };
 
@@ -26,8 +31,13 @@ export const articles: Article[] = [
   {
     slug: 'before-you-rebuild-your-business-website',
     title: 'Before you rebuild your website, check these six things',
+    seoTitle: 'Before you rebuild your website: 6 things to check',
     description: 'A simple way for a business owner to see whether the problem is the site, its message, or the path to enquiry.',
-    category: 'Website decisions', status: 'draft',
+    seoDescription: 'A new website is not always the fix. Check what visitors see, how they enquire and what actually needs changing before you pay for a rebuild.',
+    category: 'Website decisions',
+    status: 'published',
+    authorName: 'Yaseen',
+    reviewedOn: '2026-12-03',
     intro: 'A new website can be the right answer. But sometimes the old one is losing enquiries for reasons a rebuild alone will not fix. Start with what a visitor sees and tries to do.',
     takeaway: 'If the visitor cannot understand the offer or take the next step, begin there. New technology comes afterward.',
     body: [
@@ -163,12 +173,58 @@ export type StudioUpdate = {
 // Do not invent achievements, media coverage, promotions, discounts or launch dates.
 export const studioUpdates: StudioUpdate[] = [];
 
-export const EDITORIAL_PREVIEW = process.env.YCN_EDITORIAL_PREVIEW === '1';
-export function visibleArticles(): Article[] {
-  return articles.filter(x => x.status === 'published' || EDITORIAL_PREVIEW);
+function isTruthyEnvFlag(value: string | undefined): boolean {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized !== '' && normalized !== '0' && normalized !== 'false';
 }
-export function getVisibleArticle(slug: string): Article | undefined {
-  return visibleArticles().find(x => x.slug === slug);
+
+const ALLOWED_LOCAL_SITE_ENVS = new Set(['local', 'development']);
+
+/**
+ * Local editorial preview requires explicit opt-in inside a local development process only.
+ * Production, staging, preview, hosted CI contexts, unknown or conflicting values refuse drafts.
+ */
+export function isEditorialPreviewEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.YCN_EDITORIAL_PREVIEW !== '1') return false;
+  if (env.NODE_ENV !== 'development') return false;
+  if (
+    isTruthyEnvFlag(env.NETLIFY) ||
+    isTruthyEnvFlag(env.VERCEL) ||
+    isTruthyEnvFlag(env.CI)
+  ) {
+    return false;
+  }
+  const primary = env.NEXT_PUBLIC_SITE_ENV?.trim().toLowerCase();
+  const legacy = env.NEXT_PUBLIC_ENV?.trim().toLowerCase();
+  if (primary && !ALLOWED_LOCAL_SITE_ENVS.has(primary)) return false;
+  if (legacy && !ALLOWED_LOCAL_SITE_ENVS.has(legacy)) return false;
+  if (primary && legacy && primary !== legacy) return false;
+  return true;
+}
+
+/**
+ * Blog pages and blog sitemap URLs are indexable only when NEXT_PUBLIC_SITE_ENV is explicitly
+ * 'production' (never via legacy NEXT_PUBLIC_ENV fallback alone) and editorial preview is inactive.
+ */
+export function isProductionBlogIndexable(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NEXT_PUBLIC_SITE_ENV === 'production' && !isEditorialPreviewEnabled(env);
+}
+
+export const EDITORIAL_PREVIEW = isEditorialPreviewEnabled();
+
+export function publishedArticles(): Article[] {
+  return articles.filter(x => x.status === 'published');
+}
+export function getPublishedArticle(slug: string): Article | undefined {
+  return publishedArticles().find(x => x.slug === slug);
+}
+export function visibleArticles(env: NodeJS.ProcessEnv = process.env): Article[] {
+  const allowDrafts = isEditorialPreviewEnabled(env);
+  return articles.filter(x => x.status === 'published' || allowDrafts);
+}
+export function getVisibleArticle(slug: string, env: NodeJS.ProcessEnv = process.env): Article | undefined {
+  return visibleArticles(env).find(x => x.slug === slug);
 }
 export function verifiedGallery(): GalleryItem[] {
   return galleryItems.filter(x => x.status === 'verified' && allowedSocialUrl(x.url) && x.thumbnail.startsWith('/') && !x.thumbnail.startsWith('//'));
