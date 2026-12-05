@@ -257,8 +257,8 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
     });
   });
 
-  describe("Environment Precedence & Staging Safeguards (NEXT_PUBLIC_SITE_ENV vs NEXT_PUBLIC_ENV)", () => {
-    it("primary 'staging' with fallback 'production' remains in staging (primary precedence)", async () => {
+  describe("Fail-Closed Boundary: Legacy NEXT_PUBLIC_ENV Ignored Across Missing, Empty & Non-Production States", () => {
+    it("primary 'staging' with legacy NEXT_PUBLIC_ENV='production' remains in staging", async () => {
       process.env.NEXT_PUBLIC_SITE_ENV = "staging";
       process.env.NEXT_PUBLIC_ENV = "production";
 
@@ -266,7 +266,11 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       const res = await POST(req);
       expect(res.status).toBe(503);
       const json = await res.json();
+      expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
       expect(json.error.message).toBe("Preview only. Enquiries are switched off here, so nothing will be sent.");
+      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockCheckRateLimit).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
     it("both variables absent remains in staging (fail-safe inversion)", async () => {
@@ -276,15 +280,48 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       const req = createValidRequest();
       const res = await POST(req);
       expect(res.status).toBe(503);
+      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
-    it("primary absent with fallback 'production' activates production (documented fallback behavior)", async () => {
-      delete process.env.NEXT_PUBLIC_SITE_ENV;
+    it("primary absent or non-production with legacy NEXT_PUBLIC_ENV='production' fails closed with HTTP 503 and preview UI", async () => {
       process.env.NEXT_PUBLIC_ENV = "production";
 
-      const req = createValidRequest();
-      const res = await POST(req);
-      expect(res.status).toBe(200);
+      const candidatePrimaryValues: Array<string | undefined> = [
+        undefined,
+        "",
+        "   ",
+        "staging",
+        "preview",
+        "prod",
+        "Production",
+        "production ",
+      ];
+
+      for (const candidate of candidatePrimaryValues) {
+        if (candidate === undefined) {
+          delete process.env.NEXT_PUBLIC_SITE_ENV;
+        } else {
+          process.env.NEXT_PUBLIC_SITE_ENV = candidate;
+        }
+
+        const req = createValidRequest();
+        const res = await POST(req);
+        const json = await res.json();
+        expect(res.status).toBe(503);
+        expect(json.success).toBe(false);
+        expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
+        expect(json.error.message).toBe("Preview only. Enquiries are switched off here, so nothing will be sent.");
+      }
+
+      delete process.env.NEXT_PUBLIC_SITE_ENV;
+      const html = renderToString(React.createElement(ContactPage));
+      expect(html).toContain("Preview only. Enquiries are switched off here, so nothing will be sent.");
+      expect(html).toContain('disabled=""');
+
+      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockCheckRateLimit).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
 
