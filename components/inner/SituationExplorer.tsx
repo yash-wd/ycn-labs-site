@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   MessageSquare,
   ListTodo,
@@ -88,7 +89,11 @@ export const SITUATIONS = [
   },
 ] as const;
 
-export function SituationExplorer() {
+export function SituationExplorer({
+  quietWebsiteGuideHref,
+}: {
+  quietWebsiteGuideHref?: string;
+} = {}) {
   const [activeId, setActiveId] = useState<string | null>(null);
 
   return (
@@ -124,9 +129,16 @@ export function SituationExplorer() {
                 <p className={styles.buildText}>{s.build}</p>
               </div>
             </div>
-            <div className={styles.honestBlock}>
-              <span className={styles.honestLabel}>Honest note</span>
-              <p className={styles.honestText}>{s.honest}</p>
+            <div>
+              <div className={styles.honestBlock}>
+                <span className={styles.honestLabel}>Honest note</span>
+                <p className={styles.honestText}>{s.honest}</p>
+              </div>
+              {s.id === "quiet-website" && quietWebsiteGuideHref && (
+                <Link href={quietWebsiteGuideHref} className={styles.situationGuideLink}>
+                  Read: Before you rebuild your website
+                </Link>
+              )}
             </div>
           </article>
         );

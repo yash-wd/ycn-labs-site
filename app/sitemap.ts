@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
 import { isStaging } from "@/lib/env/staging";
+import { isProductionBlogIndexable, publishedArticles } from "@/lib/ycn-growth-content";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   if (isStaging()) {
@@ -19,6 +20,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/privacy",
     "/terms",
   ];
+
+  if (isProductionBlogIndexable()) {
+    const approved = publishedArticles();
+    if (approved.length > 0) {
+      routes.push("/blog", ...approved.map((post) => `/blog/${post.slug}`));
+    }
+  }
 
   return routes.map((route) => ({
     url: `${baseUrl}${route}`,

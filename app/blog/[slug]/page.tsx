@@ -1,8 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { JsonLd } from '@/components/JsonLd';
 import styles from '@/components/growth/growth.module.css';
-import { EDITORIAL_PREVIEW, getVisibleArticle, visibleArticles, estimatedReadMinutes } from '@/lib/ycn-growth-content';
+import {
+  estimatedReadMinutes,
+  getVisibleArticle,
+  isProductionBlogIndexable,
+  visibleArticles,
+} from '@/lib/ycn-growth-content';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -14,10 +20,41 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const article = getVisibleArticle(slug);
   if (!article) return { title: 'Article unavailable', robots: { index: false } };
+
+  const canonicalUrl = `https://ycnlabs.com/blog/${article.slug}`;
+  const leafTitle = article.seoTitle ?? article.title;
+  const metaDescription = article.seoDescription ?? article.description;
+  const canIndex = article.status === 'published' && isProductionBlogIndexable();
+
   return {
-    title: article.title, description: article.description,
-    alternates: { canonical: `https://ycnlabs.com/blog/${article.slug}` },
-    robots: { index: article.status === 'published' && !EDITORIAL_PREVIEW, follow: true },
+    title: leafTitle,
+    description: metaDescription,
+    authors: [{ name: article.authorName ?? 'YCN Labs' }],
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      type: 'article',
+      locale: 'en_IN',
+      url: canonicalUrl,
+      siteName: 'YCN Labs',
+      title: leafTitle,
+      description: metaDescription,
+      authors: article.authorName ? [article.authorName] : undefined,
+      images: [
+        {
+          url: '/brand/ycn-og-1200x630.jpg',
+          width: 1200,
+          height: 630,
+          alt: leafTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: leafTitle,
+      description: metaDescription,
+      images: ['/brand/ycn-og-1200x630.jpg'],
+    },
+    robots: { index: canIndex, follow: true },
   };
 }
 
@@ -25,15 +62,47 @@ export default async function BlogArticlePage({ params }: PageProps) {
   const { slug } = await params;
   const article = getVisibleArticle(slug);
   if (!article) notFound();
+
+  const canonicalUrl = `https://ycnlabs.com/blog/${article.slug}`;
+  const articleSchema = article.status === 'published'
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: article.title,
+        description: article.seoDescription ?? article.description,
+        url: canonicalUrl,
+        mainEntityOfPage: canonicalUrl,
+        author: {
+          '@type': 'Person',
+          name: article.authorName ?? 'Yaseen',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'YCN Labs',
+          url: 'https://ycnlabs.com',
+        },
+      }
+    : null;
+
   return (
     <div className={styles.page}>
+      {articleSchema && <JsonLd data={articleSchema} />}
       <div className={`${styles.container} ${styles.narrow}`}>
         <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><Link href="/blog">Guides</Link><span aria-hidden="true">/</span><span>{article.category}</span></nav>
         {article.status === 'draft' && <p className={styles.notice}>Unpublished editorial draft for Owner fact-check and review. Not ready for public distribution.</p>}
         <p className={styles.eyebrow}>{article.category} · {estimatedReadMinutes(article)} min read</p>
         <h1 className={styles.h1}>{article.title}</h1>
         <p className={styles.lede}>{article.intro}</p>
-        <div className={styles.meta}><span>YCN Labs · Editorial draft</span><span>Clear advice, no sales guarantee</span></div>
+        <div className={styles.meta}>
+          {article.status === 'published' ? (
+            <>
+              <span>{article.authorName ? `${article.authorName} · YCN Labs` : 'YCN Labs'}</span>
+              {article.publishedOn && <time dateTime={article.publishedOn}>{article.publishedOn}</time>}
+            </>
+          ) : (
+            <span>YCN Labs · Editorial draft</span>
+          )}
+        </div>
         <article className={styles.article}>
           {article.body.map((block, i) => {
             if (block.kind === 'paragraph') return <p key={i}>{block.text}</p>;
