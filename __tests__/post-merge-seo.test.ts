@@ -51,13 +51,20 @@ describe("Post-Merge SEO: robots.ts & sitemap.ts fail-safe behavior", () => {
       expect(entries).toEqual([]);
     });
 
-    it("does not expose /blog or approved articles in sitemap under legacy NEXT_PUBLIC_ENV fallback alone", () => {
+    it("fails closed in robots.ts and returns an empty sitemap when NEXT_PUBLIC_SITE_ENV is unset/empty even if legacy NEXT_PUBLIC_ENV='production'", () => {
       delete process.env.NEXT_PUBLIC_SITE_ENV;
       process.env.NEXT_PUBLIC_ENV = "production";
       envMutable.NODE_ENV = "production";
-      const urls = sitemap().map((e) => e.url);
-      expect(urls).not.toContain("https://ycnlabs.com/blog");
-      expect(urls).not.toContain("https://ycnlabs.com/blog/before-you-rebuild-your-business-website");
+
+      const res = robots();
+      const rules = Array.isArray(res.rules) ? res.rules[0] : res.rules;
+      expect(rules.userAgent).toBe("*");
+      expect(rules.disallow).toBe("/");
+      expect(res.sitemap).toBeUndefined();
+      expect(sitemap()).toEqual([]);
+
+      process.env.NEXT_PUBLIC_SITE_ENV = "";
+      expect(sitemap()).toEqual([]);
     });
 
     it("does not expose /blog or approved articles in sitemap when NODE_ENV=development even if NEXT_PUBLIC_SITE_ENV=production", () => {
