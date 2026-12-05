@@ -16,6 +16,7 @@ import {
   leads,
   privacyNoticeVersions,
   leadConsentEvents,
+  leadSubmissionReceipts,
   leadSubmissionClaims,
 } from "@/lib/db/schema";
 import {
@@ -55,12 +56,16 @@ interface StoredNotice {
   jurisdictionScope: string;
   status: string;
   defaultEnquiryBasisCode: string;
+  coversEnquiryProcessing: boolean;
+  coversProductUpdatesEmail: boolean;
   contentSnapshot: string;
   contentSha256: string;
   documentUrl: string | null;
   publishedAt: Date | null;
   effectiveAt: Date | null;
   supersededAt: Date | null;
+  ownerApprovedBy: string | null;
+  ownerApprovedAt: Date | null;
 }
 
 interface StoredConsentEvent {
@@ -78,38 +83,52 @@ interface StoredConsentEvent {
   evidenceMetadata: Record<string, string | boolean | number | null>;
 }
 
+interface StoredReceipt {
+  id: number;
+  idempotencyKey: string;
+  environmentNamespace: string;
+  leadId: string;
+  payloadDigest: string;
+  enquiryNoticeVersionId: string;
+  productUpdatesNoticeVersionId: string | null;
+  createdAt: Date;
+}
+
 interface StoredClaim {
   id: number;
   environmentNamespace: string;
   fingerprintHmac: string;
-  payloadDigest: string;
-  idempotencyKey: string;
   leadId: string;
   noticeVersionId: string;
   expiresAt: Date;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 interface DbSnapshot {
   leads: StoredLead[];
   notices: StoredNotice[];
   events: StoredConsentEvent[];
+  receipts: StoredReceipt[];
   claims: StoredClaim[];
   seqLeadId: number;
+  seqReceiptId: number;
   seqClaimId: number;
 }
 
 /**
  * In-memory PostgreSQL ACID transaction & unique-constraint simulator for unit tests.
- * Note: Unit simulation does NOT substitute for live PostgreSQL concurrency/migration proof (Watchpoint R08).
+ * Note: Unit simulation does NOT substitute for live PostgreSQL concurrency/migration proof (Watchpoint R08 / M13 gate).
  */
 class TransactionalPostgresSimulator {
   private committed: DbSnapshot = {
     leads: [],
     notices: [],
     events: [],
+    receipts: [],
     claims: [],
     seqLeadId: 1,
+    seqReceiptId: 1,
     seqClaimId: 1,
   };
 
@@ -117,6 +136,7 @@ class TransactionalPostgresSimulator {
 
   public injectFaults: {
     failConsentEventsInsert?: boolean;
+    failReceiptInsert?: boolean;
     failClaimUpsert?: boolean;
     failOnCommit?: boolean;
   } = {};
@@ -125,7 +145,9 @@ class TransactionalPostgresSimulator {
     this.committed.notices.push({ ...notice });
   }
 
-  seedLegacyLead(lead: Partial<StoredLead> & { leadId: string; name: string; email: string }) {
+  seedLegacyLead(
+    lead: Partial<StoredLead> & { leadId: string; name: string; email: string }
+  ) {
     this.committed.leads.push({
       id: this.committed.seqLeadId++,
       leadId: lead.leadId,
@@ -150,7 +172,9 @@ class TransactionalPostgresSimulator {
   }
 
   supersedeNotice(noticeVersionId: string, supersededAt: Date) {
-    const notice = this.committed.notices.find((n) => n.noticeVersionId === noticeVersionId);
+    const notice = this.committed.notices.find(
+      (n) => n.noticeVersionId === noticeVersionId
+    );
     if (!notice) throw new Error("Notice not found");
     notice.status = "superseded";
     notice.supersededAt = supersededAt;
@@ -168,8 +192,10 @@ class TransactionalPostgresSimulator {
         ...r,
         evidenceMetadata: { ...r.evidenceMetadata },
       })),
+      receipts: this.committed.receipts.map((r) => ({ ...r })),
       claims: this.committed.claims.map((r) => ({ ...r })),
       seqLeadId: this.committed.seqLeadId,
+      seqReceiptId: this.committed.seqReceiptId,
       seqClaimId: this.committed.seqClaimId,
     };
   }
@@ -186,46 +212,93 @@ class TransactionalPostgresSimulator {
       return next;
     };
 
+    const insertReceiptRow = (
+      working: DbSnapshot,
+      row: Omit<StoredReceipt, "id">,
+      ignoreConflict: boolean
+    ): StoredReceipt | null => {
+      if (faults.failReceiptInsert) {
+        throw new Error("Simulated receipt write error");
+      }
+      const leadExists = working.leads.some((l) => l.leadId === row.leadId);
+      const enquiryNoticeExists = working.notices.some(
+        (n) => n.noticeVersionId === row.enquiryNoticeVersionId
+      );
+      const updatesNoticeExists =
+        row.productUpdatesNoticeVersionId === null ||
+        working.notices.some(
+          (n) => n.noticeVersionId === row.productUpdatesNoticeVersionId
+        );
+      if (!leadExists || !enquiryNoticeExists || !updatesNoticeExists) {
+        throw new Error("Foreign key violation inserting lead_submission_receipts");
+      }
+      const dup = working.receipts.some(
+        (r) => r.idempotencyKey === row.idempotencyKey
+      );
+      if (dup) {
+        if (ignoreConflict) {
+          return null;
+        }
+        throw new Error(
+          `Unique constraint violation on lead_submission_receipts.idempotency_key (${row.idempotencyKey})`
+        );
+      }
+      const inserted: StoredReceipt = {
+        id: working.seqReceiptId++,
+        ...row,
+        createdAt: row.createdAt ?? new Date(),
+      };
+      working.receipts.push(inserted);
+      return inserted;
+    };
+
     const buildTx = (working: DbSnapshot) => {
       const tx = {
-        select(_fields?: unknown) {
+        select() {
           return {
             from(table: unknown) {
-              let joinClaims = false;
-              const chain = {
-                leftJoin(joinTable: unknown, _onExpr: unknown) {
-                  if (joinTable === leadSubmissionClaims) {
-                    joinClaims = true;
-                  }
-                  return chain;
-                },
+              return {
                 where(whereExpr: unknown) {
-                  const q = dialect.sqlToQuery(whereExpr as Parameters<typeof dialect.sqlToQuery>[0]);
+                  const q = dialect.sqlToQuery(
+                    whereExpr as Parameters<typeof dialect.sqlToQuery>[0]
+                  );
                   const exec = (limitCount?: number) => {
+                    if (table === leadSubmissionReceipts) {
+                      const rows = working.receipts.filter(
+                        (r) => r.idempotencyKey === q.params[0]
+                      );
+                      return typeof limitCount === "number"
+                        ? rows.slice(0, limitCount)
+                        : rows;
+                    }
                     if (table === leads) {
                       let rows = working.leads;
                       if (q.sql.includes('"idempotency_key"')) {
-                        rows = rows.filter((l) => l.idempotencyKey === q.params[0]);
+                        rows = rows.filter(
+                          (l) => l.idempotencyKey === q.params[0]
+                        );
                       } else if (q.sql.includes('"lead_id"')) {
                         rows = rows.filter((l) => l.leadId === q.params[0]);
                       }
-                      const mapped = rows.map((l) => {
-                        const claim = joinClaims
-                          ? working.claims.find((c) => c.leadId === l.leadId)
-                          : undefined;
-                        return {
-                          ...l,
-                          payloadDigest: claim?.payloadDigest ?? null,
-                          noticeVersionId: claim?.noticeVersionId ?? null,
-                        };
-                      });
-                      return typeof limitCount === "number" ? mapped.slice(0, limitCount) : mapped;
+                      return typeof limitCount === "number"
+                        ? rows.slice(0, limitCount)
+                        : rows;
                     }
                     if (table === privacyNoticeVersions) {
                       const rows = working.notices.filter(
                         (n) => n.noticeVersionId === q.params[0]
                       );
-                      return typeof limitCount === "number" ? rows.slice(0, limitCount) : rows;
+                      return typeof limitCount === "number"
+                        ? rows.slice(0, limitCount)
+                        : rows;
+                    }
+                    if (table === leadConsentEvents) {
+                      const rows = working.events.filter(
+                        (e) => e.leadId === q.params[0]
+                      );
+                      return typeof limitCount === "number"
+                        ? rows.slice(0, limitCount)
+                        : rows;
                     }
                     if (table === leadSubmissionClaims) {
                       const rows = working.claims.filter(
@@ -233,7 +306,9 @@ class TransactionalPostgresSimulator {
                           c.environmentNamespace === q.params[0] &&
                           c.fingerprintHmac === q.params[1]
                       );
-                      return typeof limitCount === "number" ? rows.slice(0, limitCount) : rows;
+                      return typeof limitCount === "number"
+                        ? rows.slice(0, limitCount)
+                        : rows;
                     }
                     return [];
                   };
@@ -243,7 +318,6 @@ class TransactionalPostgresSimulator {
                   };
                 },
               };
-              return chain;
             },
           };
         },
@@ -258,12 +332,16 @@ class TransactionalPostgresSimulator {
                     throw new Error("Simulated FK / evidence write error");
                   }
                   for (const ev of items as StoredConsentEvent[]) {
-                    const leadExists = working.leads.some((l) => l.leadId === ev.leadId);
+                    const leadExists = working.leads.some(
+                      (l) => l.leadId === ev.leadId
+                    );
                     const noticeExists = working.notices.some(
                       (n) => n.noticeVersionId === ev.noticeVersionId
                     );
                     if (!leadExists || !noticeExists) {
-                      throw new Error("Foreign key violation inserting lead_consent_events");
+                      throw new Error(
+                        "Foreign key violation inserting lead_consent_events"
+                      );
                     }
                     working.events.push({
                       ...ev,
@@ -275,20 +353,48 @@ class TransactionalPostgresSimulator {
                   return items;
                 };
                 return {
-                  then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
-                    execInsert().then(resolve, reject),
+                  then: (
+                    resolve: (v: unknown) => void,
+                    reject: (e: unknown) => void
+                  ) => execInsert().then(resolve, reject),
+                };
+              }
+
+              if (table === leadSubmissionReceipts) {
+                const execDirectReceiptInsert = async () => {
+                  const row = items[0] as Omit<StoredReceipt, "id">;
+                  return [insertReceiptRow(working, row, false)];
+                };
+                return {
+                  then: (
+                    resolve: (v: unknown) => void,
+                    reject: (e: unknown) => void
+                  ) => execDirectReceiptInsert().then(resolve, reject),
+                  onConflictDoNothing() {
+                    return {
+                      async returning() {
+                        const row = items[0] as Omit<StoredReceipt, "id">;
+                        const inserted = insertReceiptRow(working, row, true);
+                        return inserted
+                          ? [{ id: inserted.id, leadId: inserted.leadId }]
+                          : [];
+                      },
+                    };
+                  },
                 };
               }
 
               return {
-                onConflictDoNothing(_opts: unknown) {
+                onConflictDoNothing() {
                   return {
-                    async returning(_fields: unknown) {
+                    async returning() {
                       if (table === leads) {
                         const row = items[0] as Partial<StoredLead>;
                         const duplicateKey =
                           row.idempotencyKey &&
-                          working.leads.some((l) => l.idempotencyKey === row.idempotencyKey);
+                          working.leads.some(
+                            (l) => l.idempotencyKey === row.idempotencyKey
+                          );
                         if (duplicateKey) {
                           return [];
                         }
@@ -302,14 +408,17 @@ class TransactionalPostgresSimulator {
                           projectType: row.projectType ?? null,
                           budget: row.budget ?? null,
                           timeline: row.timeline ?? null,
-                          preferredContactMethod: row.preferredContactMethod ?? null,
+                          preferredContactMethod:
+                            row.preferredContactMethod ?? null,
                           whatHappensToday: row.whatHappensToday ?? null,
                           whatToChange: row.whatToChange ?? null,
                           message: row.message ?? null,
                           status: row.status ?? "accepted",
-                          notificationStatus: row.notificationStatus ?? "pending",
+                          notificationStatus:
+                            row.notificationStatus ?? "pending",
                           notificationAttempts: row.notificationAttempts ?? 0,
-                          lastMeaningfulContactAt: row.lastMeaningfulContactAt ?? null,
+                          lastMeaningfulContactAt:
+                            row.lastMeaningfulContactAt ?? null,
                           createdAt: row.createdAt ?? new Date(),
                           updatedAt: row.updatedAt ?? new Date(),
                         };
@@ -320,9 +429,12 @@ class TransactionalPostgresSimulator {
                     },
                   };
                 },
-                onConflictDoUpdate(opts: { set: Record<string, unknown>; setWhere?: unknown }) {
+                onConflictDoUpdate(opts: {
+                  set: Record<string, unknown>;
+                  setWhere?: unknown;
+                }) {
                   return {
-                    async returning(_fields: unknown) {
+                    async returning() {
                       if (table === leadSubmissionClaims) {
                         if (faults.failClaimUpsert) {
                           throw new Error("Simulated claim upsert failure");
@@ -330,7 +442,8 @@ class TransactionalPostgresSimulator {
                         const row = items[0] as Omit<StoredClaim, "id">;
                         const existingIdx = working.claims.findIndex(
                           (c) =>
-                            c.environmentNamespace === row.environmentNamespace &&
+                            c.environmentNamespace ===
+                              row.environmentNamespace &&
                             c.fingerprintHmac === row.fingerprintHmac
                         );
                         if (existingIdx === -1) {
@@ -345,10 +458,15 @@ class TransactionalPostgresSimulator {
                         let allowUpdate = true;
                         if (opts.setWhere) {
                           const q = dialect.sqlToQuery(
-                            opts.setWhere as Parameters<typeof dialect.sqlToQuery>[0]
+                            opts.setWhere as Parameters<
+                              typeof dialect.sqlToQuery
+                            >[0]
                           );
-                          const boundary = new Date(q.params[0] as string | Date);
-                          allowUpdate = existing.expiresAt.getTime() <= boundary.getTime();
+                          const boundary = new Date(
+                            q.params[0] as string | Date
+                          );
+                          allowUpdate =
+                            existing.expiresAt.getTime() <= boundary.getTime();
                         }
                         if (!allowUpdate) {
                           return [];
@@ -373,9 +491,10 @@ class TransactionalPostgresSimulator {
     };
 
     return {
-      // Serialize transactions sequentially just like PostgreSQL row locks on conflicting keys
       transaction: <T,>(
-        fn: Parameters<DrizzleAcceptanceDb["transaction"]>[0] extends (tx: infer Tx) => Promise<unknown>
+        fn: Parameters<DrizzleAcceptanceDb["transaction"]>[0] extends (
+          tx: infer Tx
+        ) => Promise<unknown>
           ? (tx: Tx) => Promise<T>
           : never
       ): Promise<T> => {
@@ -392,34 +511,65 @@ class TransactionalPostgresSimulator {
         });
       },
       select: (() => {
-        throw new Error("Direct non-transactional select forbidden in acceptance core");
+        throw new Error(
+          "Direct non-transactional select forbidden in acceptance core"
+        );
       }) as DrizzleAcceptanceDb["select"],
       insert: (() => {
-        throw new Error("Direct non-transactional insert forbidden in acceptance core");
+        throw new Error(
+          "Direct non-transactional insert forbidden in acceptance core"
+        );
       }) as DrizzleAcceptanceDb["insert"],
     };
   }
 }
 
-function makePublishedNotice(
-  overrides: Partial<StoredNotice> = {}
-): StoredNotice {
+function makeEnquiryNotice(overrides: Partial<StoredNotice> = {}): StoredNotice {
   const contentSnapshot =
     overrides.contentSnapshot ??
-    "Synthetic notice v1 text for unit test only: details used to reply to your enquiry.";
+    "Synthetic enquiry notice v1 text for unit test only: details used to reply to your enquiry.";
   return {
-    noticeVersionId: "synthetic-test-notice-v1",
+    noticeVersionId: "synthetic-enquiry-notice-v1",
     noticeType: "enquiry",
     locale: "en-IN",
     jurisdictionScope: "IN",
     status: "published_immutable",
     defaultEnquiryBasisCode: "voluntary_provision",
+    coversEnquiryProcessing: true,
+    coversProductUpdatesEmail: false,
     contentSnapshot,
     contentSha256: computeNoticeContentSha256(contentSnapshot),
-    documentUrl: "/privacy#v1",
+    documentUrl: "/privacy#enquiry-v1",
     publishedAt: new Date("2026-12-01T00:00:00Z"),
     effectiveAt: new Date("2026-12-01T00:00:00Z"),
     supersededAt: null,
+    ownerApprovedBy: "Owner (Synthetic Test Fixture)",
+    ownerApprovedAt: new Date("2026-11-30T12:00:00Z"),
+    ...overrides,
+  };
+}
+
+function makeUpdatesNotice(overrides: Partial<StoredNotice> = {}): StoredNotice {
+  const contentSnapshot =
+    overrides.contentSnapshot ??
+    "Synthetic optional product updates email notice v1 text for unit test only.";
+  return {
+    noticeVersionId: "synthetic-updates-notice-v1",
+    noticeType: "product_updates",
+    locale: "en-IN",
+    jurisdictionScope: "IN",
+    status: "published_immutable",
+    defaultEnquiryBasisCode: "consent",
+    coversEnquiryProcessing: false,
+    coversProductUpdatesEmail: true,
+    contentSnapshot,
+    contentSha256: computeNoticeContentSha256(contentSnapshot),
+    documentUrl: "/privacy#updates-v1",
+    publishedAt: new Date("2026-12-01T00:00:00Z"),
+    effectiveAt: new Date("2026-12-01T00:00:00Z"),
+    supersededAt: null,
+    ownerApprovedBy: "Owner (Synthetic Test Fixture)",
+    ownerApprovedAt: new Date("2026-11-30T12:00:00Z"),
     ...overrides,
   };
 }
@@ -434,15 +584,16 @@ function makeValidPayload(overrides: Record<string, unknown> = {}) {
     timeline: "1 – 3 months",
     preferredContactMethod: "Email",
     whatHappensToday: "Customers message on WhatsApp and two staff lose track.",
-    whatToChange: "Store every customer request in one shared workspace with status.",
-    privacyNoticeVersion: "synthetic-test-notice-v1",
+    whatToChange:
+      "Store every customer request in one shared workspace with status.",
+    privacyNoticeVersion: "synthetic-enquiry-notice-v1",
     idempotencyKey: crypto.randomUUID(),
     ...overrides,
   };
 }
 
-describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence", () => {
-  it("A01: validates distinct problem fields, leaves legacy contactSchema intact, and blocks forged fields", () => {
+describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Privacy Evidence", () => {
+  it("A01: validates split problem fields & separate updates notice contract, keeps legacy contactSchema intact, and blocks forged fields", () => {
     const legacyParsed = contactSchema.safeParse({
       name: "Ravi Kumar",
       email: "ravi@example.in",
@@ -451,16 +602,45 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
     });
     expect(legacyParsed.success).toBe(true);
 
-    // Split DTO requires whatToChange >= 10 chars, keeps whatHappensToday optional, defaults productUpdatesOptIn false
+    // Split DTO requires whatToChange >= 10 chars, defaults productUpdatesOffered=false and productUpdatesOptIn=false
     const splitValid = enquirySubmissionSchema.parse(makeValidPayload());
+    expect(splitValid.productUpdatesOffered).toBe(false);
     expect(splitValid.productUpdatesOptIn).toBe(false);
-    expect(splitValid.whatHappensToday).toContain("WhatsApp");
-    expect(splitValid.whatToChange).toContain("shared workspace");
+    expect(splitValid.productUpdatesNoticeVersion).toBeUndefined();
 
-    const optionalTodayOmitted = enquirySubmissionSchema.safeParse(
-      makeValidPayload({ whatHappensToday: "" })
+    // Opt-in without productUpdatesOffered or productUpdatesNoticeVersion must fail DTO validation
+    expect(
+      enquirySubmissionSchema.safeParse(
+        makeValidPayload({ productUpdatesOptIn: true })
+      ).success
+    ).toBe(false);
+    expect(
+      enquirySubmissionSchema.safeParse(
+        makeValidPayload({
+          productUpdatesOffered: true,
+          productUpdatesOptIn: true,
+        })
+      ).success
+    ).toBe(false);
+    expect(
+      enquirySubmissionSchema.safeParse(
+        makeValidPayload({
+          productUpdatesOffered: false,
+          productUpdatesOptIn: false,
+          productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
+        })
+      ).success
+    ).toBe(false);
+
+    // Valid offered updates control with explicit updates notice version
+    const offeredDecline = enquirySubmissionSchema.safeParse(
+      makeValidPayload({
+        productUpdatesOffered: true,
+        productUpdatesOptIn: false,
+        productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
+      })
     );
-    expect(optionalTodayOmitted.success).toBe(true);
+    expect(offeredDecline.success).toBe(true);
 
     const shortChangeRejected = enquirySubmissionSchema.safeParse(
       makeValidPayload({ whatToChange: "Too short" })
@@ -469,7 +649,10 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
 
     // Forged processing basis / event action rejected by strict DTO
     const forgedBasis = enquirySubmissionSchema.safeParse(
-      makeValidPayload({ processingBasisCode: "consent", eventAction: "granted" })
+      makeValidPayload({
+        processingBasisCode: "consent",
+        eventAction: "granted",
+      })
     );
     expect(forgedBasis.success).toBe(false);
 
@@ -478,7 +661,9 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
         whatHappensToday: "Manual register",
         whatToChange: "Clear tracking",
       })
-    ).toBe("What happens today:\nManual register\n\nWhat we want to change:\nClear tracking");
+    ).toBe(
+      "What happens today:\nManual register\n\nWhat we want to change:\nClear tracking"
+    );
   });
 
   it("A01/notification: formats split answers for primary and retry notifications and falls back explicitly for legacy records", () => {
@@ -496,8 +681,12 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
     });
 
     expect(splitFormatted.usesSplitFields).toBe(true);
-    expect(splitFormatted.subject).toBe("New Lead: Asha &lt;Owner&gt; (Rao &amp; Sons) [lead_split_1]");
-    expect(splitFormatted.text).toContain("What happens today:\nOrders live in WhatsApp chats");
+    expect(splitFormatted.subject).toBe(
+      "New Lead: Asha &lt;Owner&gt; (Rao &amp; Sons) [lead_split_1]"
+    );
+    expect(splitFormatted.text).toContain(
+      "What happens today:\nOrders live in WhatsApp chats"
+    );
     expect(splitFormatted.text).toContain(
       "What we want to change:\nOne order intake form and summary <screen>"
     );
@@ -516,168 +705,712 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
     );
     expect(legacyRetry.usesSplitFields).toBe(false);
     expect(legacyRetry.subject).toContain("[RETRY] ");
-    expect(legacyRetry.text).toContain("Message (legacy record):\nOld single message before split");
+    expect(legacyRetry.text).toContain(
+      "Message (legacy record):\nOld single message before split"
+    );
     expect(legacyRetry.text).toContain("[Notification retry attempt: 2]");
   });
 
-  it("A02/R01: commits lead, notice version, and append-only events atomically, and rolls back completely on evidence/commit failures", async () => {
+  it("Regression #1-#4 (C01+C02): separates durable receipts for A & B across C reclaim, expiry, notice supersession, and changed/namespace conflicts", async () => {
     const sim = new TransactionalPostgresSimulator();
-    sim.seedNotice(makePublishedNotice({ defaultEnquiryBasisCode: "voluntary_provision" }));
-    sim.seedNotice(
-      makePublishedNotice({
-        noticeVersionId: "synthetic-test-notice-consent-alt",
-        defaultEnquiryBasisCode: "consent",
-      })
-    );
+    sim.seedNotice(makeEnquiryNotice());
 
-    // 1. Simulated evidence insert failure rolls back lead completely
-    sim.injectFaults.failConsentEventsInsert = true;
-    await expect(
-      acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
-        now: new Date("2026-12-05T10:00:00Z"),
-      })
-    ).rejects.toThrow(/Simulated FK/);
-    expect(sim.state.leads).toHaveLength(0);
-    expect(sim.state.events).toHaveLength(0);
-    expect(sim.state.claims).toHaveLength(0);
-    sim.injectFaults.failConsentEventsInsert = false;
-
-    // 2. Simulated commit failure rolls back lead, evidence, and claim
-    sim.injectFaults.failOnCommit = true;
-    await expect(
-      acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
-        now: new Date("2026-12-05T10:00:00Z"),
-      })
-    ).rejects.toThrow(/commit failure/);
-    expect(sim.state.leads).toHaveLength(0);
-    expect(sim.state.events).toHaveLength(0);
-    expect(sim.state.claims).toHaveLength(0);
-    sim.injectFaults.failOnCommit = false;
-
-    // 3. Successful atomic commit models candidate basis from DB notice without marketing inference
-    const t0 = new Date("2026-12-05T10:00:00Z");
-    const accepted = await acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
-      now: t0,
-      requestId: "req_1",
-    });
-    expect(accepted.accepted).toBe(true);
-    if (accepted.accepted && !accepted.duplicate) {
-      expect(accepted.enquiryBasisCode).toBe("voluntary_provision");
-      expect(accepted.productUpdatesAction).toBe("declined");
-      expect(accepted.shouldNotify).toBe(true);
-    }
-    expect(sim.state.leads).toHaveLength(1);
-    expect(sim.state.leads[0].whatHappensToday).toContain("WhatsApp");
-    expect(sim.state.leads[0].whatToChange).toContain("shared workspace");
-    expect(sim.state.leads[0].lastMeaningfulContactAt?.toISOString()).toBe(t0.toISOString());
-    expect(sim.state.events).toHaveLength(3);
-    expect(sim.state.events.map((e) => `${e.purposeCode}:${e.eventAction}`)).toEqual([
-      "enquiry_processing:notice_presented",
-      "enquiry_processing:processing_recorded",
-      "product_updates:declined",
-    ]);
-    // Verify candidate alternative basis ("consent") is equally modeled via notice configuration
-    const consentBased = await acceptEnquiryInTransaction(
-      sim.asDrizzle(),
-      makeValidPayload({
-        email: "second@example.in",
-        privacyNoticeVersion: "synthetic-test-notice-consent-alt",
-      }),
-      { now: new Date("2026-12-05T10:01:00Z") }
-    );
-    expect(consentBased.accepted).toBe(true);
-    if (consentBased.accepted && !consentBased.duplicate) {
-      expect(consentBased.enquiryBasisCode).toBe("consent");
-    }
-  });
-
-  it("A03/R02/R03: deduplicates concurrent retries, rejects same-key changed content, and handles semantic window + expiry", async () => {
-    const sim = new TransactionalPostgresSimulator();
-    sim.seedNotice(makePublishedNotice());
-
-    const sharedKey = crypto.randomUUID();
-    const payloadA = makeValidPayload({ idempotencyKey: sharedKey });
+    const keyA = crypto.randomUUID();
+    const keyB = crypto.randomUUID();
+    const keyC = crypto.randomUUID();
     const t0 = new Date("2026-12-05T11:00:00Z");
 
-    // 1. Concurrent retries with exact same idempotencyKey + payload
-    const [r1, r2] = await Promise.all([
-      acceptEnquiryInTransaction(sim.asDrizzle(), payloadA, { now: t0 }),
-      acceptEnquiryInTransaction(sim.asDrizzle(), payloadA, { now: t0 }),
+    // 1. Original key A accepted
+    const resA = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyA }),
+      { now: t0 }
+    );
+    expect(resA.accepted && !resA.duplicate && resA.shouldNotify).toBe(true);
+    if (!resA.accepted || resA.duplicate) return;
+    const leadIdA = resA.leadId;
+
+    expect(sim.state.leads).toHaveLength(1);
+    expect(sim.state.events).toHaveLength(2); // not_offered => 2 enquiry events only
+    expect(sim.state.receipts).toHaveLength(1);
+    expect(sim.state.claims).toHaveLength(1);
+
+    // 2. New key B with same content within window => binds durable alias receipt to leadIdA
+    const resB = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyB }),
+      { now: new Date("2026-12-05T11:05:00Z") }
+    );
+    expect(resB).toEqual({
+      accepted: true,
+      duplicate: true,
+      duplicateReason: "semantic_window",
+      leadId: leadIdA,
+      shouldNotify: false,
+    });
+    expect(sim.state.leads).toHaveLength(1);
+    expect(sim.state.events).toHaveLength(2);
+    expect(sim.state.receipts).toHaveLength(2);
+    expect(sim.state.receipts.map((r) => [r.idempotencyKey, r.leadId])).toEqual(
+      [
+        [keyA, leadIdA],
+        [keyB, leadIdA],
+      ]
+    );
+
+    // 3. New key C at exact 10m expiry => one additional lead; claim now points to C; A & B keep receipt for leadIdA
+    const tExpiry = new Date("2026-12-05T11:10:00Z");
+    const resC = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyC }),
+      { now: tExpiry }
+    );
+    expect(resC.accepted && !resC.duplicate && resC.shouldNotify).toBe(true);
+    if (!resC.accepted || resC.duplicate) return;
+    const leadIdC = resC.leadId;
+    expect(leadIdC).not.toBe(leadIdA);
+    expect(sim.state.leads).toHaveLength(2);
+    expect(sim.state.events).toHaveLength(4);
+    expect(sim.state.claims).toHaveLength(1);
+    expect(sim.state.claims[0].leadId).toBe(leadIdC);
+    expect(sim.state.receipts).toHaveLength(3);
+
+    // 4. Supersede the notice, then retry A, B, and C
+    sim.supersedeNotice(
+      "synthetic-enquiry-notice-v1",
+      new Date("2026-12-05T11:12:00Z")
+    );
+
+    const retryAAfter = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyA }),
+      { now: new Date("2026-12-05T11:15:00Z") }
+    );
+    const retryBAfter = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyB }),
+      { now: new Date("2026-12-05T11:15:00Z") }
+    );
+    const retryCAfter = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyC }),
+      { now: new Date("2026-12-05T11:15:00Z") }
+    );
+
+    expect(retryAAfter).toEqual({
+      accepted: true,
+      duplicate: true,
+      duplicateReason: "idempotency_key",
+      leadId: leadIdA,
+      shouldNotify: false,
+    });
+    expect(retryBAfter).toEqual({
+      accepted: true,
+      duplicate: true,
+      duplicateReason: "idempotency_key",
+      leadId: leadIdA,
+      shouldNotify: false,
+    });
+    expect(retryCAfter).toEqual({
+      accepted: true,
+      duplicate: true,
+      duplicateReason: "idempotency_key",
+      leadId: leadIdC,
+      shouldNotify: false,
+    });
+
+    // 5. Changed content, changed notice, changed permission, or wrong environmentNamespace with A or B conflicts cleanly
+    const conflictContentA = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        idempotencyKey: keyA,
+        whatToChange: "Changed scope on reused key A",
+      }),
+      { now: new Date("2026-12-05T11:16:00Z") }
+    );
+    const conflictNoticeB = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        idempotencyKey: keyB,
+        privacyNoticeVersion: "synthetic-enquiry-notice-v2",
+      }),
+      { now: new Date("2026-12-05T11:16:00Z") }
+    );
+    const conflictPermB = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        idempotencyKey: keyB,
+        productUpdatesOffered: true,
+        productUpdatesOptIn: false,
+        productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
+      }),
+      { now: new Date("2026-12-05T11:16:00Z") }
+    );
+    const conflictNamespaceA = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyA }),
+      {
+        now: new Date("2026-12-05T11:16:00Z"),
+        environmentNamespace: "staging",
+      }
+    );
+
+    for (const conflict of [
+      conflictContentA,
+      conflictNoticeB,
+      conflictPermB,
+      conflictNamespaceA,
+    ]) {
+      expect(conflict).toEqual(
+        expect.objectContaining({
+          accepted: false,
+          code: "IDEMPOTENCY_CONFLICT",
+        })
+      );
+    }
+    expect(sim.state.leads).toHaveLength(2);
+    expect(sim.state.receipts).toHaveLength(3);
+  });
+
+  it("Regression #5: handles concurrent identical A/A, A/B, and changed same-key races cleanly", async () => {
+    const sim = new TransactionalPostgresSimulator();
+    sim.seedNotice(makeEnquiryNotice());
+
+    const keyA = crypto.randomUUID();
+    const keyB = crypto.randomUUID();
+    const keyRaceConflict = crypto.randomUUID();
+    const t0 = new Date("2026-12-05T12:00:00Z");
+
+    // Concurrent A/A + A/B in same semantic window -> one logical lead, both A & B have durable receipts
+    const [r1, r2, r3] = await Promise.all([
+      acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({ idempotencyKey: keyA }),
+        { now: t0 }
+      ),
+      acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({ idempotencyKey: keyA }),
+        { now: t0 }
+      ),
+      acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({ idempotencyKey: keyB }),
+        { now: t0 }
+      ),
     ]);
 
     expect(r1.accepted && !r1.duplicate && r1.shouldNotify).toBe(true);
     expect(r2.accepted && r2.duplicate && !r2.shouldNotify).toBe(true);
-    if (r1.accepted && r2.accepted) {
-      expect(r2.leadId).toBe(r1.leadId);
-    }
+    expect(r3.accepted && r3.duplicate && !r3.shouldNotify).toBe(true);
+    if (!r1.accepted || !r2.accepted || !r3.accepted) return;
+    expect(r2.leadId).toBe(r1.leadId);
+    expect(r3.leadId).toBe(r1.leadId);
     expect(sim.state.leads).toHaveLength(1);
-    expect(sim.state.events).toHaveLength(3);
+    expect(sim.state.receipts).toHaveLength(2);
 
-    // 2. Changed enquiry details on SAME idempotencyKey (even with SAME email!) yields IDEMPOTENCY_CONFLICT (R03)
-    const changedSameEmail = makeValidPayload({
-      idempotencyKey: sharedKey,
-      whatToChange: "Changed scope details using old idempotency key!",
-    });
-    const conflictResult = await acceptEnquiryInTransaction(sim.asDrizzle(), changedSameEmail, {
-      now: new Date("2026-12-05T11:01:00Z"),
-    });
-    expect(conflictResult).toEqual(
+    // Changed same-key race -> one winner accepted, changed payload rejected with IDEMPOTENCY_CONFLICT
+    const [w1, c1] = await Promise.all([
+      acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({
+          idempotencyKey: keyRaceConflict,
+          email: "race-winner@example.in",
+        }),
+        { now: new Date("2026-12-05T12:01:00Z") }
+      ),
+      acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({
+          idempotencyKey: keyRaceConflict,
+          email: "race-winner@example.in",
+          whatToChange: "Completely different change scope on same key!",
+        }),
+        { now: new Date("2026-12-05T12:01:00Z") }
+      ),
+    ]);
+
+    expect(w1.accepted && !w1.duplicate).toBe(true);
+    expect(c1).toEqual(
       expect.objectContaining({
         accepted: false,
         code: "IDEMPOTENCY_CONFLICT",
       })
     );
-    expect(sim.state.leads).toHaveLength(1);
-
-    // 3. Different idempotencyKey + identical semantic payload inside 10m window rolls back tentative insert
-    const newKeySameContent = makeValidPayload({ idempotencyKey: crypto.randomUUID() });
-    const semanticDup = await acceptEnquiryInTransaction(sim.asDrizzle(), newKeySameContent, {
-      now: new Date("2026-12-05T11:05:00Z"),
-    });
-    expect(semanticDup).toEqual(
-      expect.objectContaining({
-        accepted: true,
-        duplicate: true,
-        duplicateReason: "semantic_window",
-        shouldNotify: false,
-      })
-    );
-    expect(sim.state.leads).toHaveLength(1);
-    expect(sim.state.events).toHaveLength(3);
-
-    // 4. Exact expiry boundary (10 minutes later) atomically reclaims claim and accepts new lead
-    const afterExpiry = await acceptEnquiryInTransaction(
-      sim.asDrizzle(),
-      makeValidPayload({ idempotencyKey: crypto.randomUUID() }),
-      { now: new Date("2026-12-05T11:10:00Z") }
-    );
-    expect(afterExpiry.accepted && !afterExpiry.duplicate && afterExpiry.shouldNotify).toBe(true);
     expect(sim.state.leads).toHaveLength(2);
-    expect(sim.state.events).toHaveLength(6);
+    expect(sim.state.receipts).toHaveLength(3);
   });
 
-  it("A04/R04/R05: rejects missing/draft/tampered/superseded notices while letting already-committed retries succeed, and preserves legacy rows", async () => {
+  it("Regression #6 & #7: rolls back all state on initial failure and prevents orphan mappings on alias failure (retry stays safe)", async () => {
     const sim = new TransactionalPostgresSimulator();
-    sim.seedNotice(makePublishedNotice());
+    sim.seedNotice(makeEnquiryNotice());
+    const t0 = new Date("2026-12-05T13:00:00Z");
+
+    // 1. Evidence insert failure rolls back lead, claim, and receipt completely
+    sim.injectFaults.failConsentEventsInsert = true;
+    await expect(
+      acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
+        now: t0,
+      })
+    ).rejects.toThrow(/Simulated FK/);
+    expect(sim.state.leads).toHaveLength(0);
+    expect(sim.state.events).toHaveLength(0);
+    expect(sim.state.claims).toHaveLength(0);
+    expect(sim.state.receipts).toHaveLength(0);
+    sim.injectFaults.failConsentEventsInsert = false;
+
+    // 2. Receipt insert failure rolls back lead, evidence, and claim
+    sim.injectFaults.failReceiptInsert = true;
+    await expect(
+      acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
+        now: t0,
+      })
+    ).rejects.toThrow(/Simulated receipt write error/);
+    expect(sim.state.leads).toHaveLength(0);
+    expect(sim.state.events).toHaveLength(0);
+    expect(sim.state.claims).toHaveLength(0);
+    expect(sim.state.receipts).toHaveLength(0);
+    sim.injectFaults.failReceiptInsert = false;
+
+    // 3. Claim upsert failure rolls back lead and evidence
+    sim.injectFaults.failClaimUpsert = true;
+    await expect(
+      acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
+        now: t0,
+      })
+    ).rejects.toThrow(/Simulated claim upsert failure/);
+    expect(sim.state.leads).toHaveLength(0);
+    expect(sim.state.events).toHaveLength(0);
+    expect(sim.state.claims).toHaveLength(0);
+    expect(sim.state.receipts).toHaveLength(0);
+    sim.injectFaults.failClaimUpsert = false;
+
+    // 4. Commit failure rolls back everything
+    sim.injectFaults.failOnCommit = true;
+    await expect(
+      acceptEnquiryInTransaction(sim.asDrizzle(), makeValidPayload(), {
+        now: t0,
+      })
+    ).rejects.toThrow(/commit failure/);
+    expect(sim.state.leads).toHaveLength(0);
+    expect(sim.state.receipts).toHaveLength(0);
+    sim.injectFaults.failOnCommit = false;
+
+    // 5. Commit valid key A, then inject alias failure on key B -> no orphan lead/receipt, and retry with B later succeeds
+    const keyA = crypto.randomUUID();
+    const keyB = crypto.randomUUID();
+    const acceptedA = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyA }),
+      { now: t0 }
+    );
+    expect(acceptedA.accepted && !acceptedA.duplicate).toBe(true);
+    if (!acceptedA.accepted || acceptedA.duplicate) return;
+
+    sim.injectFaults.failReceiptInsert = true;
+    await expect(
+      acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({ idempotencyKey: keyB }),
+        { now: new Date("2026-12-05T13:02:00Z") }
+      )
+    ).rejects.toThrow(/Simulated receipt write error/);
+    expect(sim.state.leads).toHaveLength(1);
+    expect(sim.state.receipts).toHaveLength(1);
+    sim.injectFaults.failReceiptInsert = false;
+
+    const retryBAfterAliasFailure = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ idempotencyKey: keyB }),
+      { now: new Date("2026-12-05T13:03:00Z") }
+    );
+    expect(retryBAfterAliasFailure).toEqual({
+      accepted: true,
+      duplicate: true,
+      duplicateReason: "semantic_window",
+      leadId: acceptedA.leadId,
+      shouldNotify: false,
+    });
+    expect(sim.state.receipts).toHaveLength(2);
+  });
+
+  it("Regression #8 (C03): differentiates semantic identity by notice/permission context and refuses stale/invalid notices even on identical text", async () => {
+    const sim = new TransactionalPostgresSimulator();
     sim.seedNotice(
-      makePublishedNotice({
+      makeEnquiryNotice({
+        noticeVersionId: "synthetic-enquiry-notice-v1",
+        defaultEnquiryBasisCode: "voluntary_provision",
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "synthetic-enquiry-notice-v2-consent",
+        defaultEnquiryBasisCode: "consent",
+      })
+    );
+    sim.seedNotice(makeUpdatesNotice());
+
+    const t0 = new Date("2026-12-05T14:00:00Z");
+    const first = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ privacyNoticeVersion: "synthetic-enquiry-notice-v1" }),
+      { now: t0 }
+    );
+    expect(first.accepted && !first.duplicate).toBe(true);
+
+    // Same business text under materially different valid notice => NOT deduplicated
+    const diffNotice = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        privacyNoticeVersion: "synthetic-enquiry-notice-v2-consent",
+      }),
+      { now: new Date("2026-12-05T14:01:00Z") }
+    );
+    expect(diffNotice.accepted && !diffNotice.duplicate).toBe(true);
+    if (diffNotice.accepted && !diffNotice.duplicate) {
+      expect(diffNotice.enquiryBasisCode).toBe("consent");
+    }
+
+    // Same business text + same enquiry notice, but explicit email-updates control offered => NOT deduplicated
+    const diffPermission = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        privacyNoticeVersion: "synthetic-enquiry-notice-v1",
+        productUpdatesOffered: true,
+        productUpdatesOptIn: true,
+        productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
+      }),
+      { now: new Date("2026-12-05T14:02:00Z") }
+    );
+    expect(diffPermission.accepted && !diffPermission.duplicate).toBe(true);
+    expect(sim.state.leads).toHaveLength(3);
+
+    // Supersede v1; new key with identical business text + superseded v1 MUST fail with INVALID_NOTICE
+    sim.supersedeNotice(
+      "synthetic-enquiry-notice-v1",
+      new Date("2026-12-05T14:03:00Z")
+    );
+    const staleNewKey = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ privacyNoticeVersion: "synthetic-enquiry-notice-v1" }),
+      { now: new Date("2026-12-05T14:04:00Z") }
+    );
+    expect(staleNewKey).toEqual(
+      expect.objectContaining({
+        accepted: false,
+        code: "INVALID_NOTICE",
+      })
+    );
+    expect(sim.state.leads).toHaveLength(3);
+  });
+
+  it("Regression #9 (C04): rejects unapproved, missing/future approval chronology, wrong purpose, draft, future, superseded, or tampered notices", async () => {
+    const sim = new TransactionalPostgresSimulator();
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "unapproved-no-owner",
+        ownerApprovedBy: null,
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "unapproved-blank-owner",
+        ownerApprovedBy: "   ",
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "unapproved-no-time",
+        ownerApprovedAt: null,
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "future-approval",
+        ownerApprovedAt: new Date("2027-01-01T00:00:00Z"),
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "approved-after-published",
+        publishedAt: new Date("2026-12-01T00:00:00Z"),
+        ownerApprovedAt: new Date("2026-12-02T00:00:00Z"),
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "wrong-purpose-flag",
+        coversEnquiryProcessing: false,
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "wrong-notice-type",
+        noticeType: "product_updates",
+        coversProductUpdatesEmail: true,
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
         noticeVersionId: "draft-notice",
         status: "draft",
         publishedAt: null,
       })
     );
     sim.seedNotice(
-      makePublishedNotice({
-        noticeVersionId: "tampered-notice",
-        contentSha256: "0".repeat(64),
+      makeEnquiryNotice({
+        noticeVersionId: "reviewed-not-published",
+        status: "reviewed_by_counsel",
       })
     );
     sim.seedNotice(
-      makePublishedNotice({
-        noticeVersionId: "future-notice",
+      makeEnquiryNotice({
+        noticeVersionId: "future-published",
+        publishedAt: new Date("2027-01-01T00:00:00Z"),
         effectiveAt: new Date("2027-01-01T00:00:00Z"),
       })
     );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "superseded-notice",
+        status: "superseded",
+        supersededAt: new Date("2026-12-04T00:00:00Z"),
+      })
+    );
+    sim.seedNotice(
+      makeEnquiryNotice({
+        noticeVersionId: "tampered-hash",
+        contentSha256: "0".repeat(64),
+      })
+    );
+
+    const invalidVersions = [
+      "missing-notice",
+      "unapproved-no-owner",
+      "unapproved-blank-owner",
+      "unapproved-no-time",
+      "future-approval",
+      "approved-after-published",
+      "wrong-purpose-flag",
+      "wrong-notice-type",
+      "draft-notice",
+      "reviewed-not-published",
+      "future-published",
+      "superseded-notice",
+      "tampered-hash",
+    ];
+
+    for (const version of invalidVersions) {
+      const res = await acceptEnquiryInTransaction(
+        sim.asDrizzle(),
+        makeValidPayload({ privacyNoticeVersion: version }),
+        { now: new Date("2026-12-05T15:00:00Z") }
+      );
+      expect(res.accepted, `Expected failure for notice ${version}`).toBe(
+        false
+      );
+      if (!res.accepted) {
+        expect(res.code).toBe("INVALID_NOTICE");
+      }
+    }
+    expect(sim.state.leads).toHaveLength(0);
+    expect(sim.state.events).toHaveLength(0);
+    expect(sim.state.receipts).toHaveLength(0);
+  });
+
+  it("Regression #10 & #11 (C04 — updated from prior A05 assumption): refuses enquiry-only marketing grants, creates zero marketing rows when unoffered, and requires purpose-matched updates notice for decline/opt-in", async () => {
+    const sim = new TransactionalPostgresSimulator();
+    sim.seedNotice(makeEnquiryNotice());
+    sim.seedNotice(makeUpdatesNotice());
+    sim.seedNotice(
+      makeUpdatesNotice({
+        noticeVersionId: "synthetic-bundled-notice-v1",
+        noticeType: "bundled",
+        coversEnquiryProcessing: true,
+        coversProductUpdatesEmail: true,
+      })
+    );
+
+    // 1. Enquiry-only notice offered as productUpdatesNoticeVersion must FAIL cleanly
+    const enquiryOnlyForMarketing = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        productUpdatesOffered: true,
+        productUpdatesOptIn: true,
+        productUpdatesNoticeVersion: "synthetic-enquiry-notice-v1",
+      }),
+      { now: new Date("2026-12-05T16:00:00Z") }
+    );
+    expect(enquiryOnlyForMarketing).toEqual(
+      expect.objectContaining({
+        accepted: false,
+        code: "INVALID_NOTICE",
+      })
+    );
+
+    // 2. When optional control is NOT offered, enquiry succeeds with ZERO product_updates rows
+    const notOffered = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        email: "no-marketing-control@example.in",
+        productUpdatesOffered: false,
+        productUpdatesOptIn: false,
+      }),
+      { now: new Date("2026-12-05T16:01:00Z") }
+    );
+    expect(notOffered.accepted).toBe(true);
+    if (notOffered.accepted && !notOffered.duplicate) {
+      expect(notOffered.productUpdatesAction).toBe("not_offered");
+      expect(notOffered.productUpdatesNoticeVersionId).toBeNull();
+      const events = sim.state.events.filter(
+        (e) => e.leadId === notOffered.leadId
+      );
+      expect(events).toHaveLength(2);
+      expect(
+        events.some((e) => e.purposeCode === "product_updates")
+      ).toBe(false);
+      expect(
+        deriveCurrentProductUpdatesPermission(events, "email")
+      ).toBe("unknown");
+    }
+
+    // 3. Explicit control offered & declined -> appends declined linked to purpose-matched updates notice
+    const declined = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        email: "explicit-decline@example.in",
+        productUpdatesOffered: true,
+        productUpdatesOptIn: false,
+        productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
+      }),
+      { now: new Date("2026-12-05T16:02:00Z") }
+    );
+    expect(declined.accepted).toBe(true);
+    if (declined.accepted && !declined.duplicate) {
+      expect(declined.productUpdatesAction).toBe("declined");
+      const ev = sim.state.events.find(
+        (e) =>
+          e.leadId === declined.leadId && e.purposeCode === "product_updates"
+      )!;
+      expect(ev.eventAction).toBe("declined");
+      expect(ev.noticeVersionId).toBe("synthetic-updates-notice-v1");
+      expect(ev.outreachChannel).toBe("email");
+    }
+
+    // 4. Explicit opt-in with approved updates/bundled notice -> appends granted email permission (never WhatsApp)
+    const granted = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        email: "explicit-optin@example.in",
+        privacyNoticeVersion: "synthetic-bundled-notice-v1",
+        productUpdatesOffered: true,
+        productUpdatesOptIn: true,
+        productUpdatesNoticeVersion: "synthetic-bundled-notice-v1",
+      }),
+      { now: new Date("2026-12-05T16:03:00Z") }
+    );
+    expect(granted.accepted).toBe(true);
+    if (granted.accepted && !granted.duplicate) {
+      expect(granted.productUpdatesAction).toBe("granted");
+      const ev = sim.state.events.find(
+        (e) =>
+          e.leadId === granted.leadId && e.purposeCode === "product_updates"
+      )!;
+      expect(ev.eventAction).toBe("granted");
+      expect(ev.outreachChannel).toBe("email");
+      expect(ev.evidenceMetadata.whatsappMarketingPermitted).toBe(false);
+    }
+  });
+
+  it("Regression #12 (C04): withdraws historical granted email permission after notice supersession and refuses illegitimate withdrawal references", async () => {
+    const sim = new TransactionalPostgresSimulator();
+    sim.seedNotice(makeEnquiryNotice());
+    sim.seedNotice(makeUpdatesNotice());
+    sim.seedNotice(
+      makeUpdatesNotice({
+        noticeVersionId: "draft-updates-notice",
+        status: "draft",
+        publishedAt: null,
+      })
+    );
+
+    const grantedRes = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        email: "withdraw-user@example.in",
+        productUpdatesOffered: true,
+        productUpdatesOptIn: true,
+        productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
+      }),
+      { now: new Date("2026-12-05T17:00:00Z") }
+    );
+    expect(grantedRes.accepted && !grantedRes.duplicate).toBe(true);
+    if (!grantedRes.accepted || grantedRes.duplicate) return;
+
+    const unofferedRes = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({ email: "never-granted@example.in" }),
+      { now: new Date("2026-12-05T17:01:00Z") }
+    );
+    expect(unofferedRes.accepted && !unofferedRes.duplicate).toBe(true);
+    if (!unofferedRes.accepted || unofferedRes.duplicate) return;
+
+    // Supersede the updates notice AFTER consent was granted
+    sim.supersedeNotice(
+      "synthetic-updates-notice-v1",
+      new Date("2026-12-05T17:05:00Z")
+    );
+
+    // Illegitimate withdrawal references must fail:
+    // (a) enquiry-only notice, (b) draft updates notice, (c) lead without active email grant
+    await expect(
+      recordMarketingWithdrawal(sim.asDrizzle(), {
+        leadId: grantedRes.leadId,
+        noticeVersionId: "synthetic-enquiry-notice-v1",
+        now: new Date("2026-12-05T17:10:00Z"),
+      })
+    ).rejects.toThrow(/invalid for email-marketing withdrawal/);
+
+    await expect(
+      recordMarketingWithdrawal(sim.asDrizzle(), {
+        leadId: grantedRes.leadId,
+        noticeVersionId: "draft-updates-notice",
+        now: new Date("2026-12-05T17:10:00Z"),
+      })
+    ).rejects.toThrow(/invalid for email-marketing withdrawal/);
+
+    await expect(
+      recordMarketingWithdrawal(sim.asDrizzle(), {
+        leadId: unofferedRes.leadId,
+        noticeVersionId: "synthetic-updates-notice-v1",
+        now: new Date("2026-12-05T17:10:00Z"),
+      })
+    ).rejects.toThrow(/has no active historical email product-updates grant/);
+
+    // Legitimate withdrawal referencing the now-superseded updates notice SUCCEEDS append-only
+    await recordMarketingWithdrawal(sim.asDrizzle(), {
+      leadId: grantedRes.leadId,
+      noticeVersionId: "synthetic-updates-notice-v1",
+      now: new Date("2026-12-05T17:15:00Z"),
+    });
+
+    const leadEvents = sim.state.events.filter(
+      (e) => e.leadId === grantedRes.leadId
+    );
+    expect(leadEvents).toHaveLength(4);
+    expect(leadEvents.find((e) => e.eventAction === "granted")).toBeDefined();
+    const withdrawn = leadEvents.find((e) => e.eventAction === "withdrawn")!;
+    expect(withdrawn.sourceChannel).toBe("operator_withdrawal_workflow");
+    expect(withdrawn.outreachChannel).toBe("email");
+    expect(withdrawn.evidenceMetadata.whatsappMarketingPermitted).toBe(false);
+    expect(deriveCurrentProductUpdatesPermission(leadEvents, "email")).toBe(
+      "withdrawn"
+    );
+  });
+
+  it("Regression #13: preserves legacy pre-0003 leads untouched and refuses retry without durable receipt", async () => {
+    const sim = new TransactionalPostgresSimulator();
+    sim.seedNotice(makeEnquiryNotice());
     sim.seedLegacyLead({
       leadId: "lead_pre_0003",
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
@@ -686,113 +1419,39 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
       message: "Original pre-0003 prose message",
     });
 
-    for (const badVersion of ["missing", "draft-notice", "tampered-notice", "future-notice"]) {
-      const res = await acceptEnquiryInTransaction(
-        sim.asDrizzle(),
-        makeValidPayload({ privacyNoticeVersion: badVersion }),
-        { now: new Date("2026-12-05T12:00:00Z") }
-      );
-      expect(res.accepted).toBe(false);
-      if (!res.accepted) expect(res.code).toBe("INVALID_NOTICE");
-    }
-
-    // Ambiguous pre-0003 idempotency claim without digest refuses retry instead of manufacturing match
     const legacyConflict = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
       makeValidPayload({
         email: "history@example.in",
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
       }),
-      { now: new Date("2026-12-05T12:00:00Z") }
+      { now: new Date("2026-12-05T18:00:00Z") }
     );
-    expect(legacyConflict.accepted).toBe(false);
-    if (!legacyConflict.accepted) expect(legacyConflict.code).toBe("IDEMPOTENCY_CONFLICT");
-
-    // R04: Commit on published notice, then supersede it; retry STILL succeeds, new request STILL fails
-    const retryKey = crypto.randomUUID();
-    const initialPayload = makeValidPayload({ idempotencyKey: retryKey });
-    const first = await acceptEnquiryInTransaction(sim.asDrizzle(), initialPayload, {
-      now: new Date("2026-12-05T12:01:00Z"),
-    });
-    expect(first.accepted).toBe(true);
-
-    sim.supersedeNotice("synthetic-test-notice-v1", new Date("2026-12-05T12:02:00Z"));
-
-    const committedRetryAfterSupersession = await acceptEnquiryInTransaction(
-      sim.asDrizzle(),
-      initialPayload,
-      { now: new Date("2026-12-05T12:03:00Z") }
-    );
-    expect(committedRetryAfterSupersession).toEqual(
+    expect(legacyConflict).toEqual(
       expect.objectContaining({
-        accepted: true,
-        duplicate: true,
-        duplicateReason: "idempotency_key",
+        accepted: false,
+        code: "IDEMPOTENCY_CONFLICT",
       })
     );
 
-    const newEnquiryOnSupersededNotice = await acceptEnquiryInTransaction(
-      sim.asDrizzle(),
-      makeValidPayload({ idempotencyKey: crypto.randomUUID() }),
-      { now: new Date("2026-12-05T12:03:00Z") }
-    );
-    expect(newEnquiryOnSupersededNotice.accepted).toBe(false);
-    if (!newEnquiryOnSupersededNotice.accepted) {
-      expect(newEnquiryOnSupersededNotice.code).toBe("INVALID_NOTICE");
-    }
-
-    // R05: Historical legacy lead keeps null split fields, original message, and zero fabricated consent events
     const legacyRow = sim.state.leads.find((l) => l.leadId === "lead_pre_0003")!;
     expect(legacyRow.whatHappensToday).toBeNull();
     expect(legacyRow.whatToChange).toBeNull();
     expect(legacyRow.message).toBe("Original pre-0003 prose message");
-    expect(sim.state.events.filter((e) => e.leadId === "lead_pre_0003")).toHaveLength(0);
-  });
-
-  it("A05: records optional email updates strictly opt-in and supports append-only withdrawal without mutating history", async () => {
-    const sim = new TransactionalPostgresSimulator();
-    sim.seedNotice(makePublishedNotice());
-
-    const res = await acceptEnquiryInTransaction(
-      sim.asDrizzle(),
-      makeValidPayload({ productUpdatesOptIn: true }),
-      { now: new Date("2026-12-05T13:00:00Z") }
-    );
-    expect(res.accepted).toBe(true);
-    if (!res.accepted || res.duplicate) return;
-
-    const initialMarketingEvent = sim.state.events.find(
-      (e) => e.leadId === res.leadId && e.purposeCode === "product_updates"
-    )!;
-    expect(initialMarketingEvent.eventAction).toBe("granted");
-    expect(initialMarketingEvent.outreachChannel).toBe("email");
-    expect(initialMarketingEvent.evidenceMetadata.whatsappMarketingPermitted).toBe(false);
     expect(
-      deriveCurrentProductUpdatesPermission(
-        sim.state.events.filter((e) => e.leadId === res.leadId),
-        "email"
-      )
-    ).toBe("granted");
-
-    // Append withdrawal later without editing or removing the original granted event
-    await recordMarketingWithdrawal(sim.asDrizzle(), {
-      leadId: res.leadId,
-      noticeVersionId: "synthetic-test-notice-v1",
-      now: new Date("2026-12-05T14:00:00Z"),
-    });
-
-    const leadEvents = sim.state.events.filter((e) => e.leadId === res.leadId);
-    expect(leadEvents).toHaveLength(4);
-    expect(leadEvents.find((e) => e.eventAction === "granted")).toBeDefined();
-    expect(leadEvents.find((e) => e.eventAction === "withdrawn")?.sourceChannel).toBe(
-      "operator_withdrawal_workflow"
-    );
-    expect(deriveCurrentProductUpdatesPermission(leadEvents, "email")).toBe("withdrawn");
+      sim.state.events.filter((e) => e.leadId === "lead_pre_0003")
+    ).toHaveLength(0);
+    expect(
+      sim.state.receipts.filter((r) => r.leadId === "lead_pre_0003")
+    ).toHaveLength(0);
   });
 
-  it("A07/A08/R06: verifies migration parity, non-PII HMAC claims, and production secret enforcement", () => {
+  it("Regression #14 + R06/R08: enforces production secret fail-closed, schema/bootstrap/SQL parity, and untouched public UI/route boundaries", () => {
     const migrationSql = fs.readFileSync(
-      path.join(process.cwd(), "lib/db/migrations/0003_enquiry_privacy_evidence.sql"),
+      path.join(
+        process.cwd(),
+        "lib/db/migrations/0003_enquiry_privacy_evidence.sql"
+      ),
       "utf8"
     );
     const bootstrapSql = fs.readFileSync(
@@ -800,35 +1459,58 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
       "utf8"
     );
 
-    // Migration 0003 is strictly additive — no destructive drops or lead message rewrites
+    // Strictly additive DDL: no drops or historical row rewrites
     expect(migrationSql).not.toMatch(/\bDROP\s+TABLE\b/i);
     expect(migrationSql).not.toMatch(/\bUPDATE\s+leads\b/i);
-    expect(migrationSql).toContain("ADD COLUMN IF NOT EXISTS what_happens_today TEXT");
-    expect(migrationSql).toContain("ADD COLUMN IF NOT EXISTS what_to_change TEXT");
-    expect(migrationSql).toContain("ADD COLUMN IF NOT EXISTS last_meaningful_contact_at TIMESTAMPTZ");
-    expect(migrationSql).toContain("REFERENCES leads(lead_id) ON DELETE RESTRICT");
-    expect(migrationSql).toContain("REFERENCES privacy_notice_versions(notice_version_id) ON DELETE RESTRICT");
+    expect(migrationSql).toContain(
+      "ADD COLUMN IF NOT EXISTS what_happens_today TEXT"
+    );
+    expect(migrationSql).toContain(
+      "ADD COLUMN IF NOT EXISTS what_to_change TEXT"
+    );
+    expect(migrationSql).toContain(
+      "ADD COLUMN IF NOT EXISTS last_meaningful_contact_at TIMESTAMPTZ"
+    );
+    expect(migrationSql).toContain(
+      "REFERENCES leads(lead_id) ON DELETE RESTRICT"
+    );
+    expect(migrationSql).toContain(
+      "REFERENCES privacy_notice_versions(notice_version_id) ON DELETE RESTRICT"
+    );
+    expect(migrationSql).toContain("covers_enquiry_processing BOOLEAN");
+    expect(migrationSql).toContain("covers_product_updates_email BOOLEAN");
+    expect(migrationSql).toContain(
+      "(notice_type = 'enquiry' AND covers_enquiry_processing = TRUE AND covers_product_updates_email = FALSE)"
+    );
+    expect(bootstrapSql).toContain(
+      "(notice_type = 'enquiry' AND covers_enquiry_processing = TRUE AND covers_product_updates_email = FALSE)"
+    );
 
     for (const table of [
       "privacy_notice_versions",
       "lead_consent_events",
+      "lead_submission_receipts",
       "lead_submission_claims",
     ]) {
       expect(migrationSql).toContain(table);
       expect(bootstrapSql).toContain(table);
     }
 
-    // Production env MUST throw when RATE_LIMIT_HASH_SECRET is absent (R06)
+    // Production env MUST throw when RATE_LIMIT_HASH_SECRET is absent
     expect(() =>
-      resolveSemanticDedupeHmacSecret(undefined, { NODE_ENV: "production" } as NodeJS.ProcessEnv)
+      resolveSemanticDedupeHmacSecret(undefined, {
+        NODE_ENV: "production",
+      } as NodeJS.ProcessEnv)
     ).toThrow(/RATE_LIMIT_HASH_SECRET is required in production/);
 
     // Non-production dev fallback remains isolated to non-production
     expect(
-      resolveSemanticDedupeHmacSecret(undefined, { NODE_ENV: "test" } as NodeJS.ProcessEnv).length
+      resolveSemanticDedupeHmacSecret(undefined, {
+        NODE_ENV: "test",
+      } as NodeJS.ProcessEnv).length
     ).toBeGreaterThanOrEqual(16);
 
-    // Neither removed unsupported privacy sentence remains in public source files
+    // Copy removal intact on untouched public UI files
     const formSrc = fs.readFileSync(
       path.join(process.cwd(), "components/ContactForm.tsx"),
       "utf8"
@@ -837,11 +1519,25 @@ describe("YCN-FULL-V1-ENQUIRY-01A: Transactional Enquiry Core & Privacy Evidence
       path.join(process.cwd(), "app/contact/page.tsx"),
       "utf8"
     );
-    expect(formSrc).not.toContain("We respect your privacy. No data is shared or sold.");
-    expect(contactPageSrc).not.toContain("Your information is never sold or used for marketing lists.");
-    // Verify Drizzle table definitions export expected tables
+    expect(formSrc).not.toContain(
+      "We respect your privacy. No data is shared or sold."
+    );
+    expect(contactPageSrc).not.toContain(
+      "Your information is never sold or used for marketing lists."
+    );
+
+    // Public route and legacy recovery remain un-wired to 01A core until 01B
+    const routeSrc = fs.readFileSync(
+      path.join(process.cwd(), "app/api/contact/route.ts"),
+      "utf8"
+    );
+    expect(routeSrc).not.toContain("acceptEnquiryInTransaction");
+    expect(routeSrc).toContain("503");
+
+    // Drizzle table exports present
     expect(privacyNoticeVersions).toBeDefined();
     expect(leadConsentEvents).toBeDefined();
+    expect(leadSubmissionReceipts).toBeDefined();
     expect(leadSubmissionClaims).toBeDefined();
     expect(leads.whatHappensToday).toBeDefined();
     expect(leads.whatToChange).toBeDefined();

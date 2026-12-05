@@ -4,6 +4,7 @@ import {
   text,
   timestamp,
   integer,
+  boolean,
   jsonb,
   uniqueIndex,
   index,
@@ -49,6 +50,12 @@ export const privacyNoticeVersions = pgTable("privacy_notice_versions", {
   jurisdictionScope: text("jurisdiction_scope").default("IN").notNull(),
   status: text("status").default("draft").notNull(),
   defaultEnquiryBasisCode: text("default_enquiry_basis_code").notNull(),
+  coversEnquiryProcessing: boolean("covers_enquiry_processing")
+    .default(false)
+    .notNull(),
+  coversProductUpdatesEmail: boolean("covers_product_updates_email")
+    .default(false)
+    .notNull(),
   contentSnapshot: text("content_snapshot").notNull(),
   contentSha256: text("content_sha256").notNull(),
   documentUrl: text("document_url"),
@@ -98,14 +105,43 @@ export const leadConsentEvents = pgTable(
   ]
 );
 
+export const leadSubmissionReceipts = pgTable(
+  "lead_submission_receipts",
+  {
+    id: serial("id").primaryKey(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    environmentNamespace: text("environment_namespace").notNull(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.leadId, { onDelete: "restrict" }),
+    payloadDigest: text("payload_digest").notNull(),
+    enquiryNoticeVersionId: text("enquiry_notice_version_id")
+      .notNull()
+      .references(() => privacyNoticeVersions.noticeVersionId, {
+        onDelete: "restrict",
+      }),
+    productUpdatesNoticeVersionId: text("product_updates_notice_version_id").references(
+      () => privacyNoticeVersions.noticeVersionId,
+      { onDelete: "restrict" }
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_lead_submission_receipts_idempotency_key").on(
+      table.idempotencyKey
+    ),
+    index("idx_lead_submission_receipts_lead_id").on(table.leadId),
+  ]
+);
+
 export const leadSubmissionClaims = pgTable(
   "lead_submission_claims",
   {
     id: serial("id").primaryKey(),
     environmentNamespace: text("environment_namespace").notNull(),
     fingerprintHmac: text("fingerprint_hmac").notNull(),
-    payloadDigest: text("payload_digest").notNull(),
-    idempotencyKey: text("idempotency_key").notNull(),
     leadId: text("lead_id")
       .notNull()
       .references(() => leads.leadId, { onDelete: "restrict" }),
@@ -118,14 +154,14 @@ export const leadSubmissionClaims = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     uniqueIndex("idx_lead_submission_claims_env_fp").on(
       table.environmentNamespace,
       table.fingerprintHmac
-    ),
-    uniqueIndex("idx_lead_submission_claims_idempotency_key").on(
-      table.idempotencyKey
     ),
     index("idx_lead_submission_claims_expires_at").on(table.expiresAt),
   ]

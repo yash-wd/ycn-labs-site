@@ -116,11 +116,41 @@ export const enquirySubmissionSchema = z
       .trim()
       .min(1, "Privacy notice version is required")
       .max(100, "Privacy notice version must be less than 100 characters"),
+    productUpdatesOffered: z.boolean().default(false),
     productUpdatesOptIn: z.boolean().default(false),
+    productUpdatesNoticeVersion: z
+      .string()
+      .trim()
+      .min(1, "Product updates notice version cannot be empty")
+      .max(100, "Product updates notice version must be less than 100 characters")
+      .optional(),
     idempotencyKey: z.string().uuid("Valid idempotency key is required"),
     honeypot: z.string().max(0, "Bot detected").optional().or(z.literal("")),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.productUpdatesOptIn && !data.productUpdatesOffered) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["productUpdatesOptIn"],
+        message: "Product updates cannot be opted into when no optional control is offered.",
+      });
+    }
+    if ((data.productUpdatesOffered || data.productUpdatesOptIn) && !data.productUpdatesNoticeVersion) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["productUpdatesNoticeVersion"],
+        message: "An approved email product-updates notice version is required when optional updates are offered.",
+      });
+    }
+    if (!data.productUpdatesOffered && data.productUpdatesNoticeVersion) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["productUpdatesNoticeVersion"],
+        message: "Product updates notice version cannot be supplied when no optional control is offered.",
+      });
+    }
+  });
 
 export type EnquirySubmissionData = z.infer<typeof enquirySubmissionSchema>;
 
