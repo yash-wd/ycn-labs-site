@@ -245,6 +245,8 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("+91 83412 26694");
       // Must not claim unverified response time guarantee per Claims register row 23
       expect(html).not.toContain("respond within one business day");
+      expect(html).not.toContain("Your information is never sold or used for marketing lists.");
+      expect(html).not.toContain("We respect your privacy. No data is shared or sold.");
       expect(html).toContain("Send my enquiry");
     });
 

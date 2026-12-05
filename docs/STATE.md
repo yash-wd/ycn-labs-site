@@ -13,7 +13,41 @@
 
 ---
 
-## CURRENT STATUS — 3 December 2026 (read this first)
+## CURRENT STATUS — 5 December 2026 (read this first)
+
+This block supersedes older current-status blocks below without erasing their historical records.
+
+- **Milestone M10 (`M10-A` + `M10-B`) Accepted & Merged into `main` on 5 December 2026; site remains unlaunched.**
+  - **M10-B (`YCN-M10-B-FIRST-GUIDE-PUBLICATION-01` — PR #54):** Owner-authorized merge at `77614f6f628d588603e918337523bdc70d746eaf` (reviewed source head `3a23519d20182297d61b203298715834e6fc8608`, common tree SHA `bc006fe8a56892f64245d46dbb5ed09507403739`).
+  - **GitHub CI Verification:** Post-merge Quality CI run `47504579129` (`SUCCESS`: `386` unit + `87` Chromium tests = `473` passed, `72/72` screenshot manifest, `0` lint errors / `56` warnings) and Post-merge Gitleaks run `47504579101` (`SUCCESS`; PR Gitleaks run `47111611106` scanned all 3 PR commits cleanly).
+  - **Independent Gates:** Seat #2 technical review `PASS`, Seat #4 Option A visual/copy `PASS` (after removing premature `/blog` gallery promotion), Seat #5 independent `PASS`, and Owner 5-point Netlify staging attestation (including direct API HTTP 503 check on `3a23519`).
+  - **Milestone M10:** **[VERIFIED — OWNER-ACCEPTED]**.
+
+- **Owner Strategy Ruling (5 Dec 2026 — `DECISION-062`):** Full Launch of existing approved V1 scope selected (`Lean` and `Hybrid` conversions NOT executed; `Zoho` confirmed for `hello@ycnlabs.com`; free/low-cost tiers retained where reliable without compromising privacy or reliability; minimal launch analytics retained in scope pending legal/provider verification; proportional Tier A/B/C review routing adopted under `DECISION-057`).
+
+- **Active Task: `YCN-FULL-V1-ENQUIRY-01A` (`CORRECTION-01` + `CORRECTION-02` — Transactional Enquiry Core, `[LOCAL-WIP]`, Draft PR #55).**
+  - **Branch:** `wip/YCN-FULL-V1-ENQUIRY-01A` (branched cleanly from `origin/main` at `77614f6f628d588603e918337523bdc70d746eaf`).
+  - **Scope Implemented Locally (`01A` + `CORRECTION-01` + `CORRECTION-02`):**
+    - Additive schema (`lib/db/schema.ts`), additive migration SQL (`lib/db/migrations/0003_enquiry_privacy_evidence.sql`), and matching empty-DB bootstrap (`lib/db/migrations/STAGING_BOOTSTRAP_ALL.sql`): `what_happens_today`, `what_to_change`, `last_meaningful_contact_at` on `leads` (preserving historical rows unchanged with no fabricated consent), immutable purpose-flagged and Owner-approved `privacy_notice_versions` (`covers_enquiry_processing`, `covers_product_updates_email`, `owner_approved_by`, `owner_approved_at`, notice-type CHECK constraint), append-only `lead_consent_events`, permanent `lead_submission_receipts` (keyed by `idempotency_key` -> committed `lead_id` + full-payload digest, supporting alias bindings across multiple request keys), and finite mutable `lead_submission_claims` decoupled from receipt retry validity.
+    - Non-routed split DTO (`enquirySubmissionSchema` in `lib/validation/contact.ts`, keeping legacy `contactSchema` intact, requiring explicit `productUpdatesOffered` + `productUpdatesNoticeVersion` when updates permission is offered), non-routed transactional acceptance core (`lib/contact/acceptance.ts`: deterministic per-request-key `pg_advisory_xact_lock` coordination before receipt and legacy lookups plus clean fresh-transaction `23505` winner recovery without querying aborted transactions, transaction-held `FOR SHARE` row locks in sorted notice order across enquiry acceptance, alias binding, and withdrawal, permanent receipt retries across semantic expiry/notice supersession, semantic fingerprint covering full notice and marketing-control context, Owner-approval/chronology/purpose notice checks, HMAC fail-closed in production with documented `RATE_LIMIT_HASH_SECRET` rotation dependency, and purpose-matched append-only email withdrawal), and pure notification formatter (`lib/contact/notification.ts`).
+    - Owner-authorized removal (with zero replacement claims) of `"We respect your privacy. No data is shared or sold."` (`components/ContactForm.tsx`) and `"Your information is never sold or used for marketing lists."` (`app/contact/page.tsx`), visually cleared by Seat #4 on `/contact`.
+    - Default CI behavioral unit/transaction-simulator suite (`__tests__/enquiry-privacy-evidence.test.ts` covering `C01`–`C04`, `T01`–`T02`, and `R01`–`R08` contracts) **plus** isolated disposable local `postgres:16-alpine` concurrency verification (`5/5` multi-connection scenarios using controlled `pg_stat_activity` lock observation against `STAGING_BOOTSTRAP_ALL.sql` only). Live/staging `0003` migration on existing rows remains pending `01B`/`M13`.
+  - **Pending Follow-On Work & Sequencing Gates (NOT Complete in `01A`):**
+    - **Schema-First Migration Sequencing (`01B` / `M13`):** Existing `lib/db/recovery.ts` uses full-row Drizzle selects that fail if run against a DB lacking `0003` columns; apply & verify `0003` (against both empty bootstrap and pre-`0003` legacy rows) and verified backup/rollback rehearsal BEFORE deploying any revised runtime (`01B`/`M13`).
+    - **`01B` (M12):** Wire public `POST /api/contact`, `ContactForm` (confirming split field required/optional UX, lengths, retry-key lifecycle, and legally reviewed copy), and `lib/db/recovery.ts` with Counsel-selected enquiry legal basis and Owner-approved privacy notice/Privacy Policy/Terms (plus `/gallery` HTTP 404 hide if Owner-approved).
+    - **`M13` / `M14` / `M15`:** Live staging/production migration & recovery verification on Neon (including pre-`0003` legacy rows), Upstash/Resend/Sentry/Zoho/analytics integration, host/storage/secret rotation verification, physical-device & 5-person testing, and Owner-authorized production launch & `publishedOn` metadata.
+
+- **Current Progress Metrics (5 December 2026):**
+  - **Detailed Checklist Progress:** `51 / 143` items verified (`35.7%` recorded readiness; `92` unchecked, including `23` `[OWNER-GATE]` items — conservative ledger preserved during `01A`).
+  - **V1 Major Milestone Progress:** `10 / 15` accepted major milestones (`66.7%` milestone-count progress; M01–M10 verified; M11–M15 pending).
+
+- **Carried Watchpoints & Prerequisites:**
+  - **01B / M12 Legal Gate:** Reconcile removed contact privacy wording with `#1`'s Privacy Policy/Terms drafts, counsel review, and approved form notice before activating split DTO publicly.
+  - **Editorial & Gallery Follow-Ups (from M10-B):** Restrict `YCN_EDITORIAL_PREVIEW=1` strictly to local loopback development (never hosted production); defer public `publishedOn` / Article JSON-LD dates until M15 launch; resolve/hide empty `/gallery` (`noindex, follow`, excluded from `/sitemap.xml`) placeholder wording before M14; carry M14 internal-link `↗` arrow watchpoint, M09-C/M10-A visual/focus watchpoints (`scroll-padding-top`, tablet logo blur, `#C2410C` sample orange, theme toggle, Chrome 200% zoom), and `README.md` hosting/governance cleanup.
+
+---
+
+## CURRENT STATUS — 3 December 2026 (historical record; superseded above)
 
 This block supersedes older current-status blocks below without erasing their historical records.
 

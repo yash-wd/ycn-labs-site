@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Phone, MessageCircle, Mail, ShieldCheck, FileCheck } from "lucide-react";
+import { Phone, MessageCircle, Mail, FileCheck } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
 import { isStaging } from "@/lib/env/staging";
 import styles from "@/components/inner/inner-pages.module.css";
@@ -45,10 +45,6 @@ export default function ContactPage() {
                 The form is designed to confirm receipt only after your enquiry has been saved. We read it ourselves and reply by email. We discuss scope before anyone commits to anything.
               </p>
               <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
-                <div style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "0.88rem" }}>
-                  <ShieldCheck size={16} strokeWidth={2} style={{ color: "var(--action-blue)", marginTop: "2px", flexShrink: 0 }} aria-hidden="true" />
-                  <span>Your information is never sold or used for marketing lists.</span>
-                </div>
                 <div style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "0.88rem" }}>
                   <FileCheck size={16} strokeWidth={2} style={{ color: "var(--action-blue)", marginTop: "2px", flexShrink: 0 }} aria-hidden="true" />
                   <span>We discuss scope and send a written quote before anyone commits to anything.</span>

@@ -475,5 +475,16 @@ If the Owner wants to allow a WIP commit/push for that single doc reconciliation
 4. **Hardened Draft & Environment Isolation.** Tightens `isEditorialPreviewEnabled()` so `YCN_EDITORIAL_PREVIEW=1` permits draft preview strictly inside local loopback `NODE_ENV=development` (refusing production, staging, preview, hosted `NETLIFY`/`VERCEL`/`CI`, unknown, or conflicting env values). Requires explicit `NEXT_PUBLIC_SITE_ENV=production` (ignoring legacy `NEXT_PUBLIC_ENV` fallback) for `/blog` indexability and `/blog` sitemap entries. All remaining three guides remain unchanged (`draft`) and HTTP 404 in hosted/production builds. Preserves `DECISION-060` and prior decisions.
 5. **Option A Copy Correction Addendum (Owner, 3 Dec 2026):** Following Seat #4's `CONDITIONAL PASS` and Owner `OWNER EXECUTION AUTHORIZATION` (Option A), removes `<section aria-labelledby="learning-more">` (which promoted `/gallery` and referenced `"verified YouTube or Instagram posts"`) from `app/blog/page.tsx` with no replacement copy. Leaves `app/gallery/page.tsx` unmodified (`noindex, follow`, excluded from `/sitemap.xml`), and tracks hiding or replacing `/gallery`'s placeholder wording before public launch (`MEDIA-01` / M14 gate).
 
+### DECISION-062: Owner Approval of Full Launch Operating Model & Packet 01A (`YCN-FULL-V1-ENQUIRY-01A`) (Owner, 5 Dec 2026)
+
+**Status: ADOPTED by Owner, 5 Dec 2026**  
+**Task:** `YCN-FULL-V1-ENQUIRY-01A` (following M10-B PR #54 merge at `77614f6f628d588603e918337523bdc70d746eaf`, 5 Dec 2026)
+
+1. **Full Launch Selected Over Lean/Hybrid Conversion.** The Owner formally selected Full Launch of the existing approved V1 scope (`Lean` and `Hybrid` conversions are NOT executed; `Zoho` confirmed as business mailbox provider for `hello@ycnlabs.com`; free/low-cost service tiers retained where reliable without compromising privacy, recovery, or security; minimal V1 launch analytics retained under Master Plan §14/C7 and System Architecture §4.9 pending legal and provider verification).
+2. **Optimized Five-Seat Delivery Protocol (`DECISION-057` Clarification).** Retains all five seats (`#1`–`#5`) with clearer scope boundaries, proportional risk-based review tiers (`Tier A/B/C`), machine-generated checksums/diff statistics only, exact archived task packets with SHA-256 verification, and concise State Cards after verified merges.
+3. **Backend/Legal Split (`01A` vs `01B`) & Non-Routed Core Boundary.** Authorizes `YCN-FULL-V1-ENQUIRY-01A` (additive Drizzle/SQL model, `0003_enquiry_privacy_evidence.sql`, `STAGING_BOOTSTRAP_ALL.sql`, split DTO `enquirySubmissionSchema`, non-routed transactional acceptance core `lib/contact/acceptance.ts`, and pure notification formatter `lib/contact/notification.ts`) independently of external legal-review turnaround. Public `/api/contact` wiring, split form submission wiring, `lib/db/recovery.ts` updates, live DB migrations, and legally reviewed notice/Privacy/Terms publication remain pending `01B` and `M13`.
+4. **Authorized Exact Copy Removals.** Authorizes removing `"We respect your privacy. No data is shared or sold."` from `components/ContactForm.tsx` and `"Your information is never sold or used for marketing lists."` from `app/contact/page.tsx`, with no replacement claims until `01B` + competent legal review.
+
+
 
 

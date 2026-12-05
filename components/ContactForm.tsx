@@ -410,9 +410,6 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
             </>
           )}
         </button>
-        <p className="text-center text-xs text-[var(--text-muted)] mt-2.5">
-          We respect your privacy. No data is shared or sold.
-        </p>
       </div>
     </form>
   );
