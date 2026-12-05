@@ -142,11 +142,10 @@ DECISION-052 O-10 approves retaining the existing modular Next.js/Postgres/Upsta
 ### 4.1 Current implemented data (as inspected at baseline)
 
 `lib/db/schema.ts` currently defines:
-- `leads`: `id`, unique `lead_id`, `name`, `email`, optional `company`, `project_type`, `budget`, `timeline`, `preferred_contact_method`, `message`, `status`, `notification_status`, notification attempt/error/timestamps and row timestamps.
+- `leads`: `id`, unique `lead_id`, `idempotency_key`, `name`, `email`, optional `company`, `project_type`, `budget`, `timeline`, `preferred_contact_method`, additive split problem fields `what_happens_today` / `what_to_change`, `message`, `status`, `notification_status`, notification attempt/error/timestamps, `last_meaningful_contact_at`, and row timestamps.
+- `privacy_notice_versions`, `lead_consent_events`, `lead_submission_claims`: additive schema models and migration DDL (`0003_enquiry_privacy_evidence.sql` & `STAGING_BOOTSTRAP_ALL.sql`) plus non-routed transactional acceptance core (`lib/contact/acceptance.ts`) and notification formatter (`lib/contact/notification.ts`) prepared locally under `YCN-FULL-V1-ENQUIRY-01A` (`[LOCAL-WIP]`, unit/transaction-simulator tested only). Public `/api/contact`, `ContactForm`, and `lib/db/recovery.ts` remain on the baseline contract until `01B`; no live database migration or runtime staging database integration has executed yet (`M13` pending).
 - `newsletter_signups`: unique email plus timestamp only; **not valid evidence of optional marketing permission**.
-- `lib/db/migrations/0001_phase7_leads_hardening.sql`: additive lead metadata/indexes for recovery.
-
-No current `privacy_notice_versions`, `lead_consent_events`, or `data_rights_requests` schema was found in the inspected `lib/db/schema.ts`. No actual runtime staging database was accessed, so production database state is **NOT VERIFIED**.
+- `lib/db/migrations/0001_phase7_leads_hardening.sql` & `0002_add_idempotency_key.sql` & `0003_enquiry_privacy_evidence.sql`: additive migrations (not executed against live/staging DB by `01A`).
 
 ### 4.2 Proposed data model (NOT YET IMPLEMENTED)
 

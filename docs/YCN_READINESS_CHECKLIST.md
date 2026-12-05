@@ -4,7 +4,7 @@
 **Effective Date:** 2026-10-17  
 **Controlling Authority:** Standing Owner Directive (Owner alone authorizes; AI seats advise and review)  
 **Total Checkpoints:** 143 Discrete Verification Items (`CHK-001` through `CHK-143`)  
-**Current Recorded Status (3 Dec 2026):** 51 / 143 items verified (35.7% recorded readiness; 92 unchecked, including 23 actual unchecked `[OWNER-GATE]` items — reconciling the prior legend-counted 25 figure). *Note: This represents recorded checklist state; only updated with direct verifiable evidence, not an audited launch-readiness estimate.*  
+**Current Recorded Status (5 Dec 2026):** 51 / 143 items verified (35.7% recorded readiness; 92 unchecked, including 23 actual unchecked `[OWNER-GATE]` items; M01–M10 major milestones = 10 / 15 = 66.7% accepted on `main@77614f6f628d588603e918337523bdc70d746eaf`, and `YCN-FULL-V1-ENQUIRY-01A` backend core is `[LOCAL-WIP]` awaiting `01B` wiring and M13 live DB acceptance). *Note: This represents recorded checklist state; only updated with direct verifiable evidence, not an audited launch-readiness estimate.*  
 **Permanent Rule:** Every project requirement, architectural decision, development change, design token, test, bug fix, migration step, and Owner instruction must be tracked through this checklist. Nothing is marked completed without reproducible evidence (Git commit SHA, automated test output, or preserved hash).
 
 ---

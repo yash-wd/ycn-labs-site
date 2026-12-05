@@ -133,5 +133,6 @@ describe("ContactForm: Acceptance Boundary & Anti-Bot Receipt Protection", () =>
     expect(formSource).toContain("resData?.data?.accepted !== true");
     expect(formSource).toContain("evaluateContactResponse");
     expect(formSource).toContain("if (!evaluation.shouldShowSuccess)");
+    expect(formSource).not.toContain("We respect your privacy. No data is shared or sold.");
   });
 });

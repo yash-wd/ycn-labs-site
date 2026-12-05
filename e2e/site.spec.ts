@@ -1229,6 +1229,8 @@ test.describe("contact page (API mocked)", () => {
     await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
+    await expect(page.getByText("Your information is never sold or used for marketing lists.")).toHaveCount(0);
+    await expect(page.getByText("We respect your privacy. No data is shared or sold.")).toHaveCount(0);
     await ctx.close();
   });
 
