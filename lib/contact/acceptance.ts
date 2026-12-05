@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/lib/db/schema";
 import {
@@ -354,6 +354,10 @@ export type DrizzleAcceptanceDb = Pick<
   "transaction" | "select" | "insert"
 >;
 
+type AcceptanceTx = Parameters<
+  Parameters<DrizzleAcceptanceDb["transaction"]>[0]
+>[0];
+
 const NOTICE_SELECT_FIELDS = {
   noticeVersionId: privacyNoticeVersions.noticeVersionId,
   noticeType: privacyNoticeVersions.noticeType,
@@ -370,6 +374,220 @@ const NOTICE_SELECT_FIELDS = {
   ownerApprovedAt: privacyNoticeVersions.ownerApprovedAt,
 };
 
+/**
+ * Computes a deterministic, namespaced 64-bit PostgreSQL transaction-scoped
+ * advisory lock key pair (int4, int4) for a globally unique request idempotencyKey.
+ */
+export function computeIdempotencyAdvisoryLockPair(
+  idempotencyKey: string
+): [number, number] {
+  const digest = crypto
+    .createHash("sha256")
+    .update(`ycn:enquiry:idempotency_key:v1\0${idempotencyKey}`, "utf8")
+    .digest();
+  return [digest.readInt32BE(0), digest.readInt32BE(4)];
+}
+
+async function acquireIdempotencyAdvisoryLock(
+  tx: AcceptanceTx,
+  idempotencyKey: string
+): Promise<void> {
+  const [lockKey1, lockKey2] = computeIdempotencyAdvisoryLockPair(idempotencyKey);
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(${lockKey1}::integer, ${lockKey2}::integer)`
+  );
+}
+
+function getPgErrorCode(err: unknown): string | null {
+  let current: unknown = err;
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && code.length > 0) {
+      return code;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return null;
+}
+
+function isUniqueConstraintViolation(err: unknown): boolean {
+  return getPgErrorCode(err) === "23505";
+}
+
+async function resolveReceiptOrLegacyConflictInTx(
+  tx: AcceptanceTx,
+  params: {
+    idempotencyKey: string;
+    environmentNamespace: string;
+    payloadDigest: string;
+  }
+): Promise<{
+  accepted: true;
+  duplicate: true;
+  duplicateReason: "idempotency_key";
+  leadId: string;
+  shouldNotify: false;
+} | null> {
+  const existingReceipts = await tx
+    .select({
+      leadId: leadSubmissionReceipts.leadId,
+      environmentNamespace: leadSubmissionReceipts.environmentNamespace,
+      payloadDigest: leadSubmissionReceipts.payloadDigest,
+    })
+    .from(leadSubmissionReceipts)
+    .where(eq(leadSubmissionReceipts.idempotencyKey, params.idempotencyKey))
+    .limit(1);
+
+  if (existingReceipts.length > 0) {
+    const receipt = existingReceipts[0];
+    if (
+      receipt.environmentNamespace === params.environmentNamespace &&
+      receipt.payloadDigest === params.payloadDigest
+    ) {
+      return {
+        accepted: true as const,
+        duplicate: true as const,
+        duplicateReason: "idempotency_key" as const,
+        leadId: receipt.leadId,
+        shouldNotify: false as const,
+      };
+    }
+    throw new IdempotencyConflictAbortError();
+  }
+
+  // Guard historical pre-0003 leads that lack a receipt digest: fail closed, never manufacture a match.
+  const legacyLeadByKey = await tx
+    .select({ leadId: leads.leadId })
+    .from(leads)
+    .where(eq(leads.idempotencyKey, params.idempotencyKey))
+    .limit(1);
+
+  if (legacyLeadByKey.length > 0) {
+    throw new IdempotencyConflictAbortError();
+  }
+
+  return null;
+}
+
+async function resolveReceiptAfterUniqueViolationInFreshTx(
+  database: DrizzleAcceptanceDb,
+  params: {
+    idempotencyKey: string;
+    environmentNamespace: string;
+    payloadDigest: string;
+  }
+): Promise<
+  | {
+      accepted: true;
+      duplicate: true;
+      duplicateReason: "idempotency_key";
+      leadId: string;
+      shouldNotify: false;
+    }
+  | {
+      accepted: false;
+      code: "IDEMPOTENCY_CONFLICT";
+      message: string;
+    }
+> {
+  try {
+    return await database.transaction(async (tx) => {
+      await acquireIdempotencyAdvisoryLock(tx, params.idempotencyKey);
+      const existing = await resolveReceiptOrLegacyConflictInTx(tx, params);
+      if (existing) {
+        return existing;
+      }
+      throw new IdempotencyConflictAbortError();
+    });
+  } catch (err) {
+    if (err instanceof IdempotencyConflictAbortError) {
+      return {
+        accepted: false,
+        code: "IDEMPOTENCY_CONFLICT",
+        message:
+          "This submission request conflicts with a previous submission. Please refresh and try again.",
+      };
+    }
+    throw err;
+  }
+}
+
+async function lockAndVerifyRequiredNotices(
+  tx: AcceptanceTx,
+  params: {
+    enquiryNoticeVersionId: string;
+    updatesOffered: boolean;
+    updatesNoticeVersionId: string | null;
+    now: Date;
+  }
+): Promise<{
+  verifiedEnquiryNotice: PrivacyNoticeRecord;
+  enquiryBasis: EnquiryProcessingBasisCode;
+  verifiedUpdatesNotice: PrivacyNoticeRecord | null;
+}> {
+  if (params.updatesOffered && !params.updatesNoticeVersionId) {
+    throw new InvalidNoticeAbortError("missing_product_updates_notice_version");
+  }
+
+  // Acquire transaction-held FOR SHARE row locks in deterministic sorted order
+  // so concurrent supersession waits until commit (or blocks acceptance first).
+  const distinctNoticeIds = Array.from(
+    new Set([
+      params.enquiryNoticeVersionId,
+      ...(params.updatesOffered && params.updatesNoticeVersionId
+        ? [params.updatesNoticeVersionId]
+        : []),
+    ])
+  ).sort();
+
+  const lockedNotices = new Map<string, PrivacyNoticeRecord | undefined>();
+  for (const noticeId of distinctNoticeIds) {
+    const rows = await tx
+      .select(NOTICE_SELECT_FIELDS)
+      .from(privacyNoticeVersions)
+      .where(eq(privacyNoticeVersions.noticeVersionId, noticeId))
+      .limit(1)
+      .for("share");
+    lockedNotices.set(noticeId, rows[0]);
+  }
+
+  const verifiedEnquiryNotice = lockedNotices.get(params.enquiryNoticeVersionId);
+  const enquiryCheck = verifyImmutableNoticeRecord(
+    verifiedEnquiryNotice,
+    "enquiry_processing",
+    params.now
+  );
+  if (!enquiryCheck.valid || !verifiedEnquiryNotice) {
+    throw new InvalidNoticeAbortError(
+      enquiryCheck.valid ? "missing_notice" : enquiryCheck.reason
+    );
+  }
+
+  let verifiedUpdatesNotice: PrivacyNoticeRecord | null = null;
+  if (params.updatesOffered && params.updatesNoticeVersionId) {
+    const candidateUpdatesNotice = lockedNotices.get(
+      params.updatesNoticeVersionId
+    );
+    const updatesCheck = verifyImmutableNoticeRecord(
+      candidateUpdatesNotice,
+      "product_updates_email",
+      params.now
+    );
+    if (!updatesCheck.valid || !candidateUpdatesNotice) {
+      throw new InvalidNoticeAbortError(
+        updatesCheck.valid ? "missing_notice" : updatesCheck.reason
+      );
+    }
+    verifiedUpdatesNotice = candidateUpdatesNotice;
+  }
+
+  return {
+    verifiedEnquiryNotice,
+    enquiryBasis: enquiryCheck.basis,
+    verifiedUpdatesNotice,
+  };
+}
+
 async function bindAliasReceiptInTransaction(
   database: DrizzleAcceptanceDb,
   params: {
@@ -383,65 +601,28 @@ async function bindAliasReceiptInTransaction(
   }
 ): Promise<{ leadId: string; reason: "idempotency_key" | "semantic_window" }> {
   return await database.transaction(async (tx) => {
-    const existingReceipt = await tx
-      .select({
-        leadId: leadSubmissionReceipts.leadId,
-        environmentNamespace: leadSubmissionReceipts.environmentNamespace,
-        payloadDigest: leadSubmissionReceipts.payloadDigest,
-      })
-      .from(leadSubmissionReceipts)
-      .where(eq(leadSubmissionReceipts.idempotencyKey, params.idempotencyKey))
-      .limit(1);
+    await acquireIdempotencyAdvisoryLock(tx, params.idempotencyKey);
 
-    if (existingReceipt.length > 0) {
-      const receipt = existingReceipt[0];
-      if (
-        receipt.environmentNamespace === params.environmentNamespace &&
-        receipt.payloadDigest === params.payloadDigest
-      ) {
-        return { leadId: receipt.leadId, reason: "idempotency_key" as const };
-      }
-      throw new IdempotencyConflictAbortError();
+    const existingReceipt = await resolveReceiptOrLegacyConflictInTx(tx, {
+      idempotencyKey: params.idempotencyKey,
+      environmentNamespace: params.environmentNamespace,
+      payloadDigest: params.payloadDigest,
+    });
+    if (existingReceipt) {
+      return {
+        leadId: existingReceipt.leadId,
+        reason: "idempotency_key" as const,
+      };
     }
 
-    // Re-verify notices inside transaction before inserting a new alias receipt
-    // so concurrent supersession cannot bind a stale notice.
-    const freshEnquiryRows = await tx
-      .select(NOTICE_SELECT_FIELDS)
-      .from(privacyNoticeVersions)
-      .where(
-        eq(privacyNoticeVersions.noticeVersionId, params.enquiryNoticeVersionId)
-      )
-      .limit(1);
-    const freshEnquiryCheck = verifyImmutableNoticeRecord(
-      freshEnquiryRows[0],
-      "enquiry_processing",
-      params.now
-    );
-    if (!freshEnquiryCheck.valid) {
-      throw new InvalidNoticeAbortError(freshEnquiryCheck.reason);
-    }
-
-    if (params.productUpdatesNoticeVersionId) {
-      const freshUpdatesRows = await tx
-        .select(NOTICE_SELECT_FIELDS)
-        .from(privacyNoticeVersions)
-        .where(
-          eq(
-            privacyNoticeVersions.noticeVersionId,
-            params.productUpdatesNoticeVersionId
-          )
-        )
-        .limit(1);
-      const freshUpdatesCheck = verifyImmutableNoticeRecord(
-        freshUpdatesRows[0],
-        "product_updates_email",
-        params.now
-      );
-      if (!freshUpdatesCheck.valid) {
-        throw new InvalidNoticeAbortError(freshUpdatesCheck.reason);
-      }
-    }
+    // Lock and verify notices with FOR SHARE before inserting a new alias receipt
+    // so concurrent supersession cannot race past alias binding.
+    await lockAndVerifyRequiredNotices(tx, {
+      enquiryNoticeVersionId: params.enquiryNoticeVersionId,
+      updatesOffered: params.productUpdatesNoticeVersionId !== null,
+      updatesNoticeVersionId: params.productUpdatesNoticeVersionId,
+      now: params.now,
+    });
 
     // Confirm target committed lead exists before inserting alias receipt (no orphaned receipt)
     const targetLead = await tx
@@ -474,23 +655,14 @@ async function bindAliasReceiptInTransaction(
       });
 
     if (!insertedAlias || insertedAlias.length === 0) {
-      const racedAlias = await tx
-        .select({
-          leadId: leadSubmissionReceipts.leadId,
-          environmentNamespace: leadSubmissionReceipts.environmentNamespace,
-          payloadDigest: leadSubmissionReceipts.payloadDigest,
-        })
-        .from(leadSubmissionReceipts)
-        .where(eq(leadSubmissionReceipts.idempotencyKey, params.idempotencyKey))
-        .limit(1);
-
-      if (
-        racedAlias.length > 0 &&
-        racedAlias[0].environmentNamespace === params.environmentNamespace &&
-        racedAlias[0].payloadDigest === params.payloadDigest
-      ) {
+      const racedAlias = await resolveReceiptOrLegacyConflictInTx(tx, {
+        idempotencyKey: params.idempotencyKey,
+        environmentNamespace: params.environmentNamespace,
+        payloadDigest: params.payloadDigest,
+      });
+      if (racedAlias) {
         return {
-          leadId: racedAlias[0].leadId,
+          leadId: racedAlias.leadId,
           reason: "idempotency_key" as const,
         };
       }
@@ -505,10 +677,10 @@ async function bindAliasReceiptInTransaction(
 }
 
 /**
- * Non-routed full V1 transactional enquiry acceptance core (YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01).
- * Separates immutable durable receipt identity (lead_submission_receipts) from the finite mutable
- * semantic duplicate window (lead_submission_claims), validates Owner-approved purpose-specific
- * privacy notices, and guards against concurrent notice supersession inside one DB transaction.
+ * Non-routed full V1 transactional enquiry acceptance core (YCN-FULL-V1-ENQUIRY-01A-CORRECTION-02).
+ * Coordinates per-request-key PostgreSQL advisory locks across durable receipt lookups and legacy checks,
+ * holds deterministic FOR SHARE row locks on privacy notices until commit, and preserves committed
+ * receipts across semantic-window expiry and subsequent notice supersession.
  */
 export async function acceptEnquiryInTransaction(
   database: DrizzleAcceptanceDb,
@@ -567,93 +739,30 @@ export async function acceptEnquiryInTransaction(
 
   try {
     return await database.transaction(async (tx) => {
-      // 1. Look up durable receipt mapping (independent of semantic claim expiry & notice supersession).
-      const existingReceipts = await tx
-        .select({
-          leadId: leadSubmissionReceipts.leadId,
-          environmentNamespace: leadSubmissionReceipts.environmentNamespace,
-          payloadDigest: leadSubmissionReceipts.payloadDigest,
-        })
-        .from(leadSubmissionReceipts)
-        .where(
-          eq(leadSubmissionReceipts.idempotencyKey, normalized.idempotencyKey)
-        )
-        .limit(1);
+      // 1. Serialize per globally unique request key before receipt and legacy lookups (T01).
+      await acquireIdempotencyAdvisoryLock(tx, normalized.idempotencyKey);
 
-      if (existingReceipts.length > 0) {
-        const receipt = existingReceipts[0];
-        if (
-          receipt.environmentNamespace === environmentNamespace &&
-          receipt.payloadDigest === payloadDigest
-        ) {
-          return {
-            accepted: true as const,
-            duplicate: true as const,
-            duplicateReason: "idempotency_key" as const,
-            leadId: receipt.leadId,
-            shouldNotify: false as const,
-          };
-        }
-        throw new IdempotencyConflictAbortError();
+      const existingOrLegacyConflict =
+        await resolveReceiptOrLegacyConflictInTx(tx, {
+          idempotencyKey: normalized.idempotencyKey,
+          environmentNamespace,
+          payloadDigest,
+        });
+      if (existingOrLegacyConflict) {
+        return existingOrLegacyConflict;
       }
 
-      // Guard historical pre-0003 leads that lack a receipt digest: fail closed, never manufacture a match.
-      const legacyLeadByKey = await tx
-        .select({ leadId: leads.leadId })
-        .from(leads)
-        .where(eq(leads.idempotencyKey, normalized.idempotencyKey))
-        .limit(1);
-
-      if (legacyLeadByKey.length > 0) {
-        throw new IdempotencyConflictAbortError();
-      }
-
-      // 2. Validate Owner-approved, non-superseded, hash-verified enquiry notice & optional updates notice.
-      const enquiryNoticeRows = await tx
-        .select(NOTICE_SELECT_FIELDS)
-        .from(privacyNoticeVersions)
-        .where(
-          eq(
-            privacyNoticeVersions.noticeVersionId,
-            normalized.privacyNoticeVersion
-          )
-        )
-        .limit(1);
-
-      const enquiryCheck = verifyImmutableNoticeRecord(
-        enquiryNoticeRows[0],
-        "enquiry_processing",
-        now
-      );
-      if (!enquiryCheck.valid) {
-        throw new InvalidNoticeAbortError(enquiryCheck.reason);
-      }
-      const verifiedEnquiryNotice = enquiryNoticeRows[0];
-
-      let verifiedUpdatesNotice: PrivacyNoticeRecord | null = null;
-      if (normalized.productUpdatesOffered) {
-        const updatesVersionId = normalized.productUpdatesNoticeVersion;
-        if (!updatesVersionId) {
-          throw new InvalidNoticeAbortError(
-            "missing_product_updates_notice_version"
-          );
-        }
-        const updatesNoticeRows = await tx
-          .select(NOTICE_SELECT_FIELDS)
-          .from(privacyNoticeVersions)
-          .where(eq(privacyNoticeVersions.noticeVersionId, updatesVersionId))
-          .limit(1);
-
-        const updatesCheck = verifyImmutableNoticeRecord(
-          updatesNoticeRows[0],
-          "product_updates_email",
-          now
-        );
-        if (!updatesCheck.valid) {
-          throw new InvalidNoticeAbortError(updatesCheck.reason);
-        }
-        verifiedUpdatesNotice = updatesNoticeRows[0];
-      }
+      // 2. Acquire FOR SHARE row locks in sorted order and validate notices until commit (T02).
+      const {
+        verifiedEnquiryNotice,
+        enquiryBasis,
+        verifiedUpdatesNotice,
+      } = await lockAndVerifyRequiredNotices(tx, {
+        enquiryNoticeVersionId: normalized.privacyNoticeVersion,
+        updatesOffered: normalized.productUpdatesOffered,
+        updatesNoticeVersionId: normalized.productUpdatesNoticeVersion,
+        now,
+      });
 
       // 3. Fast path for active semantic claim: bind durable alias receipt without creating lead/evidence.
       const existingClaim = await tx
@@ -696,34 +805,13 @@ export async function acceptEnquiryInTransaction(
           .returning({ leadId: leadSubmissionReceipts.leadId });
 
         if (!insertedAlias || insertedAlias.length === 0) {
-          const racedReceipt = await tx
-            .select({
-              leadId: leadSubmissionReceipts.leadId,
-              environmentNamespace:
-                leadSubmissionReceipts.environmentNamespace,
-              payloadDigest: leadSubmissionReceipts.payloadDigest,
-            })
-            .from(leadSubmissionReceipts)
-            .where(
-              eq(
-                leadSubmissionReceipts.idempotencyKey,
-                normalized.idempotencyKey
-              )
-            )
-            .limit(1);
-
-          if (
-            racedReceipt.length > 0 &&
-            racedReceipt[0].environmentNamespace === environmentNamespace &&
-            racedReceipt[0].payloadDigest === payloadDigest
-          ) {
-            return {
-              accepted: true as const,
-              duplicate: true as const,
-              duplicateReason: "idempotency_key" as const,
-              leadId: racedReceipt[0].leadId,
-              shouldNotify: false as const,
-            };
+          const racedReceipt = await resolveReceiptOrLegacyConflictInTx(tx, {
+            idempotencyKey: normalized.idempotencyKey,
+            environmentNamespace,
+            payloadDigest,
+          });
+          if (racedReceipt) {
+            return racedReceipt;
           }
           throw new IdempotencyConflictAbortError();
         }
@@ -764,76 +852,18 @@ export async function acceptEnquiryInTransaction(
         .returning({ leadId: leads.leadId });
 
       if (!insertedLeads || insertedLeads.length === 0) {
-        const racedReceipt = await tx
-          .select({
-            leadId: leadSubmissionReceipts.leadId,
-            environmentNamespace: leadSubmissionReceipts.environmentNamespace,
-            payloadDigest: leadSubmissionReceipts.payloadDigest,
-          })
-          .from(leadSubmissionReceipts)
-          .where(
-            eq(leadSubmissionReceipts.idempotencyKey, normalized.idempotencyKey)
-          )
-          .limit(1);
-
-        if (
-          racedReceipt.length > 0 &&
-          racedReceipt[0].environmentNamespace === environmentNamespace &&
-          racedReceipt[0].payloadDigest === payloadDigest
-        ) {
-          return {
-            accepted: true as const,
-            duplicate: true as const,
-            duplicateReason: "idempotency_key" as const,
-            leadId: racedReceipt[0].leadId,
-            shouldNotify: false as const,
-          };
+        const racedReceipt = await resolveReceiptOrLegacyConflictInTx(tx, {
+          idempotencyKey: normalized.idempotencyKey,
+          environmentNamespace,
+          payloadDigest,
+        });
+        if (racedReceipt) {
+          return racedReceipt;
         }
         throw new IdempotencyConflictAbortError();
       }
 
       const acceptedLeadId = insertedLeads[0].leadId;
-
-      // Re-verify notice has not been superseded concurrently inside the acceptance transaction.
-      const freshNoticeCheckRows = await tx
-        .select(NOTICE_SELECT_FIELDS)
-        .from(privacyNoticeVersions)
-        .where(
-          eq(
-            privacyNoticeVersions.noticeVersionId,
-            verifiedEnquiryNotice.noticeVersionId
-          )
-        )
-        .limit(1);
-      const freshCheck = verifyImmutableNoticeRecord(
-        freshNoticeCheckRows[0],
-        "enquiry_processing",
-        now
-      );
-      if (!freshCheck.valid) {
-        throw new InvalidNoticeAbortError(freshCheck.reason);
-      }
-
-      if (verifiedUpdatesNotice) {
-        const freshUpdatesCheckRows = await tx
-          .select(NOTICE_SELECT_FIELDS)
-          .from(privacyNoticeVersions)
-          .where(
-            eq(
-              privacyNoticeVersions.noticeVersionId,
-              verifiedUpdatesNotice.noticeVersionId
-            )
-          )
-          .limit(1);
-        const freshUpdatesCheck = verifyImmutableNoticeRecord(
-          freshUpdatesCheckRows[0],
-          "product_updates_email",
-          now
-        );
-        if (!freshUpdatesCheck.valid) {
-          throw new InvalidNoticeAbortError(freshUpdatesCheck.reason);
-        }
-      }
 
       // 5. Append-only privacy and permission evidence in the same transaction.
       const consentEventsToInsert: Array<{
@@ -855,7 +885,7 @@ export async function acceptEnquiryInTransaction(
           leadId: acceptedLeadId,
           purposeCode: "enquiry_processing",
           eventAction: "notice_presented",
-          processingBasisCode: enquiryCheck.basis,
+          processingBasisCode: enquiryBasis,
           noticeVersionId: verifiedEnquiryNotice.noticeVersionId,
           outreachChannel: null,
           occurredAt: now,
@@ -873,7 +903,7 @@ export async function acceptEnquiryInTransaction(
           leadId: acceptedLeadId,
           purposeCode: "enquiry_processing",
           eventAction: "processing_recorded",
-          processingBasisCode: enquiryCheck.basis,
+          processingBasisCode: enquiryBasis,
           noticeVersionId: verifiedEnquiryNotice.noticeVersionId,
           outreachChannel: null,
           occurredAt: now,
@@ -994,7 +1024,7 @@ export async function acceptEnquiryInTransaction(
         noticeVersionId: verifiedEnquiryNotice.noticeVersionId,
         productUpdatesNoticeVersionId:
           verifiedUpdatesNotice?.noticeVersionId ?? null,
-        enquiryBasisCode: enquiryCheck.basis,
+        enquiryBasisCode: enquiryBasis,
         productUpdatesAction,
         capturedAt: now,
       };
@@ -1020,6 +1050,13 @@ export async function acceptEnquiryInTransaction(
           shouldNotify: false,
         };
       } catch (aliasErr) {
+        if (isUniqueConstraintViolation(aliasErr)) {
+          return await resolveReceiptAfterUniqueViolationInFreshTx(database, {
+            idempotencyKey: normalized.idempotencyKey,
+            environmentNamespace,
+            payloadDigest,
+          });
+        }
         if (aliasErr instanceof IdempotencyConflictAbortError) {
           return {
             accepted: false,
@@ -1038,6 +1075,14 @@ export async function acceptEnquiryInTransaction(
         }
         throw aliasErr;
       }
+    }
+    if (isUniqueConstraintViolation(err)) {
+      // Transaction already rolled back cleanly; never query an aborted transaction.
+      return await resolveReceiptAfterUniqueViolationInFreshTx(database, {
+        idempotencyKey: normalized.idempotencyKey,
+        environmentNamespace,
+        payloadDigest,
+      });
     }
     if (err instanceof IdempotencyConflictAbortError) {
       return {
@@ -1088,7 +1133,8 @@ export async function recordMarketingWithdrawal(
       .select(NOTICE_SELECT_FIELDS)
       .from(privacyNoticeVersions)
       .where(eq(privacyNoticeVersions.noticeVersionId, input.noticeVersionId))
-      .limit(1);
+      .limit(1)
+      .for("share");
 
     const noticeCheck = verifyImmutableNoticeRecord(
       noticeRows[0],

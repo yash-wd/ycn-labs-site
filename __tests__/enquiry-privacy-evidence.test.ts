@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { PgDialect } from "drizzle-orm/pg-core";
 import {
   acceptEnquiryInTransaction,
+  computeIdempotencyAdvisoryLockPair,
   computeNoticeContentSha256,
   deriveCurrentProductUpdatesPermission,
   recordMarketingWithdrawal,
@@ -139,7 +140,23 @@ class TransactionalPostgresSimulator {
     failReceiptInsert?: boolean;
     failClaimUpsert?: boolean;
     failOnCommit?: boolean;
+    simulateExternalReceipt23505Once?: {
+      leadId: string;
+      idempotencyKey: string;
+      environmentNamespace: string;
+      payloadDigest: string;
+      enquiryNoticeVersionId: string;
+    };
   } = {};
+
+  public trace: Array<{
+    txId: number;
+    op: string;
+    detail: string;
+    params?: unknown[];
+  }> = [];
+
+  private nextTxSeq = 1;
 
   seedNotice(notice: StoredNotice) {
     this.committed.notices.push({ ...notice });
@@ -201,6 +218,9 @@ class TransactionalPostgresSimulator {
   }
 
   asDrizzle(): DrizzleAcceptanceDb {
+    const traceLog = this.trace;
+    const committedRef = () => this.committed;
+    const allocTxId = () => this.nextTxSeq++;
     const faults = this.injectFaults;
     const getSnapshot = () => this.cloneState();
     const commitSnapshot = (nextState: DbSnapshot) => {
@@ -217,6 +237,49 @@ class TransactionalPostgresSimulator {
       row: Omit<StoredReceipt, "id">,
       ignoreConflict: boolean
     ): StoredReceipt | null => {
+      if (faults.simulateExternalReceipt23505Once) {
+        const external = faults.simulateExternalReceipt23505Once;
+        faults.simulateExternalReceipt23505Once = undefined;
+        const committed = committedRef();
+        if (!committed.leads.some((l) => l.leadId === external.leadId)) {
+          committed.leads.push({
+            id: committed.seqLeadId++,
+            leadId: external.leadId,
+            idempotencyKey: external.idempotencyKey,
+            name: "Concurrent Winner",
+            email: "winner@example.in",
+            company: null,
+            projectType: "Website",
+            budget: null,
+            timeline: null,
+            preferredContactMethod: null,
+            whatHappensToday: null,
+            whatToChange: "Concurrent winner committed externally",
+            message: "Concurrent winner",
+            status: "accepted",
+            notificationStatus: "pending",
+            notificationAttempts: 0,
+            lastMeaningfulContactAt: new Date(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+        committed.receipts.push({
+          id: committed.seqReceiptId++,
+          idempotencyKey: external.idempotencyKey,
+          environmentNamespace: external.environmentNamespace,
+          leadId: external.leadId,
+          payloadDigest: external.payloadDigest,
+          enquiryNoticeVersionId: external.enquiryNoticeVersionId,
+          productUpdatesNoticeVersionId: null,
+          createdAt: new Date(),
+        });
+        const err = new Error(
+          "duplicate key value violates unique constraint \"idx_lead_submission_receipts_idempotency_key\""
+        ) as Error & { code: string };
+        err.code = "23505";
+        throw err;
+      }
       if (faults.failReceiptInsert) {
         throw new Error("Simulated receipt write error");
       }
@@ -239,9 +302,11 @@ class TransactionalPostgresSimulator {
         if (ignoreConflict) {
           return null;
         }
-        throw new Error(
+        const err = new Error(
           `Unique constraint violation on lead_submission_receipts.idempotency_key (${row.idempotencyKey})`
-        );
+        ) as Error & { code: string };
+        err.code = "23505";
+        throw err;
       }
       const inserted: StoredReceipt = {
         id: working.seqReceiptId++,
@@ -252,8 +317,30 @@ class TransactionalPostgresSimulator {
       return inserted;
     };
 
-    const buildTx = (working: DbSnapshot) => {
+    const buildTx = (working: DbSnapshot, txId: number) => {
+      let aborted = false;
+      const assertNotAborted = () => {
+        if (aborted) {
+          throw new Error(
+            "current transaction is aborted, commands ignored until end of transaction block"
+          );
+        }
+      };
+
       const tx = {
+        async execute(sqlExpr: unknown) {
+          assertNotAborted();
+          const q = dialect.sqlToQuery(
+            sqlExpr as Parameters<typeof dialect.sqlToQuery>[0]
+          );
+          traceLog.push({
+            txId,
+            op: "execute",
+            detail: q.sql,
+            params: q.params,
+          });
+          return [];
+        },
         select() {
           return {
             from(table: unknown) {
@@ -262,7 +349,24 @@ class TransactionalPostgresSimulator {
                   const q = dialect.sqlToQuery(
                     whereExpr as Parameters<typeof dialect.sqlToQuery>[0]
                   );
-                  const exec = (limitCount?: number) => {
+                  const tableLabel =
+                    table === leadSubmissionReceipts
+                      ? "lead_submission_receipts"
+                      : table === leads
+                        ? "leads"
+                        : table === privacyNoticeVersions
+                          ? "privacy_notice_versions"
+                          : table === leadConsentEvents
+                            ? "lead_consent_events"
+                            : "lead_submission_claims";
+                  const exec = (limitCount?: number, lockStrength?: string) => {
+                    assertNotAborted();
+                    traceLog.push({
+                      txId,
+                      op: lockStrength ? `select:${lockStrength}` : "select",
+                      detail: tableLabel,
+                      params: q.params,
+                    });
                     if (table === leadSubmissionReceipts) {
                       const rows = working.receipts.filter(
                         (r) => r.idempotencyKey === q.params[0]
@@ -313,8 +417,17 @@ class TransactionalPostgresSimulator {
                     return [];
                   };
                   return {
-                    limit: async (n: number) => exec(n),
-                    then: (resolve: (v: unknown) => void) => resolve(exec()),
+                    limit: (n: number) => ({
+                      for: async (strength: string) => exec(n, strength),
+                      then: (
+                        resolve: (v: unknown) => void,
+                        reject: (e: unknown) => void
+                      ) => Promise.resolve().then(() => exec(n)).then(resolve, reject),
+                    }),
+                    then: (
+                      resolve: (v: unknown) => void,
+                      reject: (e: unknown) => void
+                    ) => Promise.resolve().then(() => exec()).then(resolve, reject),
                   };
                 },
               };
@@ -328,29 +441,35 @@ class TransactionalPostgresSimulator {
 
               if (table === leadConsentEvents) {
                 const execInsert = async () => {
-                  if (faults.failConsentEventsInsert) {
-                    throw new Error("Simulated FK / evidence write error");
-                  }
-                  for (const ev of items as StoredConsentEvent[]) {
-                    const leadExists = working.leads.some(
-                      (l) => l.leadId === ev.leadId
-                    );
-                    const noticeExists = working.notices.some(
-                      (n) => n.noticeVersionId === ev.noticeVersionId
-                    );
-                    if (!leadExists || !noticeExists) {
-                      throw new Error(
-                        "Foreign key violation inserting lead_consent_events"
-                      );
+                  assertNotAborted();
+                  try {
+                    if (faults.failConsentEventsInsert) {
+                      throw new Error("Simulated FK / evidence write error");
                     }
-                    working.events.push({
-                      ...ev,
-                      occurredAt: ev.occurredAt ?? new Date(),
-                      capturedAt: ev.capturedAt ?? new Date(),
-                      evidenceMetadata: { ...(ev.evidenceMetadata ?? {}) },
-                    });
+                    for (const ev of items as StoredConsentEvent[]) {
+                      const leadExists = working.leads.some(
+                        (l) => l.leadId === ev.leadId
+                      );
+                      const noticeExists = working.notices.some(
+                        (n) => n.noticeVersionId === ev.noticeVersionId
+                      );
+                      if (!leadExists || !noticeExists) {
+                        throw new Error(
+                          "Foreign key violation inserting lead_consent_events"
+                        );
+                      }
+                      working.events.push({
+                        ...ev,
+                        occurredAt: ev.occurredAt ?? new Date(),
+                        capturedAt: ev.capturedAt ?? new Date(),
+                        evidenceMetadata: { ...(ev.evidenceMetadata ?? {}) },
+                      });
+                    }
+                    return items;
+                  } catch (e) {
+                    aborted = true;
+                    throw e;
                   }
-                  return items;
                 };
                 return {
                   then: (
@@ -362,8 +481,14 @@ class TransactionalPostgresSimulator {
 
               if (table === leadSubmissionReceipts) {
                 const execDirectReceiptInsert = async () => {
-                  const row = items[0] as Omit<StoredReceipt, "id">;
-                  return [insertReceiptRow(working, row, false)];
+                  assertNotAborted();
+                  try {
+                    const row = items[0] as Omit<StoredReceipt, "id">;
+                    return [insertReceiptRow(working, row, false)];
+                  } catch (e) {
+                    aborted = true;
+                    throw e;
+                  }
                 };
                 return {
                   then: (
@@ -373,11 +498,17 @@ class TransactionalPostgresSimulator {
                   onConflictDoNothing() {
                     return {
                       async returning() {
-                        const row = items[0] as Omit<StoredReceipt, "id">;
-                        const inserted = insertReceiptRow(working, row, true);
-                        return inserted
-                          ? [{ id: inserted.id, leadId: inserted.leadId }]
-                          : [];
+                        assertNotAborted();
+                        try {
+                          const row = items[0] as Omit<StoredReceipt, "id">;
+                          const inserted = insertReceiptRow(working, row, true);
+                          return inserted
+                            ? [{ id: inserted.id, leadId: inserted.leadId }]
+                            : [];
+                        } catch (e) {
+                          aborted = true;
+                          throw e;
+                        }
                       },
                     };
                   },
@@ -388,6 +519,7 @@ class TransactionalPostgresSimulator {
                 onConflictDoNothing() {
                   return {
                     async returning() {
+                      assertNotAborted();
                       if (table === leads) {
                         const row = items[0] as Partial<StoredLead>;
                         const duplicateKey =
@@ -435,50 +567,57 @@ class TransactionalPostgresSimulator {
                 }) {
                   return {
                     async returning() {
-                      if (table === leadSubmissionClaims) {
-                        if (faults.failClaimUpsert) {
-                          throw new Error("Simulated claim upsert failure");
-                        }
-                        const row = items[0] as Omit<StoredClaim, "id">;
-                        const existingIdx = working.claims.findIndex(
-                          (c) =>
-                            c.environmentNamespace ===
-                              row.environmentNamespace &&
-                            c.fingerprintHmac === row.fingerprintHmac
-                        );
-                        if (existingIdx === -1) {
-                          const inserted: StoredClaim = {
-                            id: working.seqClaimId++,
-                            ...row,
+                      assertNotAborted();
+                      try {
+                        if (table === leadSubmissionClaims) {
+                          if (faults.failClaimUpsert) {
+                            throw new Error("Simulated claim upsert failure");
+                          }
+                          const row = items[0] as Omit<StoredClaim, "id">;
+                          const existingIdx = working.claims.findIndex(
+                            (c) =>
+                              c.environmentNamespace ===
+                                row.environmentNamespace &&
+                              c.fingerprintHmac === row.fingerprintHmac
+                          );
+                          if (existingIdx === -1) {
+                            const inserted: StoredClaim = {
+                              id: working.seqClaimId++,
+                              ...row,
+                            };
+                            working.claims.push(inserted);
+                            return [{ id: inserted.id, leadId: inserted.leadId }];
+                          }
+                          const existing = working.claims[existingIdx];
+                          let allowUpdate = true;
+                          if (opts.setWhere) {
+                            const q = dialect.sqlToQuery(
+                              opts.setWhere as Parameters<
+                                typeof dialect.sqlToQuery
+                              >[0]
+                            );
+                            const boundary = new Date(
+                              q.params[0] as string | Date
+                            );
+                            allowUpdate =
+                              existing.expiresAt.getTime() <=
+                              boundary.getTime();
+                          }
+                          if (!allowUpdate) {
+                            return [];
+                          }
+                          const updated: StoredClaim = {
+                            ...existing,
+                            ...(opts.set as Partial<StoredClaim>),
                           };
-                          working.claims.push(inserted);
-                          return [{ id: inserted.id, leadId: inserted.leadId }];
+                          working.claims[existingIdx] = updated;
+                          return [{ id: updated.id, leadId: updated.leadId }];
                         }
-                        const existing = working.claims[existingIdx];
-                        let allowUpdate = true;
-                        if (opts.setWhere) {
-                          const q = dialect.sqlToQuery(
-                            opts.setWhere as Parameters<
-                              typeof dialect.sqlToQuery
-                            >[0]
-                          );
-                          const boundary = new Date(
-                            q.params[0] as string | Date
-                          );
-                          allowUpdate =
-                            existing.expiresAt.getTime() <= boundary.getTime();
-                        }
-                        if (!allowUpdate) {
-                          return [];
-                        }
-                        const updated: StoredClaim = {
-                          ...existing,
-                          ...(opts.set as Partial<StoredClaim>),
-                        };
-                        working.claims[existingIdx] = updated;
-                        return [{ id: updated.id, leadId: updated.leadId }];
+                        return [];
+                      } catch (e) {
+                        aborted = true;
+                        throw e;
                       }
-                      return [];
                     },
                   };
                 },
@@ -499,9 +638,10 @@ class TransactionalPostgresSimulator {
           : never
       ): Promise<T> => {
         return enqueueTx(async () => {
+          const txId = allocTxId();
           const working = getSnapshot();
           const result = await fn(
-            buildTx(working) as unknown as Parameters<typeof fn>[0]
+            buildTx(working, txId) as unknown as Parameters<typeof fn>[0]
           );
           if (faults.failOnCommit) {
             throw new Error("Simulated transaction commit failure");
@@ -1541,5 +1681,106 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     expect(leadSubmissionClaims).toBeDefined();
     expect(leads.whatHappensToday).toBeDefined();
     expect(leads.whatToChange).toBeDefined();
+  });
+
+  it("T01/T02 (unit lock/recovery verification): emits advisory lock before lookups, deterministic sorted FOR SHARE locks, and clean fresh-tx 23505 recovery", async () => {
+    const sim = new TransactionalPostgresSimulator();
+    // Deliberately seed z-enquiry > a-updates alphabetically to prove sorted FOR SHARE lock ordering
+    sim.seedNotice(
+      makeEnquiryNotice({ noticeVersionId: "z-enquiry-notice-v1" })
+    );
+    sim.seedNotice(
+      makeUpdatesNotice({ noticeVersionId: "a-updates-notice-v1" })
+    );
+
+    const key = crypto.randomUUID();
+    const expectedLockPair = computeIdempotencyAdvisoryLockPair(key);
+    expect(computeIdempotencyAdvisoryLockPair(key)).toEqual(expectedLockPair);
+    expect(
+      computeIdempotencyAdvisoryLockPair(crypto.randomUUID())
+    ).not.toEqual(expectedLockPair);
+
+    const res = await acceptEnquiryInTransaction(
+      sim.asDrizzle(),
+      makeValidPayload({
+        idempotencyKey: key,
+        privacyNoticeVersion: "z-enquiry-notice-v1",
+        productUpdatesOffered: true,
+        productUpdatesOptIn: true,
+        productUpdatesNoticeVersion: "a-updates-notice-v1",
+      }),
+      { now: new Date("2026-12-05T19:00:00Z") }
+    );
+    expect(res.accepted && !res.duplicate).toBe(true);
+
+    // 1. Advisory lock acquired BEFORE any receipt or legacy SELECT
+    const tx1Ops = sim.trace.filter((t) => t.txId === 1);
+    expect(tx1Ops[0].op).toBe("execute");
+    expect(tx1Ops[0].detail).toContain("pg_advisory_xact_lock");
+    expect(tx1Ops[0].params).toEqual(expectedLockPair);
+
+    // 2. FOR SHARE locks acquired in sorted ascending order (a-updates before z-enquiry)
+    const noticeLocks = tx1Ops.filter(
+      (t) =>
+        t.op === "select:share" && t.detail === "privacy_notice_versions"
+    );
+    expect(noticeLocks.map((l) => l.params?.[0])).toEqual([
+      "a-updates-notice-v1",
+      "z-enquiry-notice-v1",
+    ]);
+
+    // 3. Simulated 23505 unique violation aborts tx safely and resolves committed winner in fresh tx
+    const raceKey = crypto.randomUUID();
+    const racePayload = makeValidPayload({
+      idempotencyKey: raceKey,
+      email: "race23505@example.in",
+      privacyNoticeVersion: "z-enquiry-notice-v1",
+    });
+    const probeSim = new TransactionalPostgresSimulator();
+    probeSim.seedNotice(
+      makeEnquiryNotice({ noticeVersionId: "z-enquiry-notice-v1" })
+    );
+    // Obtain exact payloadDigest produced for identical payload
+    const firstCommit = await acceptEnquiryInTransaction(
+      probeSim.asDrizzle(),
+      racePayload,
+      { now: new Date("2026-12-05T19:05:00Z") }
+    );
+    expect(firstCommit.accepted && !firstCommit.duplicate).toBe(true);
+    const committedWinner = probeSim.state.receipts[0];
+
+    const raceSim = new TransactionalPostgresSimulator();
+    raceSim.seedNotice(
+      makeEnquiryNotice({ noticeVersionId: "z-enquiry-notice-v1" })
+    );
+    raceSim.injectFaults.simulateExternalReceipt23505Once = {
+      leadId: "lead_external_winner_23505",
+      idempotencyKey: raceKey,
+      environmentNamespace: committedWinner.environmentNamespace,
+      payloadDigest: committedWinner.payloadDigest,
+      enquiryNoticeVersionId: "z-enquiry-notice-v1",
+    };
+
+    const recovered = await acceptEnquiryInTransaction(
+      raceSim.asDrizzle(),
+      racePayload,
+      { now: new Date("2026-12-05T19:05:00Z") }
+    );
+    expect(recovered).toEqual({
+      accepted: true,
+      duplicate: true,
+      duplicateReason: "idempotency_key",
+      leadId: "lead_external_winner_23505",
+      shouldNotify: false,
+    });
+    // Fresh tx (#2) ran advisory lock and resolved winner without touching aborted tx (#1)
+    expect(
+      raceSim.trace.some(
+        (t) =>
+          t.txId === 2 &&
+          t.op === "execute" &&
+          t.detail.includes("pg_advisory_xact_lock")
+      )
+    ).toBe(true);
   });
 });
