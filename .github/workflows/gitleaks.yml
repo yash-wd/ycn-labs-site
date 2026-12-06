@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,8 +20,205 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+      - name: Install and verify Gitleaks v8.30.1
+        run: |
+          set -euo pipefail
+          ARCHIVE="gitleaks_8.30.1_linux_x64.tar.gz"
+          EXPECTED_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          BIN_DIR="${RUNNER_TEMP}/gitleaks-bin"
+          mkdir -p "$BIN_DIR"
+          curl -sfL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/${ARCHIVE}" -o "${BIN_DIR}/${ARCHIVE}"
+          echo "${EXPECTED_SHA256}  ${BIN_DIR}/${ARCHIVE}" | sha256sum -c -
+          tar -xzf "${BIN_DIR}/${ARCHIVE}" -C "${BIN_DIR}" gitleaks
+          chmod +x "${BIN_DIR}/gitleaks"
+          echo "${BIN_DIR}" >> "$GITHUB_PATH"
+          sha256sum "${BIN_DIR}/gitleaks"
+          ACTUAL_VER="$("${BIN_DIR}/gitleaks" version)"
+          echo "Verified gitleaks version: ${ACTUAL_VER}"
+          if [[ "$ACTUAL_VER" != 8.30.1* ]]; then
+            echo "::error::Expected Gitleaks 8.30.1, got ${ACTUAL_VER}"
+            exit 1
+          fi
+
+      - name: Verify detection rules, narrow allowlist, and non-vacuous repository coverage
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          CONFIG_PATH="${PWD}/.gitleaks.toml"
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+
+          # 1. AC-04: Positive canary & clean negative control against active config
+          mkdir -p "$WORK/canary-pos" "$WORK/canary-neg"
+          cp "$CONFIG_PATH" "$WORK/canary-pos/.gitleaks.toml"
+          cp "$CONFIG_PATH" "$WORK/canary-neg/.gitleaks.toml"
+          python3 - "$WORK/canary-pos/canary.pem" <<'PY'
+          import sys
+          hdr = "-----BEGIN " + "OPENSSH PRIVATE KEY" + "-----"
+          ftr = "-----END " + "OPENSSH PRIVATE KEY" + "-----"
+          body = "b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABB998877665544332211"
+          with open(sys.argv[1], "w") as f:
+              f.write(f"{hdr}\n{body}\n{ftr}\n")
+          PY
+          printf 'YCN Labs clean synthetic negative control fixture.\n' > "$WORK/canary-neg/clean.txt"
+
+          set +e
+          (cd "$WORK/canary-pos" && gitleaks dir . --config=.gitleaks.toml --redact --report-format=json --report-path="$WORK/canary-pos.json" --exit-code=2 -v) > "$WORK/canary-pos.log" 2>&1
+          CANARY_POS_EXIT=$?
+          set -e
+          if [ "$CANARY_POS_EXIT" -ne 2 ]; then
+            echo "::error::Positive detection canary failed (expected exit 2, got $CANARY_POS_EXIT)"
+            cat "$WORK/canary-pos.log"
+            exit 1
+          fi
+          python3 - "$WORK/canary-pos.json" <<'PY'
+          import json, sys
+          findings = json.load(open(sys.argv[1], "r"))
+          assert len(findings) >= 1, "Expected >=1 finding in canary JSON"
+          assert any(f.get("RuleID") == "private-key" for f in findings), f"Missing private-key rule finding: {findings}"
+          print(f"Positive canary verified: {len(findings)} finding(s), rule private-key matched.")
+          PY
+
+          (cd "$WORK/canary-neg" && gitleaks dir . --config=.gitleaks.toml --redact --exit-code=2 -v) > "$WORK/canary-neg.log" 2>&1
+          echo "Clean negative control verified (exit 0)."
+
+          # 2. AC-05: Narrow allowlist boundary self-check (exact path + exact UUID only)
+          mkdir -p "$WORK/ac05/__tests__" "$WORK/ac05/src"
+          python3 - "$WORK/ac05" <<'PY'
+          import os, sys
+          root = sys.argv[1]
+          field = "idempoten" + "cyKey"
+          uuid_val = "123e4567-" + "e89b-12d3-" + "a456-426614174000"
+          kw = "synthetic_api_" + "secret"
+          tok = "xK9mQ2pR7vL4n" + "W8tB3yZ6jF1cH5dA0sE"
+          with open(os.path.join(root, "__tests__", "staging-isolation.test.ts"), "w") as f:
+              f.write(f'const ok = {{ {field}: "{uuid_val}" }};\n')
+              f.write(f'const {kw} = "{tok}";\n')
+          PY
+          set +e
+          (cd "$WORK/ac05" && gitleaks dir . --config="$CONFIG_PATH" --redact --exit-code=2 -v) > "$WORK/ac05-samefile.log" 2>&1
+          AC05_SAME_EXIT=$?
+          set -e
+          if [ "$AC05_SAME_EXIT" -ne 2 ]; then
+            echo "::error::AC-05 failed: real secret in __tests__/staging-isolation.test.ts was exempted"
+            exit 1
+          fi
+
+          python3 - "$WORK/ac05" <<'PY'
+          import os, sys
+          root = sys.argv[1]
+          field = "idempoten" + "cyKey"
+          uuid_val = "123e4567-" + "e89b-12d3-" + "a456-426614174000"
+          with open(os.path.join(root, "__tests__", "staging-isolation.test.ts"), "w") as f:
+              f.write(f'const ok = {{ {field}: "{uuid_val}" }};\n')
+          with open(os.path.join(root, "src", "other.ts"), "w") as f:
+              f.write(f'const bad = {{ {field}: "{uuid_val}" }};\n')
+          PY
+          set +e
+          (cd "$WORK/ac05" && gitleaks dir . --config="$CONFIG_PATH" --redact --exit-code=2 -v) > "$WORK/ac05-otherfile.log" 2>&1
+          AC05_OTHER_EXIT=$?
+          set -e
+          if [ "$AC05_OTHER_EXIT" -ne 2 ]; then
+            echo "::error::AC-05 failed: dummy UUID in another file was exempted"
+            exit 1
+          fi
+          echo "AC-05 narrow allowlist self-checks verified."
+
+          # 3. AC-02 & AC-03: Event-specific commit range + non-vacuous coverage reconciliation
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          is_hex_sha() { [[ "$1" =~ ^[0-9a-f]{40}$ ]]; }
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if ! is_hex_sha "$PR_BASE_SHA" || ! is_hex_sha "$PR_HEAD_SHA"; then
+              echo "::error::Invalid PR base/head SHA"
+              exit 1
+            fi
+            git cat-file -e "${PR_BASE_SHA}^{commit}"
+            git cat-file -e "${PR_HEAD_SHA}^{commit}"
+            EXPECTED_COUNT="$(git rev-list --count "${PR_BASE_SHA}..${PR_HEAD_SHA}")"
+            if [ "$EXPECTED_COUNT" -eq 0 ]; then
+              echo "::error::Empty PR commit range ${PR_BASE_SHA}..${PR_HEAD_SHA}"
+              exit 1
+            fi
+            LOG_OPTS="-m ${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            if ! is_hex_sha "$PUSH_AFTER"; then
+              echo "::error::Invalid push SHA: $PUSH_AFTER"
+              exit 1
+            fi
+            git cat-file -e "${PUSH_AFTER}^{commit}"
+            if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "$ZERO_SHA" ]; then
+              echo "Initial branch push detected; scanning full reachable ancestry of ${PUSH_AFTER}."
+              EXPECTED_COUNT="$(git rev-list --count "${PUSH_AFTER}")"
+              LOG_OPTS="-m ${PUSH_AFTER}"
+            else
+              if ! is_hex_sha "$PUSH_BEFORE" || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+                echo "::error::Missing or unreachable push base commit ${PUSH_BEFORE}"
+                exit 1
+              fi
+              if git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_AFTER"; then
+                EXPECTED_COUNT="$(git rev-list --count "${PUSH_BEFORE}..${PUSH_AFTER}")"
+                if [ "$EXPECTED_COUNT" -eq 0 ]; then
+                  echo "::error::Empty push commit range ${PUSH_BEFORE}..${PUSH_AFTER}"
+                  exit 1
+                fi
+                LOG_OPTS="-m ${PUSH_BEFORE}..${PUSH_AFTER}"
+              else
+                echo "Non-ancestor update detected (${PUSH_BEFORE} !<= ${PUSH_AFTER}); scanning full reachable ancestry of ${PUSH_AFTER}."
+                EXPECTED_COUNT="$(git rev-list --count "${PUSH_AFTER}")"
+                LOG_OPTS="-m ${PUSH_AFTER}"
+              fi
+            fi
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            EXPECTED_COUNT="$(git rev-list --count HEAD)"
+            if [ "$EXPECTED_COUNT" -eq 0 ]; then
+              echo "::error::Repository has 0 reachable commits"
+              exit 1
+            fi
+            LOG_OPTS="-m HEAD"
+          else
+            echo "::error::Unsupported event_name: ${EVENT_NAME}"
+            exit 1
+          fi
+
+          echo "Event=${EVENT_NAME} ExpectedCommits=${EXPECTED_COUNT} LogOpts='${LOG_OPTS}'"
+          set +e
+          gitleaks detect --source . --config=.gitleaks.toml --log-opts="$LOG_OPTS" --redact --exit-code=2 -v > "$WORK/detect.log" 2>&1
+          DETECT_EXIT=$?
+          set -e
+          cat "$WORK/detect.log"
+          if [ "$DETECT_EXIT" -ne 0 ]; then
+            echo "::error::Gitleaks commit history scan failed (exit $DETECT_EXIT)"
+            exit "$DETECT_EXIT"
+          fi
+
+          SCANNED_COUNT="$(python3 - "$WORK/detect.log" <<'PY'
+          import re, sys
+          clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", open(sys.argv[1], "r", encoding="utf-8", errors="replace").read())
+          matches = re.findall(r"(?:^|\s)INF\s+(\d+)\s+commits?\s+scanned\.", clean)
+          print(matches[-1] if matches else "0")
+          PY
+          )"
+          if [ -z "$SCANNED_COUNT" ] || [ "$SCANNED_COUNT" -eq 0 ] || [ "$SCANNED_COUNT" -lt "$EXPECTED_COUNT" ]; then
+            echo "::error::Commit scan coverage mismatch: expected >= ${EXPECTED_COUNT}, scanned '${SCANNED_COUNT:-0}'"
+            exit 1
+          fi
+          echo "Commit history coverage reconciled: ${SCANNED_COUNT} >= ${EXPECTED_COUNT} commit(s) scanned."
+
+          # 4. AC-02 & AC-07: Scan clean tracked-file snapshot of HEAD (no .git, no .env*, no node_modules)
+          mkdir -p "$WORK/snapshot"
+          git archive --format=tar HEAD | tar -xf - -C "$WORK/snapshot"
+          SNAPSHOT_FILES="$(find "$WORK/snapshot" -type f | wc -l)"
+          if [ "$SNAPSHOT_FILES" -eq 0 ]; then
+            echo "::error::Tracked-file snapshot contained 0 files"
+            exit 1
+          fi
+          (cd "$WORK/snapshot" && gitleaks dir . --config="$CONFIG_PATH" --redact --exit-code=2 -v)
+          echo "Tracked-file snapshot scan passed (${SNAPSHOT_FILES} tracked files)."
