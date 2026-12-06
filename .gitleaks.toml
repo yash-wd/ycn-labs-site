@@ -1,22 +1,15 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Ignore untracked Next.js build output, local dependencies, and Git objects (AC-06: 0 tracked files)"
-paths = [
-  "^\\.next/",
-  "^node_modules/",
-  "^\\.git/",
-]
-
 [[rules]]
 id = "generic-api-key"
 [[rules.allowlists]]
-description = "Allow synthetic RFC dummy idempotency UUID strictly in __tests__/staging-isolation.test.ts (AC-05)"
+description = "Allow exact synthetic RFC dummy idempotency UUID strictly in __tests__/staging-isolation.test.ts (AC-05 / R02)"
 condition = "AND"
 paths = [
   "^__tests__/staging-isolation\\.test\\.ts$",
 ]
+regexTarget = "secret"
 regexes = [
-  "123e4567-e89b-12d3-a456-426614174000",
+  "^123e4567-e89b-12d3-a456-426614174000$",
 ]

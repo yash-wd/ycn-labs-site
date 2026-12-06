@@ -89,47 +89,61 @@ jobs:
           (cd "$WORK/canary-neg" && gitleaks dir . --config=.gitleaks.toml --redact --exit-code=2 -v) > "$WORK/canary-neg.log" 2>&1
           echo "Clean negative control verified (exit 0)."
 
-          # 2. AC-05: Narrow allowlist boundary self-check (exact path + exact UUID only)
+          # 2. AC-05 / R02 / R03: Exact UUID + exact path allowlist checks with structured redacted JSON assertions
           mkdir -p "$WORK/ac05/__tests__" "$WORK/ac05/src"
-          python3 - "$WORK/ac05" <<'PY'
-          import os, sys
-          root = sys.argv[1]
+          python3 - "$WORK/ac05" "$CONFIG_PATH" "$WORK" <<'PY'
+          import json, os, subprocess, sys
+          root, cfg, work = sys.argv[1], sys.argv[2], sys.argv[3]
           field = "idempoten" + "cyKey"
           uuid_val = "123e4567-" + "e89b-12d3-" + "a456-426614174000"
           kw = "synthetic_api_" + "secret"
           tok = "xK9mQ2pR7vL4n" + "W8tB3yZ6jF1cH5dA0sE"
-          with open(os.path.join(root, "__tests__", "staging-isolation.test.ts"), "w") as f:
-              f.write(f'const ok = {{ {field}: "{uuid_val}" }};\n')
-              f.write(f'const {kw} = "{tok}";\n')
-          PY
-          set +e
-          (cd "$WORK/ac05" && gitleaks dir . --config="$CONFIG_PATH" --redact --exit-code=2 -v) > "$WORK/ac05-samefile.log" 2>&1
-          AC05_SAME_EXIT=$?
-          set -e
-          if [ "$AC05_SAME_EXIT" -ne 2 ]; then
-            echo "::error::AC-05 failed: real secret in __tests__/staging-isolation.test.ts was exempted"
-            exit 1
-          fi
+          allowed_rel = "__tests__/staging-isolation.test.ts"
+          other_rel = "src/other.ts"
+          allowed_path = os.path.join(root, allowed_rel)
+          other_path = os.path.join(root, other_rel)
 
-          python3 - "$WORK/ac05" <<'PY'
-          import os, sys
-          root = sys.argv[1]
-          field = "idempoten" + "cyKey"
-          uuid_val = "123e4567-" + "e89b-12d3-" + "a456-426614174000"
-          with open(os.path.join(root, "__tests__", "staging-isolation.test.ts"), "w") as f:
-              f.write(f'const ok = {{ {field}: "{uuid_val}" }};\n')
-          with open(os.path.join(root, "src", "other.ts"), "w") as f:
-              f.write(f'const bad = {{ {field}: "{uuid_val}" }};\n')
+          def run_case(name, setup_fn, expected_exit, expected_rule=None, expected_file=None):
+              for p in (allowed_path, other_path):
+                  if os.path.exists(p):
+                      os.remove(p)
+              setup_fn()
+              rep = os.path.join(work, f"{name}.json")
+              proc = subprocess.run(
+                  ["gitleaks", "dir", ".", f"--config={cfg}", "--redact", "--report-format=json", f"--report-path={rep}", "--exit-code=2", "-v"],
+                  cwd=root, capture_output=True, text=True,
+              )
+              assert proc.returncode == expected_exit, f"{name}: expected exit {expected_exit}, got {proc.returncode}\n{proc.stderr}\n{proc.stdout}"
+              findings = json.load(open(rep, "r")) if os.path.exists(rep) and os.path.getsize(rep) > 0 else []
+              if expected_exit == 0:
+                  assert len(findings) == 0, f"{name}: expected 0 findings, got {findings}"
+              else:
+                  matched = [f for f in findings if f.get("RuleID") == expected_rule and f.get("File") == expected_file]
+                  assert matched, f"{name}: missing expected finding ({expected_rule}, {expected_file}) in {findings}"
+                  assert all(f.get("Secret") == "REDACTED" for f in findings), f"{name}: unredacted finding secret"
+
+          run_case(
+              "ac05-exact-uuid-allowed",
+              lambda: open(allowed_path, "w").write(f'const ok = {{ {field}: "{uuid_val}" }};\n'),
+              expected_exit=0,
+          )
+          run_case(
+              "ac05-other-secret-same-file",
+              lambda: open(allowed_path, "w").write(f'const ok = {{ {field}: "{uuid_val}" }};\nconst {kw} = "{tok}";\n'),
+              expected_exit=2, expected_rule="generic-api-key", expected_file=allowed_rel,
+          )
+          run_case(
+              "ac05-same-uuid-other-file",
+              lambda: open(other_path, "w").write(f'const bad = {{ {field}: "{uuid_val}" }};\n'),
+              expected_exit=2, expected_rule="generic-api-key", expected_file=other_rel,
+          )
+          run_case(
+              "ac05-extended-uuid-same-file",
+              lambda: open(allowed_path, "w").write(f'const extended = {{ {field}: "{uuid_val}-live-9z8y7x6w" }};\n'),
+              expected_exit=2, expected_rule="generic-api-key", expected_file=allowed_rel,
+          )
+          print("AC-05 / R02 / R03 structured redacted JSON self-checks verified (4/4).")
           PY
-          set +e
-          (cd "$WORK/ac05" && gitleaks dir . --config="$CONFIG_PATH" --redact --exit-code=2 -v) > "$WORK/ac05-otherfile.log" 2>&1
-          AC05_OTHER_EXIT=$?
-          set -e
-          if [ "$AC05_OTHER_EXIT" -ne 2 ]; then
-            echo "::error::AC-05 failed: dummy UUID in another file was exempted"
-            exit 1
-          fi
-          echo "AC-05 narrow allowlist self-checks verified."
 
           # 3. AC-02 & AC-03: Event-specific commit range + non-vacuous coverage reconciliation
           ZERO_SHA="0000000000000000000000000000000000000000"
