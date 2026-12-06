@@ -13,7 +13,41 @@
 
 ---
 
-## CURRENT STATUS — 6 December 2026 (read this first)
+## CURRENT STATUS — 6 December 2026 (Post-PR #58 Readiness Reconciliation — read this first)
+
+This block supersedes older current-status blocks below without erasing any historical acceptance records.
+
+- **Latest Verified Baseline (`origin/main`):** `da057001cd98e21d32f306dab4f830e8a39b8899` (PR #58 merge, 6 December 2026 21:01:57 IST / 15:31:57 UTC; reviewed & merged tree SHA `de47aee32b3383f27b49a3777145a1b225289f8f`; unlaunched; `yash-wd/ycn-labs-site` currently public on GitHub with pre-launch privacy flip retained as an Owner gate; `DECISION-058` Netlify private staging rules preserved unchanged).
+- **PR #55–#58 Closure Summary (through 6 December 2026):**
+  - **PR #55 (`YCN-FULL-V1-ENQUIRY-01A` — `c86fbe26`) + Isolated PG16 Proof (`YCN-FULL-V1-M13-MIGRATION-PROOF-01`):** Merged `0003_enquiry_privacy_evidence.sql`, `enquirySubmissionSchema`, non-routed `lib/contact/acceptance.ts`, `lib/contact/notification.ts`, and contact-page unsupported privacy copy removals (`DECISION-062`), plus local PostgreSQL 16 pre-`0003` upgrade/restore parity proof.
+  - **PR #56 (`YCN-FULL-V1-M13-ENV-ISOLATION-01` — `0665efe7`):** Removed legacy `NEXT_PUBLIC_ENV` production fallback from `lib/env/staging.ts` (`isStaging()`).
+  - **PR #57 (`YCN-FULL-V1-M13-CI-SCAN-COVERAGE-02` — `d801f5db`):** Followed `CI-SCAN-COVERAGE-01` (`FINAL PASS`); pinned Gitleaks `v8.30.1` (`3/3` / `4/4` commit scans, `[extend] useDefault = true`, positive/negative/allowlist self-checks); Final State Card archived.
+  - **PR #58 (`YCN-FULL-V1-M13-CSP-HEADERS-02A` — `da057001cd98e21d32f306dab4f830e8a39b8899`):** Followed `CSP-HEADERS-01` (`FINAL PASS`); deployed 15-directive `Content-Security-Policy-Report-Only` header alongside preserved enforced `frame-ancestors 'none';` in compiled builds (`next.config.mjs`), deterministic compiled-chunk Zod probe binding + per-route Chromium/Firefox console correlation (`e2e/site.spec.ts`), and `CSP-R01` theme persistence. Post-merge Quality CI (`47667493112`: **`489/489`** tests = `399` unit + `5` staging + `64` prod + `21` dev, **`72/72`** screenshot manifest, `0` lint errors / **`54`** hosted lint warnings) and Gitleaks (`47667493164`: `4/4` commits, `261` tracked files, `0` leaks) passed; Seat #2, #4 (`PASS` retained), and #5 passed; Owner 11/11 Netlify staging attestation recorded; Final State Card archived privately at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-06_PR58_FINAL.md` (SHA-256 `cb1e248a61d9e3143e474e03016608d3e62017d6b38d86ab95c3adb2ee3fbb9c`).
+- **CSP Open Gate (`CSP-F01` & Phase `02B` `[OPEN]`):** `Content-Security-Policy` stays `frame-ancestors 'none';` only until Phase `02B`. All Phase `02B` prerequisites remain `[OPEN]`: WebKit verification (blocked locally by missing host libs), real-iPhone check (`M14`), `manifest-src 'self'` external blocking & standalone `default-src` fallback qualification, redirect security-header posture reconciliation, Seat #4 enforced-policy screenshots, and explicit Owner disposition on residual `'unsafe-inline'` XSS risk (`CSP-J03`).
+
+- **Reconciled Progress Summary (Post-PR #58 Read-Only Audit `YCN-FULL-V1-READINESS-RECONCILIATION-01`):**
+  - **Major Milestones Completed (Fixed Baseline v1.1):** **`10 / 15` (`66.7%`)** — `M01`–`M10` accepted; `M11`–`M15` `[PENDING]`. (`MEDIA-01` tracked in parallel outside V1 denominator.)
+  - **Detailed Checkpoints (`docs/YCN_READINESS_CHECKLIST.md` — `CHK-001`..`CHK-143`):**
+    - **`61`** verified one-time checkpoints (`42.7%`)
+    - **`22`** codified recurring operating rules (`15.4%`, reported separately from one-time deliverables)
+    - **Combined verified deliverables + codified rules:** **`83 / 143` (`58.0%`)** (up from stale `51 / 143 = 35.7%`)
+    - **`11`** proposed obsolete (`1`) / superseded (`10`) items (`7.7%`, kept unchecked pending explicit Owner ratification; active coverage excluding those `11` items = `83 / 132 = 62.9%` subject to Owner ratification)
+    - **`49`** active remaining items (`34.3%`: `1` `[LOCAL-WIP]`, `15` `[PARTIAL]`, `13` `[PENDING]`, `20` `[OWNER-GATE]` checkpoint rows)
+  - **Six Core Remaining Execution Packages:**
+    1. **`M11` (Business & Commercial Intake):** Entity/city, portfolio/concept rule, INR guidance, hero photo provenance, `O-07` logo ruling vs interim verified assets, `/gallery` 404 hide.
+    2. **`01B` (`M12` Legal & Contact Wiring — blocked on Owner facts + Counsel review):** Privately/legally reviewed `/privacy` (replace UK/GDPR with India DPDP Act 2023 + Rules 2025 + analytics disclosure), `/terms` §2 (ownership/IP aligned to `DECISION-052/054`), contact notice, and wiring `enquirySubmissionSchema` + `lib/contact/acceptance.ts` into `app/api/contact/route.ts`, `ContactForm.tsx`, and `lib/db/recovery.ts`. *(Can batch with `M11` where dependencies permit.)*
+    3. **`02` (`M13` Live Infrastructure, Migration, Telemetry & Redirects — separate acceptance gate from `02B`):** Live Neon `0003` migration & prod branching/migration decision (`CHK-115, 127`), live Resend + Zoho (`hello@`, `privacy@`) SPF/DKIM/DMARC & recovery test, dedicated Upstash Redis & failover test, Sentry `SENTRY_DSN` setup + scrub alert verification, cookieless analytics selection & wiring, legacy `ycnlabs` 301 redirect map in `next.config.mjs`, uptime monitor & named operators, Task 03 off-device encrypted vault backup, and CI Node action pin upgrades (`CHK-136`) — without introducing prod secrets into the `DECISION-058` Netlify protected preview.
+    4. **`02B` (`M13` CSP Enforcement & WebKit — separate gate after `02`):** Enforced CSP (`CSP-F01`), WebKit closure, `'unsafe-inline'` residual risk disposition, `manifest-src`/`default-src` qualification, redirect security-header posture, Seat #4 enforced-CSP screenshots.
+    5. **`03` (`M14` Release Candidate Audits & User Testing):** Physical Android & iPhone verification, **five-person real-owner comprehension pilot** (retained per Owner/Seat #2 ruling), unresolved M14 visual watchpoints (`scroll-padding-top`, tablet logo blur, theme toggle, `#C2410C`, internal `↗` arrows), `/gallery` placeholder resolution, `YCN_EDITORIAL_PREVIEW=1` loopback check, `README.md` cleanup.
+    6. **`04` (`M15` Production Launch & Cutover):** Owner repo-privacy ruling (`ycn-labs-site` currently public), prod host provisioning & secrets, prod DB `0003`, DNS cutover & TTL schedule, rollback standby verification, live smoke test, release tag, and post-launch 16-doc closeout (`DECISION-018`).
+
+- **Mandatory Launch Blockers vs Deferrable Improvements:**
+  - **Mandatory Launch Blockers:** Counsel-reviewed `/privacy`, `/terms` §2 & `01B` contact wiring; `M13` live DB/email/Redis/Sentry/analytics & named operators; `02B` CSP enforcement (`CSP-F01`); legacy `ycnlabs` 301 redirects & rollback check; Task 03 off-device backup & hero/logo rights (`O-07`/`CHK-108`); `M14` WebKit, physical iPhone/Android, 5-person comprehension pilot, & `/gallery` placeholder fix; `M15` repo privacy decision, prod host/DNS cutover, & smoke test.
+  - **Deferrable / Non-Blocking Improvements:** `CHK-055` removing `"DRAFT — PENDING OWNER COMMIT APPROVAL"` banners from 3 Gate E docs; `CHK-067/068` `--bg-surface-elevated` `#182337`→`#182234` and `#FFFFFF`→`#F8FAFC` hex drift; `CHK-069/073/074` CSS module `#0470B4` fallback cleanup & pre-audit contract doc alignment; `54` existing hosted ESLint warnings; unused `clsx`/`tailwind-merge` & unreachable legacy component archival; `MEDIA-01` future video production & `wip/brand-export-05` extra crop sets (if `DECISION-050` interim logo assets are confirmed for V1); `DECISION-018` post-launch 16-document pack.
+
+---
+
+## CURRENT STATUS — 6 December 2026 (historical WIP record; superseded above)
 
 This block supersedes older current-status blocks below without erasing their historical records.
 
