@@ -14,9 +14,28 @@ const nextConfig = {
     root: __dirname,
   },
   async headers() {
+    const isCompiledBuild = process.env.NODE_ENV === "production";
     const isProduction =
-      process.env.NODE_ENV === "production" ||
+      isCompiledBuild ||
       process.env.NEXT_PUBLIC_SITE_ENV === "production";
+    const reportOnlyCsp = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+      "frame-src 'none'",
+      "object-src 'none'",
+      "form-action 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self'",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "media-src 'none'",
+      "worker-src 'none'",
+      "manifest-src 'self'",
+      "upgrade-insecure-requests",
+    ].join("; ") + ";";
+
     const securityHeaders = [
       {
         key: "X-Content-Type-Options",
@@ -39,6 +58,13 @@ const nextConfig = {
         value: "frame-ancestors 'none';",
       },
     ];
+
+    if (isCompiledBuild) {
+      securityHeaders.push({
+        key: "Content-Security-Policy-Report-Only",
+        value: reportOnlyCsp,
+      });
+    }
 
     if (isProduction) {
       securityHeaders.push({
