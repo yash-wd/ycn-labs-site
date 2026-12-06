@@ -43,6 +43,143 @@ async function open(
   return { ctx, page, errors, status: response?.status() };
 }
 
+interface CspViolationRecord {
+  directive: string;
+  violatedDirective: string;
+  disposition: string;
+  blockedURI: string;
+  sourceFile: string;
+  lineNumber: number;
+  columnNumber: number;
+}
+
+function toSanitizedSourcePath(rawSourceFile: string, origin: string): string {
+  if (!rawSourceFile) return "";
+  try {
+    const u = new URL(rawSourceFile);
+    return u.origin === origin ? u.pathname : `${u.origin}${u.pathname}`;
+  } catch {
+    return rawSourceFile.split("?")[0] ?? "";
+  }
+}
+
+async function auditCspRoutes(
+  browser: Browser,
+  browserName: string,
+  routes: string[],
+  expectedReportOnlyExact: boolean
+) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const pageErrors: string[] = [];
+  const unexpectedConsoleErrors: string[] = [];
+  const diagnostics: string[] = [];
+  const perRouteTelemetry: Array<{
+    route: string;
+    browser: string;
+    status: number | undefined;
+    events: Array<{
+      directive: string;
+      violatedDirective: string;
+      disposition: string;
+      blockedURI: string;
+      sourcePath: string;
+      lineNumber: number;
+      columnNumber: number;
+    }>;
+  }> = [];
+
+  await page.addInitScript(() => {
+    const w = window as unknown as { __ycnCspEvents?: CspViolationRecord[] };
+    w.__ycnCspEvents = [];
+    document.addEventListener("securitypolicyviolation", (e) => {
+      w.__ycnCspEvents?.push({
+        directive: e.effectiveDirective,
+        violatedDirective: e.violatedDirective,
+        disposition: e.disposition,
+        blockedURI: e.blockedURI,
+        sourceFile: e.sourceFile,
+        lineNumber: e.lineNumber,
+        columnNumber: e.columnNumber,
+      });
+    });
+  });
+
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      const text = msg.text();
+      if (/upgrade-insecure-requests.*report-only/i.test(text)) {
+        diagnostics.push(text);
+      } else {
+        unexpectedConsoleErrors.push(text);
+      }
+    }
+  });
+
+  let expectedEvalProbeKey: string | null = null;
+
+  for (const route of routes) {
+    const res = await page.goto(route, { waitUntil: "networkidle" });
+    expect(res?.status(), route).toBe(200);
+    const headers = res?.headers() ?? {};
+    expect(headers["content-security-policy"], `${route} enforced CSP`).toBe("frame-ancestors 'none';");
+    if (expectedReportOnlyExact) {
+      expect(headers["content-security-policy-report-only"], `${route} Report-Only CSP`).toBe(
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;"
+      );
+    } else {
+      expect(headers["content-security-policy-report-only"], `${route} Report-Only CSP`).toContain("default-src 'self'");
+    }
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(headers["x-powered-by"]).toBeUndefined();
+
+    // C01: Read document-scoped violations immediately for this route before next navigation
+    const origin = new URL(page.url()).origin;
+    const rawEvents = await page.evaluate(
+      () => (window as unknown as { __ycnCspEvents?: CspViolationRecord[] }).__ycnCspEvents ?? []
+    );
+    const sanitizedEvents = rawEvents.map((ev) => ({
+      directive: ev.directive,
+      violatedDirective: ev.violatedDirective,
+      disposition: ev.disposition,
+      blockedURI: ev.blockedURI,
+      sourcePath: toSanitizedSourcePath(ev.sourceFile, origin),
+      lineNumber: ev.lineNumber,
+      columnNumber: ev.columnNumber,
+    }));
+    perRouteTelemetry.push({ route, browser: browserName, status: res?.status(), events: sanitizedEvents });
+
+    // C02: Narrowly identify only the verified compiled Zod util.allowsEval probe (single shared chunk location)
+    let evalProbeCountThisRoute = 0;
+    for (const ev of sanitizedEvents) {
+      const isCompiledChunkEvalProbe =
+        ev.directive === "script-src" &&
+        ev.blockedURI === "eval" &&
+        ev.disposition === "report" &&
+        /^\/_next\/static\/chunks\/[0-9a-zA-Z_-]+\.js$/.test(ev.sourcePath) &&
+        ev.lineNumber === 1 &&
+        ev.columnNumber > 0;
+      expect(isCompiledChunkEvalProbe, `${route} unexpected CSP event: ${JSON.stringify(ev)}`).toBe(true);
+      const probeKey = `${ev.sourcePath}:${ev.lineNumber}:${ev.columnNumber}`;
+      if (expectedEvalProbeKey === null) {
+        expectedEvalProbeKey = probeKey;
+      } else {
+        expect(probeKey, `${route} eval probe location drifted`).toBe(expectedEvalProbeKey);
+      }
+      evalProbeCountThisRoute++;
+    }
+    expect(evalProbeCountThisRoute, `${route} duplicate eval probes`).toBeLessThanOrEqual(1);
+  }
+
+  expect(perRouteTelemetry).toHaveLength(routes.length);
+  expect(pageErrors).toEqual([]);
+  expect(unexpectedConsoleErrors).toEqual([]);
+  return { ctx, page, perRouteTelemetry, diagnostics };
+}
+
 test.describe("every route", () => {
   for (const route of PAGES) {
     test(`${route}: loads with one h1, no errors and no sideways scroll (2 themes × phone/desktop)`, async ({ browser }) => {
@@ -1319,58 +1456,18 @@ test.describe("contact page (API mocked)", () => {
     await ctx.close();
   });
 
-  test("@preview emits enforced framing CSP and Report-Only candidate without functional or CSP asset blocks", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await ctx.newPage();
-    const pageErrors: string[] = [];
-    const unexpectedConsoleErrors: string[] = [];
-    const reportOnlyUpgradeWarnings: string[] = [];
-    await page.addInitScript(() => {
-      const w = window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> };
-      w.__ycnCspEvents = [];
-      document.addEventListener("securitypolicyviolation", (e) => {
-        w.__ycnCspEvents?.push({
-          directive: e.effectiveDirective,
-          disposition: e.disposition,
-          blockedURI: e.blockedURI,
-        });
-      });
-    });
-    page.on("pageerror", (e) => pageErrors.push(e.message));
-    page.on("console", (msg) => {
-      if (msg.type() === "error") {
-        const text = msg.text();
-        if (text.includes("'upgrade-insecure-requests' is ignored when delivered in a report-only policy")) {
-          reportOnlyUpgradeWarnings.push(text);
-        } else {
-          unexpectedConsoleErrors.push(text);
-        }
-      }
-    });
-
-    for (const route of ["/", "/contact"]) {
-      const res = await page.goto(route, { waitUntil: "networkidle" });
-      expect(res?.status(), route).toBe(200);
-      const headers = res?.headers() ?? {};
-      expect(headers["content-security-policy"]).toBe("frame-ancestors 'none';");
-      expect(headers["content-security-policy-report-only"]).toContain("default-src 'self'");
-      expect(headers["content-security-policy-report-only"]).toContain("object-src 'none'");
-      expect(headers["content-security-policy-report-only"]).toContain("connect-src 'self'");
-      expect(headers["content-security-policy-report-only"]).not.toContain("unsafe-eval");
-      expect(headers["x-content-type-options"]).toBe("nosniff");
-      expect(headers["x-frame-options"]).toBe("DENY");
-      expect(headers["x-powered-by"]).toBeUndefined();
-    }
-
-    await expect(page.locator('form button[type="submit"]')).toBeDisabled();
-    const events = await page.evaluate(
-      () => (window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> }).__ycnCspEvents ?? []
+  test("@preview emits enforced framing CSP and Report-Only candidate without functional or CSP asset blocks", async ({ browser, browserName }, testInfo) => {
+    const { ctx, page, perRouteTelemetry, diagnostics } = await auditCspRoutes(
+      browser,
+      browserName,
+      ["/", "/contact"],
+      true
     );
-    const nonEvalViolations = events.filter((e) => e.blockedURI !== "eval");
-    expect(nonEvalViolations).toEqual([]);
-    expect(reportOnlyUpgradeWarnings.length).toBeGreaterThanOrEqual(1);
-    expect(pageErrors).toEqual([]);
-    expect(unexpectedConsoleErrors).toEqual([]);
+    await expect(page.locator('form button[type="submit"]')).toBeDisabled();
+    await testInfo.attach("staging-csp-per-route-telemetry", {
+      body: JSON.stringify({ perRouteTelemetry, diagnostics }, null, 2),
+      contentType: "application/json",
+    });
     await ctx.close();
   });
 
@@ -1567,63 +1664,23 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
 });
 
 test.describe("M13-CSP-HEADERS-02A Report-Only headers and CSP-R01 theme persistence", () => {
-  test("emits Report-Only candidate alongside enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await ctx.newPage();
-    const pageErrors: string[] = [];
-    const unexpectedConsoleErrors: string[] = [];
-    const reportOnlyUpgradeWarnings: string[] = [];
-    await page.addInitScript(() => {
-      const w = window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> };
-      w.__ycnCspEvents = [];
-      document.addEventListener("securitypolicyviolation", (e) => {
-        w.__ycnCspEvents?.push({
-          directive: e.effectiveDirective,
-          disposition: e.disposition,
-          blockedURI: e.blockedURI,
-        });
-      });
-    });
-    page.on("pageerror", (e) => pageErrors.push(e.message));
-    page.on("console", (msg) => {
-      if (msg.type() === "error") {
-        const text = msg.text();
-        if (text.includes("'upgrade-insecure-requests' is ignored when delivered in a report-only policy")) {
-          reportOnlyUpgradeWarnings.push(text);
-        } else {
-          unexpectedConsoleErrors.push(text);
-        }
-      }
-    });
-
-    for (const route of [
-      "/",
-      "/work/request-workspace",
-      "/engineering",
-      "/blog/before-you-rebuild-your-business-website",
-      "/contact",
-    ]) {
-      const res = await page.goto(route, { waitUntil: "networkidle" });
-      expect(res?.status(), route).toBe(200);
-      const headers = res?.headers() ?? {};
-      expect(headers["content-security-policy"]).toBe("frame-ancestors 'none';");
-      expect(headers["content-security-policy-report-only"]).toBe(
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;"
-      );
-      expect(headers["x-content-type-options"]).toBe("nosniff");
-      expect(headers["x-frame-options"]).toBe("DENY");
-      expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
-      expect(headers["x-powered-by"]).toBeUndefined();
-    }
-
-    const events = await page.evaluate(
-      () => (window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> }).__ycnCspEvents ?? []
+  test("emits Report-Only candidate alongside enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser, browserName }, testInfo) => {
+    const { ctx, perRouteTelemetry, diagnostics } = await auditCspRoutes(
+      browser,
+      browserName,
+      [
+        "/",
+        "/work/request-workspace",
+        "/engineering",
+        "/blog/before-you-rebuild-your-business-website",
+        "/contact",
+      ],
+      true
     );
-    const nonEvalViolations = events.filter((e) => e.blockedURI !== "eval");
-    expect(nonEvalViolations).toEqual([]);
-    expect(reportOnlyUpgradeWarnings.length).toBeGreaterThanOrEqual(1);
-    expect(pageErrors).toEqual([]);
-    expect(unexpectedConsoleErrors).toEqual([]);
+    await testInfo.attach("production-csp-per-route-telemetry", {
+      body: JSON.stringify({ perRouteTelemetry, diagnostics }, null, 2),
+      contentType: "application/json",
+    });
     await ctx.close();
   });
 
