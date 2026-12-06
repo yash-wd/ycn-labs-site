@@ -4,16 +4,24 @@
 **Effective Date:** 2026-10-17  
 **Controlling Authority:** Standing Owner Directive (Owner alone authorizes; AI seats advise and review)  
 **Total Checkpoints:** 143 Discrete Verification Items (`CHK-001` through `CHK-143`)  
-**Current Recorded Status (5 Dec 2026):** 51 / 143 items verified (35.7% recorded readiness; 92 unchecked, including 23 actual unchecked `[OWNER-GATE]` items; M01–M10 major milestones = 10 / 15 = 66.7% accepted on `main@77614f6f628d588603e918337523bdc70d746eaf`, and `YCN-FULL-V1-ENQUIRY-01A` backend core is `[LOCAL-WIP]` awaiting `01B` wiring and M13 live DB acceptance). *Note: This represents recorded checklist state; only updated with direct verifiable evidence, not an audited launch-readiness estimate.*  
+**Current Recorded Status (6 Dec 2026 — Post-PR #58 Readiness Reconciliation):**
+- **Major Milestones (`v1.1` Fixed Baseline):** `10 / 15` (`66.7%` — `M01`–`M10` accepted on `main@da057001cd98e21d32f306dab4f830e8a39b8899`; `M11`–`M15` `[PENDING]`).
+- **Reconciled Checklist Coverage:** `83 / 143` (`58.0%`, up from `51 / 143` = `35.7%`): **`61` verified one-time checkpoints (`42.7%`)** + **`22` codified recurring operating rules (`15.4%`)** reported separately so governance rules are never conflated with product completion.
+- **Proposed Obsolete / Superseded (Pending Explicit Owner Ratification):** `11 / 143` (`7.7%` — `1` obsolete + `10` superseded, kept unchecked `[ ]` pending Owner PR ratification; excluding those `11` retired items gives `83 / 132 = 62.9%` active coverage subject to Owner ratification).
+- **Active Remaining Unchecked Scope (`49 / 143` = `34.3%`):** `1` `[LOCAL-WIP]` (`CHK-098`), `15` `[PARTIAL]`, `13` `[PENDING]`, and `20` `[OWNER-GATE]` checkpoint rows (note `CHK-107` and `CHK-125` track the same brand-library protection item, and `20` entries reflect checklist rows rather than 20 distinct decisions).
+- **Remaining Core Execution Packages (`6`):** `M11` Business Intake → `01B` Legal & Contact Wiring (`M12`) → `02` Live Infra/Migration/Telemetry/Redirects (`M13`) → `02B` CSP Enforcement & WebKit (`M13`, `CSP-F01` open) → `03` Real-Device & 5-Person Comprehension (`M14`) → `04` Production Launch (`M15`). *Note: Reconciled counts include historical/governance items and are NOT a certification of production launch readiness.*
 **Permanent Rule:** Every project requirement, architectural decision, development change, design token, test, bug fix, migration step, and Owner instruction must be tracked through this checklist. Nothing is marked completed without reproducible evidence (Git commit SHA, automated test output, or preserved hash).
 
 ---
 
 ## Standard Checkbox Format Legend
-1. `[x] **[VERIFIED]**` — Completed with verifiable evidence (Git commit SHA, CI run exit 0, or preserved proof hash).
-2. `[ ] **[LOCAL-WIP]**` — Drafted or implemented locally; technical review passed; awaiting publication to `main` or Owner visual sign-off.
-3. `[ ] **[PENDING]**` — Defined with clear scope and dependencies; awaiting turn in execution queue.
-4. `[ ] **[OWNER-GATE]**` — Blocked on an explicit Owner decision, credential, or visual sitting.
+1. `[x] **[VERIFIED]**` — One-time deliverable or gate completed with verifiable evidence (Git commit SHA, CI run exit 0, or preserved proof hash).
+2. `[x] **[VERIFIED — RECURRING RULE]**` — Operating/synchronization rule codified on `main` and maintained continuously per session (tracked separately from one-time deliverables).
+3. `[ ] **[LOCAL-WIP]**` — Drafted or implemented locally/WIP; awaiting publication to `main` or Owner visual sign-off.
+4. `[ ] **[PARTIAL]**` — Substantive work landed on `main`; specific listed gap remains open so item stays unchecked.
+5. `[ ] **[PENDING]**` — Defined with clear scope and dependencies; awaiting turn in execution queue.
+6. `[ ] **[OWNER-GATE]**` — Blocked on an explicit Owner decision, credential, external provider, consultation, or visual sitting.
+7. `[ ] **[OBSOLETE — PENDING OWNER RATIFICATION]**` / `[ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]**` — Retired prompt or design/host proposal replaced by later Owner decisions (`DECISION-055`–`062`, V3); kept unchecked pending explicit Owner ratification upon PR merge.
 
 ---
 
@@ -28,47 +36,49 @@
 - [x] **[VERIFIED]** `CHK-007`: Historical hotfix Vercel Preview deployment confirmed ready on `ycnlabs-staging`.
 - [x] **[VERIFIED]** `CHK-008`: Historical build warnings analyzed (3 Sentry warnings cleared as historical missing env variables).
 - [x] **[VERIFIED]** `CHK-009`: Historical `.env.local` verified clean (single empty public variable).
-- [ ] **[PENDING]** `CHK-010`: Historical live-claims hotfix promotion decision (HOLD by default; live claims risk remains open).
+- [ ] **[OWNER-GATE]** `CHK-010`: Historical live-claims hotfix promotion decision (HOLD by default; `ycnlabs:main` remains at `ed42684f`; promotion/retirement ruling tracked alongside `CHK-123`).
 - [x] **[VERIFIED]** `CHK-011`: ChaiUI component skill installed locally to `~/.agents/skills/chaiui` and audited clean.
 - [x] **[VERIFIED]** `CHK-012`: ChaiUI review skill installed locally to `~/.agents/skills/chaiui-review` and registered in `AGENTS.md`.
-- [ ] **[LOCAL-WIP]** `CHK-013`: Task 07 technical implementation complete in 3 files on branch `wip/YCN-NAV-07` (292 tests pass; velocity 78.68–81.48 px/s).
-- [ ] **[OWNER-GATE]** `CHK-014`: Task 07 governance word ruling from Owner (`authorized` to commit to WIP, or `retain` as uncommitted local WIP).
-- [x] **[VERIFIED]** `CHK-015`: Local development server port 3005 verified terminated and port free (zero listening processes).
+- [x] **[VERIFIED]** `CHK-013`: Task 07 technical implementation merged via PR #6 (`cf3b26a`, `wip/YCN-NAV-07`) and remediated for mobile keyboard/focus in M06 PR #44 (`d47fe73`).
+- [x] **[VERIFIED]** `CHK-014`: Task 07 governance word ruling resolved by Owner merge of PR #6 (`cf3b26a`) and M06 PR #44 (`d47fe73`).
+- [x] **[VERIFIED]** `CHK-015`: Local development server port 3005 verified terminated and port free (verified 17 Oct and re-verified 6 Dec after PR #58 dev checks).
 
 ---
 
 ## Section 2: Core Operating Rules & Checklist Discipline (15 items)
 
-- [ ] **[LOCAL-WIP]** `CHK-016`: Universal checklist discipline codified in draft `AGENTS.md`: every task, decision, and instruction must have a checklist entry before execution.
-- [ ] **[LOCAL-WIP]** `CHK-017`: No unverified claims rule codified in draft `AGENTS.md`: nothing is marked `[VERIFIED]` without Git SHA, CI run, or preserved proof hash.
-- [ ] **[LOCAL-WIP]** `CHK-018`: Single active task rule codified in draft `AGENTS.md`: only one authorized task may execute at a time (multi-tasking this week flagged as process deviation).
-- [ ] **[LOCAL-WIP]** `CHK-019`: Discrepancy rule codified in draft `AGENTS.md`: stop and report immediately on unexpected differences; never silently rebase, reset, or overwrite.
-- [ ] **[LOCAL-WIP]** `CHK-020`: Owner exclusive approval authority codified in draft `AGENTS.md`: Owner alone authorizes commits, pushes, deployments, and decisions; AI consensus is advisory.
-- [ ] **[LOCAL-WIP]** `CHK-021`: Proactive advice permission codified in draft `AGENTS.md`: AI seats explicitly encouraged to propose better ideas and identify gaps, executing only upon Owner approval.
-- [ ] **[LOCAL-WIP]** `CHK-022`: WIP branch routing rule codified in draft `AGENTS.md`: unreviewed work and drafts route strictly to `wip/<task-id>`, never to `main`.
-- [ ] **[LOCAL-WIP]** `CHK-023`: Standard GitHub markdown checkbox format enforced (`- [ ]` and `- [x]`).
-- [ ] **[LOCAL-WIP]** `CHK-024`: PostgreSQL durable deduplication standard codified in draft `AGENTS.md` (PostgreSQL transactions and unique constraints enforce deduplication; Redis is ephemeral).
-- [ ] **[LOCAL-WIP]** `CHK-025`: 80 px/s signature perimeter motion scope bounded strictly to Navigation Menu capsule (Task 07) and three CTAs.
-- [ ] **[LOCAL-WIP]** `CHK-026`: Design proposals boundary codified in draft `AGENTS.md` (draft 1280px max-width, proposed tokens, and font sizes are proposals, not approved replacements).
-- [ ] **[LOCAL-WIP]** `CHK-027`: Selective legacy migration rule codified in draft `AGENTS.md`: historical repo `yash-wd/ycnlabs` is never git-merged into `ycn-labs-site`.
-- [ ] **[LOCAL-WIP]** `CHK-028`: Rollback capability and historical lead DB retention status recorded as plans/requirements, not verified operational facts.
-- [ ] **[LOCAL-WIP]** `CHK-029`: Frozen systems protection codified in draft `AGENTS.md`: `VF19`, `INPUT-GATE-01`, `NAV-07`, `POLISH-TYPE-01`, `HOME-01C` require explicit Owner ruling to modify.
-- [ ] **[LOCAL-WIP]** `CHK-030`: Process deviation ledger maintained in draft `STATE.md`: all recorded deviations from 16–17 Oct documented.
+*(All 15 items codified on `origin/main@da057001` via `035e142`, PR #1 `4ca9232`, PR #41 `6caf77b`, PR #43 `d9b1039` `DECISION-057`, and PR #57 `d801f5d`; tracked as recurring operating rules.)*
+
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-016`: Universal checklist discipline codified in `AGENTS.md` §1 and applied per task in private proof `CHECKLIST.md`.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-017`: No unverified claims rule codified in `AGENTS.md` §1.3 & §2 rule 5.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-018`: Single active task rule codified in `AGENTS.md` §2 & `docs/YCN_MASTER_PLAN.md` §14.7.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-019`: Discrepancy rule codified in `AGENTS.md` §2.1: stop and report immediately on unexpected differences; never silently rebase, reset, or overwrite.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-020`: Owner exclusive approval authority codified in `AGENTS.md` §2 + GitHub `Protect main` ruleset + `DECISION-057` exact-SHA merge formula.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-021`: Proactive advice permission codified in `AGENTS.md` §1.5 & `DECISION-057` §2.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-022`: WIP branch routing rule codified in `AGENTS.md` §1.6 and technically enforced by `Protect main`.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-023`: Standard GitHub markdown checkbox format enforced (`- [ ]` and `- [x]`) in `AGENTS.md` §1.2.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-024`: PostgreSQL durable deduplication standard codified in `AGENTS.md` §3 and implemented in `0002` + `lib/contact/acceptance.ts` (`PR #55`).
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-025`: 80 px/s signature perimeter motion scope bounded strictly to Navigation Menu capsule (Task 07) and three CTAs (`AGENTS.md` §3).
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-026`: Design proposals boundary codified in `AGENTS.md` §3 & Selective UI/UX Skills Workflow §0.1.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-027`: Selective legacy migration rule codified in `AGENTS.md` §3: historical repo `yash-wd/ycnlabs` is never git-merged into `ycn-labs-site`.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-028`: Rollback capability and historical lead DB retention status recorded as plans/requirements (`AGENTS.md` §3).
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-029`: Frozen systems protection codified in `AGENTS.md` §3: `VF19`, `INPUT-GATE-01`, `NAV-07`, `POLISH-TYPE-01`, `HOME-01C` require explicit Owner ruling to modify.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-030`: Process deviation ledger maintained in `docs/YCN_OWNER_INSTRUCTIONS_REGISTER.md` and `docs/STATE.md` (`17 Nov`, `CLOSE` ledgers).
 
 ---
 
 ## Section 3: Daily Synchronization Protocol (10 items)
 
-- [ ] **[LOCAL-WIP]** `CHK-031`: Branch-aware daily start-of-day synchronization command codified across all 3 repositories in draft `AGENTS.md` and `CLOSE_PROTOCOL.md`.
-- [ ] **[LOCAL-WIP]** `CHK-032`: Branch-aware daily end-of-day close synchronization command codified across all 3 repositories in draft `CLOSE_PROTOCOL.md`.
-- [ ] **[LOCAL-WIP]** `CHK-033`: Independent upstream verification rule codified: each branch compared against its own upstream (`git branch -vv`); `origin/main` recorded separately.
-- [ ] **[LOCAL-WIP]** `CHK-034`: Legitimate WIP differentiation rule codified: valid WIP branches differing from `main` must not be flagged as errors.
-- [ ] **[LOCAL-WIP]** `CHK-035`: Fail-safe close status codified: report `CLOSE BLOCKED` rather than false success if synchronization cannot complete safely.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-031`: Branch-aware daily start-of-day synchronization command codified across all 3 repositories in `AGENTS.md` §2.1 and `docs/CLOSE_PROTOCOL.md`.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-032`: Branch-aware daily end-of-day close synchronization command codified across all 3 repositories in `docs/CLOSE_PROTOCOL.md` and `AGENTS.md` §2.2.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-033`: Independent upstream verification rule codified (`git branch -vv`; `origin/main` recorded separately).
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-034`: Legitimate WIP differentiation rule codified in `AGENTS.md` §2.1 & `docs/CLOSE_PROTOCOL.md`.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-035`: Fail-safe close status codified (`CLOSE BLOCKED`) in `AGENTS.md` §2.2 & `docs/CLOSE_PROTOCOL.md`.
 - [x] **[VERIFIED]** `CHK-036`: Three-repository registered scope verified (`ycn-labs-site`, `ycn-labs-brand-library`, `ycnlabs` historical).
-- [x] **[VERIFIED]** `CHK-037`: Cold-start execution on `ycn-labs-site`: `HEAD` at `134b0ec`, `origin/main` at `134b0ec`.
+- [x] **[VERIFIED]** `CHK-037`: Cold-start execution on `ycn-labs-site` verified (`134b0ec` baseline; re-verified 6 Dec `origin/main@da057001`).
 - [x] **[VERIFIED]** `CHK-038`: Cold-start execution on `ycn-labs-brand-library`: `wip/brand-export-05` at `ffb7715`, clean, synced with origin.
-- [x] **[VERIFIED]** `CHK-039`: Cold-start execution on historical `ycnlabs`: `hotfix/live-claims-2026-10` at `5b0d971`, clean on tracked files, synced with origin.
-- [ ] **[LOCAL-WIP]** `CHK-040`: Scripted raw proof logging with stdout/stderr and exit codes enforced (earlier proof log truncated by script; current log begins at correction pass).
+- [x] **[VERIFIED]** `CHK-039`: Cold-start execution on historical `ycnlabs`: `main@ed42684f`, tracked files clean, synced with origin (`hotfix/live-claims-2026-10` preserved).
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-040`: Scripted raw proof logging with stdout/stderr and exit codes enforced in `AGENTS.md` §2 (`DECISION-057`, PR #43 `d9b1039`) & evidenced across private proof logs (`PR #44–#58`).
 
 ---
 
@@ -88,35 +98,35 @@
 - [x] **[VERIFIED]** `CHK-052`: Operations runbook published: `docs/YCN_OPERATIONS_RUNBOOK.md`.
 - [x] **[VERIFIED]** `CHK-053`: Discrepancy register published: `docs/YCN_DISCREPANCY_REGISTER.md`.
 - [x] **[VERIFIED]** `CHK-054`: Acceptance criteria for Tasks 07–12 published: `docs/vnext/14_ACCEPTANCE_CRITERIA_TASKS_07_12.md`.
-- [ ] **[PENDING]** `CHK-055`: Clean draft headers from published Gate E documents (remove "DRAFT — PENDING OWNER COMMIT APPROVAL").
-- [ ] **[OWNER-GATE]** `CHK-056`: Option 4 delivery strategy confirmation in Owner's own words (currently "i dont know" on record).
-- [ ] **[PENDING]** `CHK-057`: Read `docs/YCN_DECISIONS.md` on next cold start.
-- [ ] **[PENDING]** `CHK-058`: Correct India-first metadata in `app/layout.tsx` (`locale: "en_GB"` and `addressCountry: "GB"` → `en_IN` / `IN`).
+- [ ] **[PENDING]** `CHK-055`: Clean draft headers from published Gate E documents (still present at line 5 of `14_ACCEPTANCE_CRITERIA_TASKS_07_12.md`, `YCN_OPERATIONS_RUNBOOK.md`, and `YCN_DISCREPANCY_REGISTER.md`; non-blocking housekeeping).
+- [x] **[VERIFIED]** `CHK-056`: Option 4 / V1 delivery strategy ruling resolved via `DECISION-055` (18 Oct) and superseded definitively by `DECISION-062` (5 Dec 2026: Full Launch of approved V1 scope selected).
+- [ ] **[OBSOLETE — PENDING OWNER RATIFICATION]** `CHK-057`: Read `docs/YCN_DECISIONS.md` on next cold start *(one-time 17 Oct reminder superseded by `docs/CLOSE_PROTOCOL.md` §3 & `docs/YCN_AI_DELIVERY_PLAYBOOK.md`; pending Owner PR ratification)*.
+- [x] **[VERIFIED]** `CHK-058`: Correct India-first metadata in `app/layout.tsx` (`locale: "en_IN"` verified at `app/layout.tsx:32`; zero `en_GB` or `addressCountry: "GB"` in `app/`, resolved via PR #11 / PR #33).
 
 ---
 
 ## Section 5: Design-to-Code Contract & Typography (20 items)
 
-- [ ] **[PENDING]** `CHK-059`: Draft canonical Token Contract specification in `docs/YCN_DESIGN_TO_CODE_CONTRACT.md`.
-- [ ] **[PENDING]** `CHK-060`: Map semantic token `--ycn-surface-base` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-061`: Map semantic token `--ycn-surface-raised` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-062`: Map semantic token `--ycn-surface-overlay` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-063`: Map semantic token `--ycn-border-subtle` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-064`: Map semantic token `--ycn-border-strong` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-065`: Map semantic token `--ycn-text-primary` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-066`: Map semantic token `--ycn-text-secondary` across Dark and Light themes.
-- [ ] **[PENDING]** `CHK-067`: Reconcile dark raised surface drift (`#182337` → published standard `#182234`).
-- [ ] **[PENDING]** `CHK-068`: Reconcile light raised surface drift (hardcoded `#FFFFFF` → published standard `#F8FAFC`).
-- [ ] **[PENDING]** `CHK-069`: Reconcile hardcoded signal cyan hexes across components to semantic tokens.
-- [ ] **[PENDING]** `CHK-070`: Standardize typography hierarchy: Space Grotesk (display/headings) and Inter (body/UI).
-- [ ] **[PENDING]** `CHK-071`: Enforce cinematic type scale restriction to Hero and designated chapter headings only.
-- [ ] **[PENDING]** `CHK-072`: Enforce standard content type scale across all other UI components.
-- [ ] **[PENDING]** `CHK-073`: Map every hardcoded `font-size` in components to the approved type scale.
-- [ ] **[PENDING]** `CHK-074`: Audit and reconcile proposed container widths against `docs/YCN_DESIGN_SYSTEM.md`.
-- [ ] **[PENDING]** `CHK-075`: Enforce 12-column desktop / 8-column tablet / 4-column mobile grid rules.
-- [ ] **[PENDING]** `CHK-076`: Enforce 4px spacing rhythm across layout containers and component padding.
-- [ ] **[PENDING]** `CHK-077`: Standardize button component variants, corner radii, and elevation states.
-- [ ] **[PENDING]** `CHK-078`: Enforce minimum 44x44px accessible tap targets across all interactive elements.
+- [ ] **[PARTIAL]** `CHK-059`: Draft canonical Token Contract specification in `docs/YCN_DESIGN_TO_CODE_CONTRACT.md` (file exists on `main`, remains `DRAFT PRE-AUDIT` pre-V3; deferrable).
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-060`: Map semantic token `--ycn-surface-base` *(V3 `PR #29`/`#31`/`#33` adopted `--bg-canvas` `#FFFFFF`/`#0D111A` in `app/globals.css:61,80`; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-061`: Map semantic token `--ycn-surface-raised` *(adopted as `--bg-surface-elevated` in `app/globals.css:63,82`; hex drift tracked at `CHK-067`/`CHK-068`; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-062`: Map semantic token `--ycn-surface-overlay` *(V3 standardized `--bg-surface` / `--bg-surface-elevated`; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-063`: Map semantic token `--ycn-border-subtle` *(adopted as `--border-subtle` `#E2E8F0`/`#1E293B` in `app/globals.css:64,83`; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-064`: Map semantic token `--ycn-border-strong` *(adopted as `--border-strong` `#CBD5E1`/`#334155` in `app/globals.css:65,84`; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-065`: Map semantic token `--ycn-text-primary` *(adopted as `--text-primary` `#0A0C10`/`#F8FAFC` in `app/globals.css:68,87`; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-066`: Map semantic token `--ycn-text-secondary` *(adopted as `--text-secondary` `#475569`/`#A8B3C5` in `app/globals.css:69,88`; pending Owner ratification)*.
+- [ ] **[PENDING]** `CHK-067`: Reconcile dark raised surface drift (`#182337` → `#182234`; `app/globals.css:82` still `#182337`; non-blocking deferrable).
+- [ ] **[PENDING]** `CHK-068`: Reconcile light raised surface drift (`#FFFFFF` → `#F8FAFC`; `app/globals.css:63` still `#FFFFFF`; non-blocking deferrable).
+- [ ] **[PARTIAL]** `CHK-069`: Reconcile hardcoded signal cyan/brand hexes to semantic tokens (`PR #29`/`#31` standardized `globals.css`/`ycn-r2.css`; `work.module.css` uses `--w-*` & CSS modules retain `#0470B4` fallback literals; deferrable).
+- [x] **[VERIFIED]** `CHK-070`: Standardize typography hierarchy: Space Grotesk (display/headings) and Inter (body/UI) self-hosted (`PR #25` `4d8787f`), preloaded (`app/layout.tsx:84–85`), and applied (`app/globals.css:138–195`).
+- [x] **[VERIFIED]** `CHK-071`: Enforce cinematic type scale restriction to Hero and designated chapter headings (`POLISH-TYPE-01` in `app/globals.css:200–240` + `M09-C` `D-04` `/how-we-work` hierarchy fix `PR #52`).
+- [x] **[VERIFIED]** `CHK-072`: Enforce standard content type scale across UI components (`.type-display-page`, `.type-heading-*`, `.type-copy-*`, `.type-control`, `.type-kicker` + `M09-A` typographic floors `PR #50`).
+- [ ] **[PARTIAL]** `CHK-073`: Map every hardcoded `font-size` in components to approved scale (`globals.css` classes applied cleanly; `m08` & `growth.module.css` remain unmapped in contract; deferrable).
+- [ ] **[PARTIAL]** `CHK-074`: Audit and reconcile proposed container widths against `docs/YCN_DESIGN_SYSTEM.md` (`--container-max: 1200px` implemented in `app/globals.css:106`; contract doc status un-reconciled; deferrable).
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-075`: Enforce 12-column desktop / 8-column tablet / 4-column mobile grid rules *(V3/M08/M10-A adopted component-specific responsive CSS grids verified in Playwright; pending Owner ratification)*.
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-076`: Enforce 4px spacing rhythm *(YCN-V3-UI PR #33 ratified 8px modular `--space-1..6` rhythm in `app/globals.css:97–105`; pending Owner ratification)*.
+- [ ] **[PARTIAL]** `CHK-077`: Standardize button variants, corner radii, and elevation states (`--radius-*` & `--elev-*` in `globals.css` + `YcnFlowButton`; local styles remain in `work`/`growth` modules).
+- [ ] **[PARTIAL]** `CHK-078`: Enforce minimum 44x44px accessible tap targets across all interactive elements (verified on `D-05` `.situationToggleBtn`, M10-B discovery link, `.v3-step`/`.v3-faq`, menu controls; full real-device inline-link audit open at M14).
 
 ---
 
@@ -156,54 +166,54 @@
 - [ ] **[PENDING]** `CHK-105`: Compile site-wide logo placement map (Header, Footer, Favicon, Web Manifest, OG tags).
 - [ ] **[PENDING]** `CHK-106`: Execute Task 11 brand asset integration strictly with approved variants.
 - [ ] **[OWNER-GATE]** `CHK-107`: Brand library `main` currently unprotected on GitHub (`protected: false`); configuring GitHub branch protection is an Owner-gated action item.
-- [ ] **[PENDING]** `CHK-108`: Audit and replace generic stock video footage with authentic YCN studio footage per `docs/MEDIA_SOURCES.md` (moved from `public/media/` on 14 Nov 2026; the stock clips it lists were removed on 13 Nov).
+- [ ] **[PARTIAL]** `CHK-108`: Audit and replace generic stock video footage per `docs/MEDIA_SOURCES.md` (stock clips & entrance `.mp4` removed in `PR #37` `9ef9d43`, `ENTRANCE_INTERIM_BYPASS = true`; Hero photo provenance confirmation & `/gallery` empty placeholder `MEDIA-01` remain open).
 
 ---
 
 ## Section 8: Selective Legacy Migration & 301 Cutover (15 items)
 
 - [ ] **[PENDING]** `CHK-109`: Comprehensive inventory of legacy site routes, assets, integrations, and environment variable names.
-- [ ] **[PENDING]** `CHK-110`: Map historical Vercel project configuration (`ycnlabs-staging`) and deployment settings.
-- [ ] **[PENDING]** `CHK-111`: Draft 301 redirect architecture in `next.config.mjs` for all indexed legacy URLs.
+- [ ] **[PARTIAL]** `CHK-110`: Map historical Vercel project configuration (`ycnlabs-staging`) and deployment settings (14 Nov Owner screenshots verified `YCN Labs (Hobby)` -> `ycnlabs-staging` -> `yash-wd/ycnlabs` `ycnlabs.com` & zero `ycn-labs-site` linkage; legacy env/config internals not exported).
+- [ ] **[PARTIAL]** `CHK-111`: Draft 301 redirect architecture in `next.config.mjs` (`next.config.mjs:83–91` maps `/what-we-build` -> `/what-we-solve`; indexed `ycnlabs` legacy URLs pending `CHK-109`).
 - [ ] **[PENDING]** `CHK-112`: Verify zero 404 errors for legacy inbound traffic across search engine indexed routes.
 - [ ] **[PENDING]** `CHK-113`: Selective carry-over list compiled with SHA-256 hashes for Owner-approved historical assets.
-- [ ] **[PENDING]** `CHK-114`: Confirm zero bulk Git merge of `yash-wd/ycnlabs` into `ycn-labs-site`.
-- [ ] **[OWNER-GATE]** `CHK-115`: Neon lead database strategy decision: shared production DB vs one-time row migration.
-- [x] **[VERIFIED]** `CHK-116`: Approved architecture constraint: production lead records and notifications prohibited from staging/preview environments; fail-closed 503 boundary implemented in `/api/contact` and verified by `__tests__/staging-isolation.test.ts` (Task `YCN-STAGING-ISOLATION-01`; merged into `main` at `0c164a0` via PR #42; GitHub CI run 44166441221 & Gitleaks run 44166441391 passed).
-- [ ] **[PENDING]** `CHK-117`: Verify 12-month legal retention compliance for pre-sales enquiries under DECISION-052.
-- [ ] **[PENDING]** `CHK-118`: Scope Resend email provider configuration reuse across preview and production.
-- [ ] **[OWNER-GATE]** `CHK-119`: Provision dedicated Upstash Redis instance for Site V2 rate-limiting.
-- [ ] **[OWNER-GATE]** `CHK-120`: Provision dedicated Sentry project for Site V2 and configure `SENTRY_AUTH_TOKEN`.
+- [x] **[VERIFIED — RECURRING RULE]** `CHK-114`: Zero bulk Git merge of `yash-wd/ycnlabs` into `ycn-labs-site` enforced (`AGENTS.md` §3; upheld across `PR #1`–`#58`).
+- [ ] **[OWNER-GATE]** `CHK-115`: Neon lead database strategy decision: shared production DB vs one-time row migration (`M13` / `02` decision; local `0003` upgrade & fresh bootstrap both proved on `c86fbe2`).
+- [x] **[VERIFIED]** `CHK-116`: Approved architecture constraint: production lead records and notifications prohibited from staging/preview environments; fail-closed 503 boundary verified (`PR #42` `0c164a0`, hardened `PR #56` `0665efe`).
+- [ ] **[PENDING]** `CHK-117`: Verify 12-month legal retention compliance for pre-sales enquiries under `DECISION-052` (`0003` added `last_meaningful_contact_at` under `01A`; counsel/schedule approval open in `01B`/`M13`).
+- [ ] **[PARTIAL]** `CHK-118`: Scope Resend email provider configuration reuse across preview and production (Task 12 staging verified `3804259`; `01B` split DTO + live M13 staging acceptance & SPF/DKIM/DMARC check open).
+- [ ] **[OWNER-GATE]** `CHK-119`: Provision dedicated Upstash Redis instance for Site V2 rate-limiting (rate limiter + analytics-off hardening `PR #36` `9f8d86f` merged; V2/prod provisioning & failover test open in M13).
+- [ ] **[OWNER-GATE]** `CHK-120`: Provision dedicated Sentry project for Site V2 and configure `SENTRY_AUTH_TOKEN` / `SENTRY_DSN` (PII-scrubbing `instrumentation.ts` & `lib/monitoring/scrub.ts` `PR #33` landed; DSN provisioning & live alert verification open in M13).
 - [ ] **[PENDING]** `CHK-121`: Draft domain cutover procedure including DNS TTL lowering schedule.
-- [ ] **[PENDING]** `CHK-122`: Verify 30-day rollback capability plan (re-pointing domain to historical Vercel deployment).
-- [ ] **[OWNER-GATE]** `CHK-123`: Historical hotfix `5b0d971` final disposition: promote to production or retire upon V2 cutover.
+- [ ] **[PENDING]** `CHK-122`: Verify 30-day rollback capability plan and cutover rehearsal.
+- [ ] **[OWNER-GATE]** `CHK-123`: Historical hotfix `5b0d971` final disposition: promote to production or retire upon V2 cutover (`CHK-010`).
 
 ---
 
 ## Section 9: External Infrastructure, Production Readiness & Legal (13 items)
 
-- [ ] **[OWNER-GATE]** `CHK-124`: Configure GitHub branch protection on `yash-wd/ycn-labs-site:main` (require PR + passing CI).
-- [ ] **[OWNER-GATE]** `CHK-125`: Configure GitHub branch protection on brand library `main`.
-- [ ] **[OWNER-GATE]** `CHK-126`: Provision dedicated Vercel project for Site V2 with preview password protection.
-- [ ] **[OWNER-GATE]** `CHK-127`: Staging environment isolation decision: Neon database branching (free) vs Vercel Pro.
-- [ ] **[OWNER-GATE]** `CHK-128`: Provision and verify active corporate mailboxes: `hello@ycnlabs.com` and `privacy@ycnlabs.com`.
-- [ ] **[OWNER-GATE]** `CHK-129`: Select and provide external encrypted backup destination drive for Task 03 private vault.
+- [x] **[VERIFIED]** `CHK-124`: Configure GitHub branch protection on `yash-wd/ycn-labs-site:main` (`Protect main` ruleset active since 17 Nov 2026 requiring PR + `quality` + `gitleaks`, empty bypass list).
+- [ ] **[OWNER-GATE]** `CHK-125`: Configure GitHub branch protection on brand library `main` (same item as `CHK-107`).
+- [ ] **[SUPERSEDED — PENDING OWNER RATIFICATION]** `CHK-126`: Provision dedicated Vercel project for Site V2 with preview password protection *(staging superseded by Netlify `ycn-labs-site-staging` `DECISION-058` M05; production Netlify provisioning tracked at M15; pending Owner ratification)*.
+- [ ] **[OWNER-GATE]** `CHK-127`: Staging/prod environment isolation decision: Neon database branching vs tier separation (M13 `02`).
+- [ ] **[PARTIAL]** `CHK-128`: Provision and verify active corporate mailboxes: `hello@ycnlabs.com` and `privacy@ycnlabs.com` (`hello@ycnlabs.com` verified on Zoho in Task 12 & `DECISION-062`; `privacy@ycnlabs.com` pending verification).
+- [ ] **[OWNER-GATE]** `CHK-129`: Select and provide external encrypted backup destination drive for Task 03 private vault (same-SSD backups exist up to 5 Nov; off-device destination open).
 - [ ] **[OWNER-GATE]** `CHK-130`: Chartered Accountant (CA) consultation on corporate structure and invoicing compliance.
-- [ ] **[OWNER-GATE]** `CHK-131`: Legal consultation on privacy policy, terms of service, and DPDP Act compliance.
+- [ ] **[OWNER-GATE]** `CHK-131`: Legal consultation on privacy policy, terms of service, and DPDP Act compliance (blocks `01B`).
 - [ ] **[OWNER-GATE]** `CHK-132`: Formalize business entity type (proprietorship / LLP / Pvt Ltd).
-- [ ] **[OWNER-GATE]** `CHK-133`: Select cookieless, privacy-respecting analytics provider.
-- [ ] **[OWNER-GATE]** `CHK-134`: Configure uptime monitoring service and alert thresholds.
-- [ ] **[OWNER-GATE]** `CHK-135`: Designate named incident response owner for production operations.
-- [ ] **[PENDING]** `CHK-136`: Modernize GitHub Actions CI workflow pins (`actions/checkout`, `gitleaks-action`) ahead of Node deprecation deadlines.
+- [ ] **[OWNER-GATE]** `CHK-133`: Select cookieless, privacy-respecting analytics provider (retained in `DECISION-062` Full Launch; blocks `01B` Privacy disclosure & `02B` CSP domains).
+- [ ] **[OWNER-GATE]** `CHK-134`: Configure uptime monitoring service and alert thresholds (M13 `02`).
+- [ ] **[OWNER-GATE]** `CHK-135`: Designate named incident & primary/backup lead response owners (M13 `02`).
+- [ ] **[PENDING]** `CHK-136`: Modernize GitHub Actions CI workflow pins (`actions/checkout`, `gitleaks-action`, `setup-node`, `upload-artifact`) ahead of Node deprecation deadlines (still `@v4.x` on `main`; flagged in PR #57/#58 State Cards).
 
 ---
 
 ## Section 10: Master Plan Delivery Sequence Tasks 00–17 (7 items)
 
-- [ ] **[LOCAL-WIP]** `CHK-137`: Foundation tasks completed: Tasks 00 (`df13f17`), 01 (`b3a1884`), 02, 04, 05 (folded), 06 (CI green), Gate E (`134b0ec`) published on `main`; Phase 0 remains open while Task 03 (offline vault backup) is pending Owner drive destination.
-- [ ] **[PENDING]** `CHK-138`: Task 03 (`YCN-VAULT-BACKUP-01`): offline encrypted vault backup (blocked on Owner drive destination).
-- [ ] **[LOCAL-WIP]** `CHK-139`: Task 07 (`YCN-NAV-ORIGINAL-STYLE-01`): Navigation Menu motion pilot (Technical PASS; Owner visual review and commit pending).
-- [ ] **[PENDING]** `CHK-140`: Task 08 (`HOME-02-CAP-03-1024`): fix table overflow at 1024px in Capability-03 without altering approved content.
-- [ ] **[PENDING]** `CHK-141`: Task 09 (`YCN-HOME-FINAL-01`): align homepage components strictly to ratified Design-to-Code Contract.
-- [ ] **[PENDING]** `CHK-142`: Tasks 10–12: Content & Blueprints (10), Brand Logo Integration (11), Architecture & Lead Staging (11a/12). *Status 5 Nov 2026: Task 12 VERIFIED (PR #16); Task 10 partly done (PRs #17, #18, #20; founder bio and business inputs pending); Task 11 not started.*
-- [ ] **[PENDING]** `CHK-143`: Tasks 13–17: Quality Gate RC (13), User Testing (14), Release Candidate (15), Production Launch (16), Post-Launch Operations (17).
+- [ ] **[PARTIAL]** `CHK-137`: Foundation tasks `00` (`df13f17`), `01` (`b3a1884`), `02`, `04` (investigation), `05` (folded), `06` (CI green), and Gate E (`134b0ec`) published on `main`; Phase 0 open only for Task 03 off-device vault backup (`CHK-138`).
+- [ ] **[OWNER-GATE]** `CHK-138`: Task 03 (`YCN-VAULT-BACKUP-01`): offline encrypted vault backup (local SSD archives verified through 5 Nov; blocked on Owner off-device destination `CHK-129`).
+- [x] **[VERIFIED]** `CHK-139`: Task 07 (`YCN-NAV-ORIGINAL-STYLE-01`): Navigation Menu motion pilot merged (`PR #6` `cf3b26a`, M06 accessibility remediated in `PR #44` `d47fe73`).
+- [x] **[VERIFIED]** `CHK-140`: Task 08 (`HOME-02-CAP-03-1024`): merged in `PR #4` (`4d930ce`) and superseded cleanly by M08/M09-B/M09-C showroom homepage.
+- [ ] **[PARTIAL]** `CHK-141`: Task 09 (`YCN-HOME-FINAL-01`): live homepage rebuilt & Owner-accepted across V3/M07/M08/M09 (`PR #33`, `#45–#52`); minor non-blocking `globals.css` `#182337`/`#FFFFFF` drift deferrable.
+- [ ] **[PARTIAL]** `CHK-142`: Tasks 10–12: `M02`/`10a/b`/`M10-A/B` content/SEO, `01A` (`PR #55` `c86fbe2` + PG16 proof), and V2 Task 12 staging (`3804259`, `PR #42`) landed; remaining: `M11` business intake (`O-01..O-06`), Task 11 logo/media (`O-07`), and `01B` + live M13 staging re-acceptance.
+- [ ] **[PARTIAL]** `CHK-143`: Tasks 13–17 (`M13`–`M15` under Baseline v1.1): `PR #56` Env Isolation, `PR #57` Gitleaks `v8.30.1`, and `PR #58` Report-Only CSP `02A` (`da057001`) closed; remaining: `01B` (`M12`), `02` live infra & `02B` CSP enforcement (`M13`, `CSP-F01` open), `03` 5-person comprehension & real-device/WebKit RC (`M14`), and `04` launch (`M15`).
