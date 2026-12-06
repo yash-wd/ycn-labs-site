@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 
 // YCN-V3 & R2 browser regressions suite. Runs against a local production build.
@@ -63,21 +65,88 @@ function toSanitizedSourcePath(rawSourceFile: string, origin: string): string {
   }
 }
 
+interface VerifiedBuildEvalProbe {
+  sourcePath: string;
+  lineNumber: number;
+  columnNumber: number;
+  snippetMatched: boolean;
+}
+
+const ZOD_ALLOWS_EVAL_RE =
+  /[A-Za-z_$][\w$]*\.jitless\b[\s\S]{0,160}?"Cloudflare"[\s\S]{0,80}?Function\(["']["']\)/;
+
+function resolveVerifiedZodEvalProbe(): VerifiedBuildEvalProbe {
+  const chunksDir = path.join(process.cwd(), ".next", "static", "chunks");
+  expect(fs.existsSync(chunksDir), `Missing built chunks directory: ${chunksDir}`).toBe(true);
+  const matches: VerifiedBuildEvalProbe[] = [];
+
+  for (const entry of fs.readdirSync(chunksDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+    const content = fs.readFileSync(path.join(chunksDir, entry.name), "utf8");
+    const match = ZOD_ALLOWS_EVAL_RE.exec(content);
+    if (!match) continue;
+    const fnOffset = match.index + match[0].lastIndexOf("Function(");
+    const before = content.slice(0, fnOffset);
+    const lines = before.split("\n");
+    matches.push({
+      sourcePath: `/_next/static/chunks/${entry.name}`,
+      lineNumber: lines.length,
+      columnNumber: (lines[lines.length - 1]?.length ?? 0) + 1,
+      snippetMatched: true,
+    });
+  }
+
+  expect(
+    matches,
+    "Expected exactly one compiled chunk containing Zod util.allowsEval (.jitless + Cloudflare + Function)"
+  ).toHaveLength(1);
+  return matches[0]!;
+}
+
+function verifyDiskSliceAtLocation(
+  sourcePath: string,
+  lineNumber: number,
+  columnNumber: number
+): boolean {
+  if (!sourcePath.startsWith("/_next/")) return false;
+  const rel = sourcePath.slice("/_next/".length);
+  const diskPath = path.join(process.cwd(), ".next", rel);
+  if (!fs.existsSync(diskPath)) return false;
+  const lines = fs.readFileSync(diskPath, "utf8").split("\n");
+  const targetLine = lines[lineNumber - 1] ?? "";
+  const zeroCol = Math.max(0, columnNumber - 1);
+  const slice = targetLine.slice(Math.max(0, zeroCol - 180), zeroCol + 120);
+  return ZOD_ALLOWS_EVAL_RE.test(slice);
+}
+
+function parseFirefoxEvalConsoleDiagnostic(text: string): { fileUrl: string; line: number } | null {
+  const m =
+    /Report-Only policy[\s\S]*?block a JavaScript eval \(script-src\)[\s\S]*?\{file:\s*"([^"]+)"\s+line:\s*(\d+)\}/i.exec(
+      text
+    );
+  if (!m) return null;
+  return { fileUrl: m[1]!, line: Number(m[2]) };
+}
+
 async function auditCspRoutes(
   browser: Browser,
   browserName: string,
   routes: string[],
   expectedReportOnlyExact: boolean
 ) {
+  const verifiedZodProbe = resolveVerifiedZodEvalProbe();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const pageErrors: string[] = [];
-  const unexpectedConsoleErrors: string[] = [];
+  let routeUpgradeDiagnostics: string[] = [];
+  let routeConsoleEvalDiagnostics: Array<{ fileUrl: string; line: number; text: string }> = [];
+  let routeUnexpectedConsoleErrors: string[] = [];
   const diagnostics: string[] = [];
   const perRouteTelemetry: Array<{
     route: string;
     browser: string;
     status: number | undefined;
+    verifiedBuildProbe: VerifiedBuildEvalProbe;
     events: Array<{
       directive: string;
       violatedDirective: string;
@@ -86,6 +155,7 @@ async function auditCspRoutes(
       sourcePath: string;
       lineNumber: number;
       columnNumber: number;
+      matchedVerifiedBuildProbe: boolean;
     }>;
   }> = [];
 
@@ -107,76 +177,115 @@ async function auditCspRoutes(
 
   page.on("pageerror", (e) => pageErrors.push(e.message));
   page.on("console", (msg) => {
-    if (msg.type() === "error") {
-      const text = msg.text();
-      if (/upgrade-insecure-requests.*report-only/i.test(text)) {
-        diagnostics.push(text);
-      } else {
-        unexpectedConsoleErrors.push(text);
-      }
+    if (msg.type() !== "error") return;
+    const text = msg.text();
+    if (
+      /^The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy\.$/i.test(
+        text
+      )
+    ) {
+      routeUpgradeDiagnostics.push(text);
+      return;
     }
+    const ffEval = parseFirefoxEvalConsoleDiagnostic(text);
+    if (ffEval) {
+      routeConsoleEvalDiagnostics.push({
+        fileUrl: ffEval.fileUrl,
+        line: ffEval.line,
+        text,
+      });
+      return;
+    }
+    routeUnexpectedConsoleErrors.push(text);
   });
 
-  let expectedEvalProbeKey: string | null = null;
-
   for (const route of routes) {
+    routeUpgradeDiagnostics = [];
+    routeConsoleEvalDiagnostics = [];
+    routeUnexpectedConsoleErrors = [];
+
     const res = await page.goto(route, { waitUntil: "networkidle" });
     expect(res?.status(), route).toBe(200);
+    const currentOrigin = new URL(page.url()).origin;
     const headers = res?.headers() ?? {};
     expect(headers["content-security-policy"], `${route} enforced CSP`).toBe("frame-ancestors 'none';");
+    const reportOnlyHeader = headers["content-security-policy-report-only"] ?? "";
+
     if (expectedReportOnlyExact) {
-      expect(headers["content-security-policy-report-only"], `${route} Report-Only CSP`).toBe(
+      expect(reportOnlyHeader, `${route} Report-Only CSP`).toBe(
         "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;"
       );
     } else {
-      expect(headers["content-security-policy-report-only"], `${route} Report-Only CSP`).toContain("default-src 'self'");
+      expect(reportOnlyHeader, `${route} Report-Only CSP`).toContain("default-src 'self'");
+    }
+    if (routeUpgradeDiagnostics.length > 0) {
+      expect(reportOnlyHeader, `${route} upgrade-insecure-requests console diagnostic requires Report-Only directive`).toContain(
+        "upgrade-insecure-requests"
+      );
+      expect(routeUpgradeDiagnostics.length, `${route} duplicate upgrade-insecure-requests warnings`).toBeLessThanOrEqual(1);
+      diagnostics.push(...routeUpgradeDiagnostics);
     }
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["x-powered-by"]).toBeUndefined();
 
-    // C01: Read document-scoped violations immediately for this route before next navigation
-    const origin = new URL(page.url()).origin;
+    // C01 + C02: Read document-scoped violations immediately for this route and verify against disk-bound Zod probe
     const rawEvents = await page.evaluate(
       () => (window as unknown as { __ycnCspEvents?: CspViolationRecord[] }).__ycnCspEvents ?? []
     );
-    const sanitizedEvents = rawEvents.map((ev) => ({
-      directive: ev.directive,
-      violatedDirective: ev.violatedDirective,
-      disposition: ev.disposition,
-      blockedURI: ev.blockedURI,
-      sourcePath: toSanitizedSourcePath(ev.sourceFile, origin),
-      lineNumber: ev.lineNumber,
-      columnNumber: ev.columnNumber,
-    }));
-    perRouteTelemetry.push({ route, browser: browserName, status: res?.status(), events: sanitizedEvents });
-
-    // C02: Narrowly identify only the verified compiled Zod util.allowsEval probe (single shared chunk location)
-    let evalProbeCountThisRoute = 0;
-    for (const ev of sanitizedEvents) {
-      const isCompiledChunkEvalProbe =
+    const sanitizedEvents = rawEvents.map((ev) => {
+      const sourcePath = toSanitizedSourcePath(ev.sourceFile, currentOrigin);
+      const isBoundZodProbe =
         ev.directive === "script-src" &&
         ev.blockedURI === "eval" &&
         ev.disposition === "report" &&
-        /^\/_next\/static\/chunks\/[0-9a-zA-Z_-]+\.js$/.test(ev.sourcePath) &&
-        ev.lineNumber === 1 &&
-        ev.columnNumber > 0;
-      expect(isCompiledChunkEvalProbe, `${route} unexpected CSP event: ${JSON.stringify(ev)}`).toBe(true);
-      const probeKey = `${ev.sourcePath}:${ev.lineNumber}:${ev.columnNumber}`;
-      if (expectedEvalProbeKey === null) {
-        expectedEvalProbeKey = probeKey;
-      } else {
-        expect(probeKey, `${route} eval probe location drifted`).toBe(expectedEvalProbeKey);
-      }
-      evalProbeCountThisRoute++;
+        sourcePath === verifiedZodProbe.sourcePath &&
+        ev.lineNumber === verifiedZodProbe.lineNumber &&
+        Math.abs(ev.columnNumber - verifiedZodProbe.columnNumber) <= 30 &&
+        verifyDiskSliceAtLocation(sourcePath, ev.lineNumber, ev.columnNumber);
+      return {
+        directive: ev.directive,
+        violatedDirective: ev.violatedDirective,
+        disposition: ev.disposition,
+        blockedURI: ev.blockedURI,
+        sourcePath,
+        lineNumber: ev.lineNumber,
+        columnNumber: ev.columnNumber,
+        matchedVerifiedBuildProbe: isBoundZodProbe,
+      };
+    });
+
+    perRouteTelemetry.push({
+      route,
+      browser: browserName,
+      status: res?.status(),
+      verifiedBuildProbe: verifiedZodProbe,
+      events: sanitizedEvents,
+    });
+
+    const unexpectedEvents = sanitizedEvents.filter((ev) => !ev.matchedVerifiedBuildProbe);
+    expect(unexpectedEvents, `${route} unexpected CSP events`).toEqual([]);
+    const evalProbesThisRoute = sanitizedEvents.filter((ev) => ev.matchedVerifiedBuildProbe);
+    expect(evalProbesThisRoute.length, `${route} duplicate eval probes`).toBeLessThanOrEqual(1);
+
+    // C03: Correlate any browser console eval diagnostic directly to this route's verified structured Zod probe
+    expect(routeUnexpectedConsoleErrors, `${route} unexpected console errors`).toEqual([]);
+    for (const cDiag of routeConsoleEvalDiagnostics) {
+      const diagSourcePath = toSanitizedSourcePath(cDiag.fileUrl, currentOrigin);
+      const matched = evalProbesThisRoute.some(
+        (p) => p.sourcePath === diagSourcePath && p.lineNumber === cDiag.line
+      );
+      expect(matched, `${route} uncorrelated console eval diagnostic: ${cDiag.text}`).toBe(true);
     }
-    expect(evalProbeCountThisRoute, `${route} duplicate eval probes`).toBeLessThanOrEqual(1);
+    expect(
+      routeConsoleEvalDiagnostics.length,
+      `${route} extra console eval diagnostics beyond structured probe count`
+    ).toBeLessThanOrEqual(evalProbesThisRoute.length);
   }
 
   expect(perRouteTelemetry).toHaveLength(routes.length);
   expect(pageErrors).toEqual([]);
-  expect(unexpectedConsoleErrors).toEqual([]);
   return { ctx, page, perRouteTelemetry, diagnostics };
 }
 
