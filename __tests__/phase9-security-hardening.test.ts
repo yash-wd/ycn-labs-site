@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { hashClientIp, getRateLimitSecret } from "@/lib/security/ratelimit";
 import crypto from "crypto";
 import nextConfig from "@/next.config.mjs";
@@ -43,14 +43,18 @@ describe("Phase 9: Security & Environmental Hardening", () => {
   });
 
   describe("2. Security Headers in next.config.mjs", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
     it("declares comprehensive security headers including clickjacking and nosniff", async () => {
       expect(nextConfig.headers).toBeDefined();
       const headersConfig = (await nextConfig.headers?.()) ?? [];
-      const globalHeaders = headersConfig.find((h: any) => h.source === "/:path*");
+      const globalHeaders = headersConfig.find((h: { source: string }) => h.source === "/:path*");
       expect(globalHeaders).toBeDefined();
 
       const headerMap = new Map(
-        globalHeaders?.headers.map((h: any) => [h.key, h.value]) ?? []
+        globalHeaders?.headers.map((h: { key: string; value: string }) => [h.key, h.value]) ?? []
       );
 
       expect(headerMap.get("X-Content-Type-Options")).toBe("nosniff");
@@ -59,6 +63,39 @@ describe("Phase 9: Security & Environmental Hardening", () => {
       expect(headerMap.get("Permissions-Policy")).toContain("camera=()");
       expect(headerMap.get("Permissions-Policy")).toContain("microphone=()");
       expect(headerMap.get("Content-Security-Policy")).toBe("frame-ancestors 'none';");
+    });
+
+    it("emits Content-Security-Policy-Report-Only in compiled staging and production builds while preserving framing enforcement and omitting it in development", async () => {
+      const expectedReportOnly =
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;";
+
+      for (const siteEnv of ["staging", "production"]) {
+        vi.stubEnv("NODE_ENV", "production");
+        vi.stubEnv("NEXT_PUBLIC_SITE_ENV", siteEnv);
+        const headersConfig = (await nextConfig.headers?.()) ?? [];
+        const globalHeaders = headersConfig.find((h: { source: string }) => h.source === "/:path*");
+        const headerMap = new Map(
+          globalHeaders?.headers.map((h: { key: string; value: string }) => [h.key, h.value]) ?? []
+        );
+
+        expect(headerMap.get("Content-Security-Policy")).toBe("frame-ancestors 'none';");
+        expect(headerMap.get("Content-Security-Policy-Report-Only")).toBe(expectedReportOnly);
+        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("unsafe-eval");
+        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toMatch(/\s\*(?:\s|;|$)/);
+        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("report-uri");
+        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("report-to");
+        expect(headerMap.get("Strict-Transport-Security")).toBe("max-age=63072000; includeSubDomains");
+      }
+
+      vi.stubEnv("NODE_ENV", "development");
+      vi.stubEnv("NEXT_PUBLIC_SITE_ENV", "staging");
+      const devConfig = (await nextConfig.headers?.()) ?? [];
+      const devGlobal = devConfig.find((h: { source: string }) => h.source === "/:path*");
+      const devMap = new Map(
+        devGlobal?.headers.map((h: { key: string; value: string }) => [h.key, h.value]) ?? []
+      );
+      expect(devMap.get("Content-Security-Policy")).toBe("frame-ancestors 'none';");
+      expect(devMap.has("Content-Security-Policy-Report-Only")).toBe(false);
     });
 
     it("disables poweredByHeader", () => {

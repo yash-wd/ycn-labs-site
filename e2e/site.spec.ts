@@ -1319,6 +1319,61 @@ test.describe("contact page (API mocked)", () => {
     await ctx.close();
   });
 
+  test("@preview emits enforced framing CSP and Report-Only candidate without functional or CSP asset blocks", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const pageErrors: string[] = [];
+    const unexpectedConsoleErrors: string[] = [];
+    const reportOnlyUpgradeWarnings: string[] = [];
+    await page.addInitScript(() => {
+      const w = window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> };
+      w.__ycnCspEvents = [];
+      document.addEventListener("securitypolicyviolation", (e) => {
+        w.__ycnCspEvents?.push({
+          directive: e.effectiveDirective,
+          disposition: e.disposition,
+          blockedURI: e.blockedURI,
+        });
+      });
+    });
+    page.on("pageerror", (e) => pageErrors.push(e.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        const text = msg.text();
+        if (text.includes("'upgrade-insecure-requests' is ignored when delivered in a report-only policy")) {
+          reportOnlyUpgradeWarnings.push(text);
+        } else {
+          unexpectedConsoleErrors.push(text);
+        }
+      }
+    });
+
+    for (const route of ["/", "/contact"]) {
+      const res = await page.goto(route, { waitUntil: "networkidle" });
+      expect(res?.status(), route).toBe(200);
+      const headers = res?.headers() ?? {};
+      expect(headers["content-security-policy"]).toBe("frame-ancestors 'none';");
+      expect(headers["content-security-policy-report-only"]).toContain("default-src 'self'");
+      expect(headers["content-security-policy-report-only"]).toContain("object-src 'none'");
+      expect(headers["content-security-policy-report-only"]).toContain("connect-src 'self'");
+      expect(headers["content-security-policy-report-only"]).not.toContain("unsafe-eval");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["x-frame-options"]).toBe("DENY");
+      expect(headers["x-powered-by"]).toBeUndefined();
+    }
+
+    await expect(page.locator('form button[type="submit"]')).toBeDisabled();
+    const events = await page.evaluate(
+      () => (window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> }).__ycnCspEvents ?? []
+    );
+    const nonEvalViolations = events.filter((e) => e.blockedURI !== "eval");
+    expect(nonEvalViolations).toEqual([]);
+    expect(reportOnlyUpgradeWarnings.length).toBeGreaterThanOrEqual(1);
+    expect(pageErrors).toEqual([]);
+    expect(unexpectedConsoleErrors).toEqual([]);
+    await ctx.close();
+  });
+
   test("no-JavaScript form safety: initial button is disabled and Enter press causes no submission or navigation", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/contact", { js: false });
 
@@ -1508,5 +1563,107 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
       expect(status, draftSlug).toBe(404);
       await ctx.close();
     }
+  });
+});
+
+test.describe("M13-CSP-HEADERS-02A Report-Only headers and CSP-R01 theme persistence", () => {
+  test("emits Report-Only candidate alongside enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const pageErrors: string[] = [];
+    const unexpectedConsoleErrors: string[] = [];
+    const reportOnlyUpgradeWarnings: string[] = [];
+    await page.addInitScript(() => {
+      const w = window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> };
+      w.__ycnCspEvents = [];
+      document.addEventListener("securitypolicyviolation", (e) => {
+        w.__ycnCspEvents?.push({
+          directive: e.effectiveDirective,
+          disposition: e.disposition,
+          blockedURI: e.blockedURI,
+        });
+      });
+    });
+    page.on("pageerror", (e) => pageErrors.push(e.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        const text = msg.text();
+        if (text.includes("'upgrade-insecure-requests' is ignored when delivered in a report-only policy")) {
+          reportOnlyUpgradeWarnings.push(text);
+        } else {
+          unexpectedConsoleErrors.push(text);
+        }
+      }
+    });
+
+    for (const route of [
+      "/",
+      "/work/request-workspace",
+      "/engineering",
+      "/blog/before-you-rebuild-your-business-website",
+      "/contact",
+    ]) {
+      const res = await page.goto(route, { waitUntil: "networkidle" });
+      expect(res?.status(), route).toBe(200);
+      const headers = res?.headers() ?? {};
+      expect(headers["content-security-policy"]).toBe("frame-ancestors 'none';");
+      expect(headers["content-security-policy-report-only"]).toBe(
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;"
+      );
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["x-frame-options"]).toBe("DENY");
+      expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+      expect(headers["x-powered-by"]).toBeUndefined();
+    }
+
+    const events = await page.evaluate(
+      () => (window as unknown as { __ycnCspEvents?: Array<{ directive: string; disposition: string; blockedURI: string }> }).__ycnCspEvents ?? []
+    );
+    const nonEvalViolations = events.filter((e) => e.blockedURI !== "eval");
+    expect(nonEvalViolations).toEqual([]);
+    expect(reportOnlyUpgradeWarnings.length).toBeGreaterThanOrEqual(1);
+    expect(pageErrors).toEqual([]);
+    expect(unexpectedConsoleErrors).toEqual([]);
+    await ctx.close();
+  });
+
+  test("CSP-R01: theme switches dark -> light -> dark with computed color change and persistence across reload and navigation", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+    const lightBtn = page.getByRole("button", { name: "Switch to light theme" });
+    await expect(lightBtn).toBeVisible();
+    await lightBtn.click();
+
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .not.toBe(darkBg);
+    const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(lightBg).not.toBe(darkBg);
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(lightBg);
+
+    await page.goto("/work", { waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
+    await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .toBe(darkBg);
+
+    expect(errors).toEqual([]);
+    await ctx.close();
   });
 });
