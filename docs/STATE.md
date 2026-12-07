@@ -13,6 +13,24 @@
 
 ---
 
+## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-ENQUIRY-01B` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-ENQUIRY-01B`)
+
+- **Branch / Base:** `wip/YCN-FULL-V1-ENQUIRY-01B` branched from `origin/main@26fe127fe24ebfcc311a4c31f058b50cecc77a58`.
+- **What `01B` Wired (Revision 8):**
+  - Connected `components/ContactForm.tsx`, `app/contact/page.tsx`, `app/api/contact/route.ts`, `lib/contact/notices.ts`, `lib/contact/notification.ts`, `lib/db/recovery.ts`, and `scripts/recover-leads.ts` end-to-end to `lib/contact/acceptance.ts` (`acceptEnquiryInTransaction`), preserving split answers (`whatHappensToday`, `whatToChange`) and legacy `message` fallback.
+  - Added `0004_notice_scope.sql` (`environment_scope` `'nonproduction'|'production'`) and updated `STAGING_BOOTSTRAP_ALL.sql` + `lib/db/schema.ts`. **`0003_enquiry_privacy_evidence.sql` AND `0004_notice_scope.sql` must be applied schema-first before any `01B` runtime is ever deployed.**
+  - Strict environment matrix: `NEXT_PUBLIC_SITE_ENV === "test"` + local DB host (`localhost`/`127.0.0.1`/`::1`) activates draft notice `v1`; `"staging"`, `"development"`, unset, or invalid values stay preview-only (`503`, `DECISION-058` unchanged); `"production"` fails closed (form replaced, API `503`) until approved `v2` notice exists.
+  - Hardened `lib/security/ratelimit.ts` (`5 / 1 h` keyed-HMAC IP in-memory fallback when Upstash absent; fails closed when `RATE_LIMIT_HASH_SECRET` missing in production) and added guarded `scripts/seed-test-notice.ts` (`env === "test"` + local DB host only).
+  - Kept best-effort post-commit visitor confirmation email (`VISITOR_ACK_EMAIL` — zero visitor-typed content interpolated); updated `/privacy` and `/terms` to verbatim `Version 1 · Draft · Not yet in force` (`noindex`, `not professionally reviewed`, `DECISION-063` Route B).
+- **Explicit M12/M13/M14/M15 Blockers Recorded:**
+  - **M12 / Legal:** Approve production notice `v2` and legal pages before launch; update policy `v2` for **Netlify Free** production host, backups, Sentry scrubbing (`instrumentation.ts`), `sessionStorage` keys (`H4` mismatch), and confirmation email `From`/`Reply-To` -> `hello@ycnlabs.com`; complete professional legal review before first paid project or 13 May 2027 (`DECISION-063` Route B).
+  - **M13:** Apply `0003` + `0004` on Neon before runtime deploy; implement and test full cascade/linked-row data-subject deletion across `leads`, `lead_consent_events`, `lead_submission_receipts`, and `lead_submission_claims` (`ON DELETE RESTRICT`); configure Resend daily-quota alert (Owner notification takes priority over visitor acknowledgement), `Reply-To` parity, Sentry `SENTRY_DSN`, Upstash Redis + secret rotation plan, off-device encrypted vault backup, and 7-account 2FA audit.
+  - **M14:** Move active-form `e2e/contact-01b.spec.ts` browser tests into GitHub CI once a production-scope notice exists (alongside `#5` CI-job guardrails on the content-correction packet); Seat #5 verifies every data statement in the legal pages against the live system; physical iPhone/Safari WebKit check + 5-person pilot; revisit GitHub repo visibility.
+  - **M15:** Live smoke check must confirm `/contact` does NOT display `"Preview only..."` and live `NEXT_PUBLIC_SITE_ENV === "production"`.
+- **Progress (unchanged until merge & legal `v2`):** Major Milestones `10 / 15` (`66.7%`); Readiness Checklist `83 / 143` (`58.0%`).
+
+---
+
 ## CURRENT STATUS — 6 December 2026 (Post-PR #58 Readiness Reconciliation — read this first)
 
 This block supersedes older current-status blocks below without erasing any historical acceptance records.

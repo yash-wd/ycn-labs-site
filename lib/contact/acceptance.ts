@@ -14,6 +14,7 @@ import {
   enquirySubmissionSchema,
   type EnquirySubmissionData,
 } from "@/lib/validation/contact";
+import type { NoticeEnvironmentScope } from "@/lib/contact/notices";
 import { getRateLimitSecret } from "@/lib/security/ratelimit";
 
 export const DEFAULT_SEMANTIC_DEDUPE_WINDOW_MS = 10 * 60 * 1000;
@@ -43,6 +44,7 @@ export type ProductUpdatesStatus =
 export interface PrivacyNoticeRecord {
   noticeVersionId: string;
   noticeType: string;
+  environmentScope?: NoticeEnvironmentScope | string;
   status: string;
   defaultEnquiryBasisCode: string;
   coversEnquiryProcessing: boolean;
@@ -106,6 +108,7 @@ export type AcceptEnquiryResult =
 
 export interface AcceptEnquiryOptions {
   environmentNamespace?: string;
+  expectedEnvironmentScope?: NoticeEnvironmentScope;
   requestId?: string;
   now?: Date;
   dedupeWindowMs?: number;
@@ -257,12 +260,27 @@ export function verifyImmutableNoticeRecord(
   notice: PrivacyNoticeRecord | undefined,
   requiredScope: NoticeValidationScope,
   now: Date,
-  options: { allowSupersededForWithdrawal?: boolean } = {}
+  options: {
+    allowSupersededForWithdrawal?: boolean;
+    expectedEnvironmentScope?: NoticeEnvironmentScope;
+  } = {}
 ):
   | { valid: true; basis: EnquiryProcessingBasisCode }
   | { valid: false; reason: string } {
   if (!notice) {
     return { valid: false, reason: "notice_not_found" };
+  }
+
+  if (options.expectedEnvironmentScope) {
+    if (!notice.environmentScope) {
+      return { valid: false, reason: "notice_missing_environment_scope" };
+    }
+    if (notice.environmentScope !== options.expectedEnvironmentScope) {
+      return {
+        valid: false,
+        reason: `notice_environment_scope_${notice.environmentScope}`,
+      };
+    }
   }
 
   const allowedStatuses = options.allowSupersededForWithdrawal
@@ -361,6 +379,7 @@ type AcceptanceTx = Parameters<
 const NOTICE_SELECT_FIELDS = {
   noticeVersionId: privacyNoticeVersions.noticeVersionId,
   noticeType: privacyNoticeVersions.noticeType,
+  environmentScope: privacyNoticeVersions.environmentScope,
   status: privacyNoticeVersions.status,
   defaultEnquiryBasisCode: privacyNoticeVersions.defaultEnquiryBasisCode,
   coversEnquiryProcessing: privacyNoticeVersions.coversEnquiryProcessing,
@@ -518,6 +537,7 @@ async function lockAndVerifyRequiredNotices(
     enquiryNoticeVersionId: string;
     updatesOffered: boolean;
     updatesNoticeVersionId: string | null;
+    expectedEnvironmentScope?: NoticeEnvironmentScope;
     now: Date;
   }
 ): Promise<{
@@ -555,7 +575,8 @@ async function lockAndVerifyRequiredNotices(
   const enquiryCheck = verifyImmutableNoticeRecord(
     verifiedEnquiryNotice,
     "enquiry_processing",
-    params.now
+    params.now,
+    { expectedEnvironmentScope: params.expectedEnvironmentScope }
   );
   if (!enquiryCheck.valid || !verifiedEnquiryNotice) {
     throw new InvalidNoticeAbortError(
@@ -571,7 +592,8 @@ async function lockAndVerifyRequiredNotices(
     const updatesCheck = verifyImmutableNoticeRecord(
       candidateUpdatesNotice,
       "product_updates_email",
-      params.now
+      params.now,
+      { expectedEnvironmentScope: params.expectedEnvironmentScope }
     );
     if (!updatesCheck.valid || !candidateUpdatesNotice) {
       throw new InvalidNoticeAbortError(
@@ -597,6 +619,7 @@ async function bindAliasReceiptInTransaction(
     payloadDigest: string;
     enquiryNoticeVersionId: string;
     productUpdatesNoticeVersionId: string | null;
+    expectedEnvironmentScope?: NoticeEnvironmentScope;
     now: Date;
   }
 ): Promise<{ leadId: string; reason: "idempotency_key" | "semantic_window" }> {
@@ -621,6 +644,7 @@ async function bindAliasReceiptInTransaction(
       enquiryNoticeVersionId: params.enquiryNoticeVersionId,
       updatesOffered: params.productUpdatesNoticeVersionId !== null,
       updatesNoticeVersionId: params.productUpdatesNoticeVersionId,
+      expectedEnvironmentScope: params.expectedEnvironmentScope,
       now: params.now,
     });
 
@@ -761,6 +785,7 @@ export async function acceptEnquiryInTransaction(
         enquiryNoticeVersionId: normalized.privacyNoticeVersion,
         updatesOffered: normalized.productUpdatesOffered,
         updatesNoticeVersionId: normalized.productUpdatesNoticeVersion,
+        expectedEnvironmentScope: options.expectedEnvironmentScope,
         now,
       });
 
@@ -1040,6 +1065,7 @@ export async function acceptEnquiryInTransaction(
           payloadDigest,
           enquiryNoticeVersionId: normalized.privacyNoticeVersion,
           productUpdatesNoticeVersionId: normalized.productUpdatesNoticeVersion,
+          expectedEnvironmentScope: options.expectedEnvironmentScope,
           now,
         });
         return {

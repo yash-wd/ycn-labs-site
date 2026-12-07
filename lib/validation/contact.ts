@@ -53,13 +53,7 @@ export const contactSchema = z.object({
 
 export type ContactFormData = z.infer<typeof contactSchema>;
 
-/**
- * Full V1 enquiry submission DTO (YCN-FULL-V1-ENQUIRY-01A).
- * Separates "What happens today?" (optional) from "What would you like to change?" (required),
- * requires an immutable privacy notice version reference, and keeps optional product-updates
- * permission OFF by default. Strict object parsing blocks forged basis/event fields.
- */
-export const enquirySubmissionSchema = z
+export const contactFormUiSchema = z
   .object({
     name: z
       .string()
@@ -94,12 +88,6 @@ export const enquirySubmissionSchema = z
       .max(100, "Timeline must be less than 100 characters")
       .optional()
       .or(z.literal("")),
-    preferredContactMethod: z
-      .string()
-      .trim()
-      .max(50, "Preferred contact method must be less than 50 characters")
-      .optional()
-      .or(z.literal("")),
     whatHappensToday: z
       .string()
       .trim()
@@ -111,6 +99,26 @@ export const enquirySubmissionSchema = z
       .trim()
       .min(10, "Please describe what you would like to change (at least 10 characters)")
       .max(2500, "Please keep 'What would you like to change?' under 2500 characters"),
+    honeypot: z.string().max(0, "Bot detected").optional().or(z.literal("")),
+  })
+  .strict();
+
+export type ContactFormUiData = z.infer<typeof contactFormUiSchema>;
+
+/**
+ * Full V1 enquiry submission DTO (YCN-FULL-V1-ENQUIRY-01A).
+ * Separates "What happens today?" (optional) from "What would you like to change?" (required),
+ * requires an immutable privacy notice version reference, and keeps optional product-updates
+ * permission OFF by default. Strict object parsing blocks forged basis/event fields.
+ */
+export const enquirySubmissionSchema = contactFormUiSchema
+  .extend({
+    preferredContactMethod: z
+      .string()
+      .trim()
+      .max(50, "Preferred contact method must be less than 50 characters")
+      .optional()
+      .or(z.literal("")),
     privacyNoticeVersion: z
       .string()
       .trim()
@@ -125,7 +133,6 @@ export const enquirySubmissionSchema = z
       .max(100, "Product updates notice version must be less than 100 characters")
       .optional(),
     idempotencyKey: z.string().uuid("Valid idempotency key is required"),
-    honeypot: z.string().max(0, "Bot detected").optional().or(z.literal("")),
   })
   .strict()
   .superRefine((data, ctx) => {

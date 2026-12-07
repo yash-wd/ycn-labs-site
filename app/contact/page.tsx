@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Phone, MessageCircle, Mail, FileCheck } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
-import { isStaging } from "@/lib/env/staging";
+import {
+  PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+  resolveContactFormMode,
+} from "@/lib/contact/notices";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
@@ -20,6 +23,7 @@ const CHANNELS = [
 ];
 
 export default function ContactPage() {
+  const formState = resolveContactFormMode();
   return (
     <div className={styles.pageWrap}>
       <header className={styles.hero}>
@@ -101,11 +105,28 @@ export default function ContactPage() {
           >
             <div style={{ marginBottom: "16px" }}>
               <span className={styles.eyebrow}>ENQUIRY FORM</span>
-              <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
-                For example: enquiries come on WhatsApp and nobody knows who replied.
-              </p>
+              {formState.mode !== "production_unavailable" && (
+                <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
+                  For example: enquiries come on WhatsApp and nobody knows who replied.
+                </p>
+              )}
             </div>
-            <ContactForm isPreview={isStaging()} />
+            {formState.mode === "production_unavailable" ? (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="contact-form-unavailable"
+                className="p-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] leading-relaxed"
+              >
+                <p>{PRODUCTION_FORM_UNAVAILABLE_MESSAGE}</p>
+              </div>
+            ) : (
+              <ContactForm
+                mode={formState.mode}
+                isPreview={formState.mode === "preview"}
+                noticeVersion={formState.noticeVersionId}
+              />
+            )}
           </div>
         </div>
       </div>

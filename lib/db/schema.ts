@@ -48,6 +48,7 @@ export const privacyNoticeVersions = pgTable("privacy_notice_versions", {
   noticeType: text("notice_type").notNull(),
   locale: text("locale").default("en-IN").notNull(),
   jurisdictionScope: text("jurisdiction_scope").default("IN").notNull(),
+  environmentScope: text("environment_scope").default("production").notNull(),
   status: text("status").default("draft").notNull(),
   defaultEnquiryBasisCode: text("default_enquiry_basis_code").notNull(),
   coversEnquiryProcessing: boolean("covers_enquiry_processing")

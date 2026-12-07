@@ -1666,12 +1666,13 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
       "Your information is never sold or used for marketing lists."
     );
 
-    // Public route and legacy recovery remain un-wired to 01A core until 01B
+    // Public route is wired strictly to 01A transactional acceptance core with zero legacy direct insert fallback
     const routeSrc = fs.readFileSync(
       path.join(process.cwd(), "app/api/contact/route.ts"),
       "utf8"
     );
-    expect(routeSrc).not.toContain("acceptEnquiryInTransaction");
+    expect(routeSrc).toContain("acceptEnquiryInTransaction");
+    expect(routeSrc).not.toMatch(/\bdb\.insert\s*\(/);
     expect(routeSrc).toContain("503");
 
     // Drizzle table exports present

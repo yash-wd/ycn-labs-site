@@ -1,35 +1,81 @@
-import { db } from "@/lib/db/db";
-import { leads } from "@/lib/db/schema";
-import { updateLeadNotificationStatus } from "@/lib/db/recovery";
-import { Resend } from "resend";
-import { escapeHtml, sanitizeNotificationError } from "@/lib/security/sanitize";
-import { createSuccessResponse, createErrorResponse } from "@/lib/security/response";
-import { checkRateLimit } from "@/lib/security/ratelimit";
-import { contactSchema } from "@/lib/validation/contact";
-import { isStaging } from "@/lib/env/staging";
-import { eq } from "drizzle-orm";
 import crypto from "crypto";
 import * as Sentry from "@sentry/nextjs";
+import { Resend } from "resend";
+import { db } from "@/lib/db/db";
+import { updateLeadNotificationStatus } from "@/lib/db/recovery";
+import { acceptEnquiryInTransaction } from "@/lib/contact/acceptance";
+import {
+  formatOperatorLeadNotification,
+  VISITOR_ACK_EMAIL,
+} from "@/lib/contact/notification";
+import {
+  getActiveEnquiryNotice,
+  parseLocalDatabaseUrl,
+  PREVIEW_ONLY_FORM_MESSAGE,
+  PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+} from "@/lib/contact/notices";
+import { checkRateLimit } from "@/lib/security/ratelimit";
+import { createErrorResponse, createSuccessResponse } from "@/lib/security/response";
+import { sanitizeNotificationError } from "@/lib/security/sanitize";
+import { enquirySubmissionSchema } from "@/lib/validation/contact";
 
 const MAX_BODY_SIZE = 64 * 1024; // 64 KB
+
+const TEMPORARY_FAILURE_MESSAGE =
+  "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.";
+
+const VALIDATION_ERROR_MESSAGE =
+  "Check the highlighted details and try again.";
+
+const RATE_LIMITED_MESSAGE =
+  "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.";
+
+const IDEMPOTENCY_CONFLICT_MESSAGE =
+  "We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.";
 
 export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
   const startTime = Date.now();
 
   try {
-    // 0. Fail-Closed Staging / Non-Production Environment Guard
-    // Rejects all submissions in any environment not explicitly verified as production.
-    // Zero database writes, zero Redis calls, zero external email dispatches.
-    if (isStaging()) {
+    const siteEnv = process.env.NEXT_PUBLIC_SITE_ENV;
+    const activeNotice = getActiveEnquiryNotice(siteEnv);
+
+    // 0. Environment Matrix + Database Guard (Amendment 8 §§1-2)
+    // - "production": requires an approved "production"-scope notice (currently none -> 503).
+    // - "test": active with draft notice v1 ONLY if DATABASE_URL targets localhost/127.0.0.1/::1.
+    // - "staging", "development", unset, empty, or any other value: unchanged 503 preview boundary.
+    if (siteEnv === "production") {
+      if (!activeNotice) {
+        logAudit(requestId, "/api/contact", 503, startTime, "SERVICE_UNAVAILABLE");
+        return createErrorResponse(
+          "SERVICE_UNAVAILABLE",
+          PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+          requestId,
+          503
+        );
+      }
+    } else if (siteEnv !== "test" || !activeNotice) {
       logAudit(requestId, "/api/contact", 503, startTime, "SERVICE_UNAVAILABLE");
       return createErrorResponse(
         "SERVICE_UNAVAILABLE",
-        "Preview only. Enquiries are switched off here, so nothing will be sent.",
+        PREVIEW_ONLY_FORM_MESSAGE,
         requestId,
         503
       );
+    } else {
+      const dbGuard = parseLocalDatabaseUrl(process.env.DATABASE_URL);
+      if (!dbGuard.allowed) {
+        logAudit(requestId, "/api/contact", 503, startTime, "DATABASE_GUARD_BLOCKED");
+        return createErrorResponse(
+          "SERVICE_UNAVAILABLE",
+          TEMPORARY_FAILURE_MESSAGE,
+          requestId,
+          503
+        );
+      }
     }
+
     // 1. Content-Type Check
     const contentType = request.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
@@ -83,7 +129,7 @@ export async function POST(request: Request) {
     }
 
     // 4. Safely parse JSON
-    let body: any;
+    let body: unknown;
     try {
       body = JSON.parse(rawText);
     } catch {
@@ -96,80 +142,69 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Honeypot check (Silent success response)
-    if (body?.honeypot && typeof body.honeypot === "string" && body.honeypot.trim() !== "") {
+    // 5. Honeypot check (Silent non-accepted response)
+    if (
+      body &&
+      typeof body === "object" &&
+      "honeypot" in body &&
+      typeof (body as { honeypot?: unknown }).honeypot === "string" &&
+      ((body as { honeypot: string }).honeypot || "").trim() !== ""
+    ) {
       logAudit(requestId, "/api/contact", 200, startTime, "HONEYPOT_TRIGGERED");
       return createSuccessResponse({ processed: true, accepted: false }, requestId, 200);
     }
 
-    // 6. Distributed Rate Limiting (Upstash Redis sliding window)
+    // 6. Rate Limiting (keyed HMAC-SHA-256 IP hash in both Upstash & in-memory fallback)
     const rateLimit = await checkRateLimit(request, "contact");
     if (!rateLimit.success) {
       logAudit(requestId, "/api/contact", 429, startTime, "RATE_LIMITED");
       return createErrorResponse(
         "RATE_LIMITED",
-        "Too many requests. Please try again later.",
+        RATE_LIMITED_MESSAGE,
         requestId,
         429,
         { "Retry-After": String(rateLimit.resetSeconds) }
       );
     }
 
-    // 7. Zod Schema Validation
-    const result = contactSchema.safeParse(body);
-    if (!result.success) {
+    // 7. Strict 01A DTO Validation + Server Notice Authority
+    const parsed = enquirySubmissionSchema.safeParse(body);
+    if (!parsed.success) {
       logAudit(requestId, "/api/contact", 400, startTime, "INVALID_INPUT");
       return createErrorResponse(
         "INVALID_INPUT",
-        "Check the highlighted details and try again.",
+        VALIDATION_ERROR_MESSAGE,
         requestId,
         400,
         undefined,
-        result.error.flatten().fieldErrors
+        parsed.error.flatten().fieldErrors
       );
     }
 
-    const {
-      name,
-      email,
-      company,
-      projectType,
-      budget,
-      timeline,
-      preferredContactMethod,
-      message,
-    } = result.data;
+    // Server selects the active notice; any conflicting notice version from client is refused.
+    if (parsed.data.privacyNoticeVersion.trim() !== activeNotice.versionId) {
+      logAudit(requestId, "/api/contact", 400, startTime, "INVALID_NOTICE");
+      return createErrorResponse(
+        "INVALID_INPUT",
+        VALIDATION_ERROR_MESSAGE,
+        requestId,
+        400
+      );
+    }
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const trimmedMessage = message.trim();
+    // 8. Transactional Acceptance Core (acceptance.ts only — zero legacy fallback)
+    const serverPayload = {
+      ...parsed.data,
+      privacyNoticeVersion: activeNotice.versionId,
+    };
 
-    // Missing key contract: Clients without an idempotency key are not deduplicated; rate limiting still applies.
-    const idempotencyKey = result.data.idempotencyKey?.trim() || crypto.randomUUID();
-
-    // 8. Atomic Lead Acceptance Boundary (PostgreSQL ON CONFLICT DO NOTHING)
-    let leadId = "lead_" + crypto.randomUUID();
-    let insertedRows: { id: number; leadId: string }[] = [];
-
+    let acceptance;
     try {
-      insertedRows = await db
-        .insert(leads)
-        .values({
-          leadId,
-          idempotencyKey,
-          name: name.trim(),
-          email: normalizedEmail,
-          company: company?.trim() || null,
-          projectType: projectType.trim(),
-          budget: budget?.trim() || null,
-          timeline: timeline?.trim() || null,
-          preferredContactMethod: preferredContactMethod?.trim() || null,
-          message: trimmedMessage,
-          status: "accepted",
-          notificationStatus: "pending",
-          notificationAttempts: 0,
-        })
-        .onConflictDoNothing({ target: leads.idempotencyKey })
-        .returning({ id: leads.id, leadId: leads.leadId });
+      acceptance = await acceptEnquiryInTransaction(db, serverPayload, {
+        environmentNamespace: siteEnv,
+        expectedEnvironmentScope: activeNotice.scope,
+        requestId,
+      });
     } catch (dbError) {
       logAudit(requestId, "/api/contact", 503, startTime, "STORAGE_FAILURE");
       Sentry.captureException(dbError, {
@@ -179,75 +214,78 @@ export async function POST(request: Request) {
       console.error(`🚨 [ALERT] Lead storage failed. RequestID: ${requestId}`);
       return createErrorResponse(
         "SERVICE_UNAVAILABLE",
-        "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+        TEMPORARY_FAILURE_MESSAGE,
         requestId,
         503
       );
     }
 
-    // 9. Conflict Path Inspection
-    if (!insertedRows || insertedRows.length === 0) {
-      let existingRows: { id: number; leadId: string; email: string }[] = [];
-      try {
-        existingRows = await db
-          .select({ id: leads.id, leadId: leads.leadId, email: leads.email })
-          .from(leads)
-          .where(eq(leads.idempotencyKey, idempotencyKey))
-          .limit(1);
-      } catch (lookupError) {
-        logAudit(requestId, "/api/contact", 503, startTime, "IDEMPOTENCY_LOOKUP_ERROR");
-        Sentry.captureException(lookupError, {
-          tags: { route: "/api/contact", stage: "idempotency_lookup" },
-          extra: { requestId, idempotencyKey },
-        });
+    if (!acceptance.accepted) {
+      if (acceptance.code === "HONEYPOT_TRIGGERED") {
+        logAudit(requestId, "/api/contact", 200, startTime, "HONEYPOT_TRIGGERED");
+        return createSuccessResponse({ processed: true, accepted: false }, requestId, 200);
+      }
+      if (acceptance.code === "INVALID_INPUT") {
+        logAudit(requestId, "/api/contact", 400, startTime, "INVALID_INPUT");
+        const cleanDetails = acceptance.fieldErrors
+          ? Object.fromEntries(
+              Object.entries(acceptance.fieldErrors).filter(
+                (entry): entry is [string, string[]] => Array.isArray(entry[1])
+              )
+            )
+          : undefined;
         return createErrorResponse(
-          "SERVICE_UNAVAILABLE",
-          "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+          "INVALID_INPUT",
+          VALIDATION_ERROR_MESSAGE,
           requestId,
-          503
+          400,
+          undefined,
+          cleanDetails
         );
       }
-
-      // (c) No row found despite conflict → 503 honest failure, Sentry (never return accepted:true with generated ID)
-      if (!existingRows || existingRows.length === 0) {
-        logAudit(requestId, "/api/contact", 503, startTime, "IDEMPOTENCY_RECORD_NOT_FOUND");
-        Sentry.captureException(
-          new Error(`Idempotency conflict detected for key ${idempotencyKey} but existing record could not be found`),
-          { tags: { route: "/api/contact", stage: "idempotency_lookup" }, extra: { requestId, idempotencyKey } }
-        );
-        return createErrorResponse(
-          "SERVICE_UNAVAILABLE",
-          "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
-          requestId,
-          503
-        );
-      }
-
-      const existingLead = existingRows[0];
-
-      // (b) Row found, but email differs → 409 code "IDEMPOTENCY_CONFLICT", generic message, no leadId
-      if (existingLead.email !== normalizedEmail) {
+      if (acceptance.code === "IDEMPOTENCY_CONFLICT") {
         logAudit(requestId, "/api/contact", 409, startTime, "IDEMPOTENCY_CONFLICT");
         Sentry.captureException(
-          new Error("Idempotency key reused with mismatched email address"),
-          { tags: { route: "/api/contact", stage: "idempotency_validation" }, extra: { requestId, idempotencyKey } }
+          new Error("Idempotency key reused with conflicting enquiry payload"),
+          {
+            tags: { route: "/api/contact", stage: "idempotency_validation" },
+            extra: { requestId },
+          }
         );
         return createErrorResponse(
           "IDEMPOTENCY_CONFLICT",
-          "This submission request conflicts with a previous submission. Please refresh and try again.",
+          IDEMPOTENCY_CONFLICT_MESSAGE,
           requestId,
           409
         );
       }
 
-      // (a) Row found and existing.email === normalizedEmail → 200 { accepted:true, leadId: existing.leadId, duplicate:true }, no second email
-      logAudit(requestId, "/api/contact", 200, startTime, "DUPLICATE_IDEMPOTENT", existingLead.leadId);
+      // INVALID_NOTICE from DB lookup (e.g. unseeded/mismatched notice row) fails closed cleanly.
+      logAudit(requestId, "/api/contact", 503, startTime, "INVALID_NOTICE");
+      return createErrorResponse(
+        "SERVICE_UNAVAILABLE",
+        TEMPORARY_FAILURE_MESSAGE,
+        requestId,
+        503
+      );
+    }
+
+    const leadId = acceptance.leadId;
+
+    // Duplicate retry or semantic window match: return confirmed receipt with ZERO emails.
+    if (acceptance.duplicate) {
+      const category =
+        acceptance.duplicateReason === "semantic_window"
+          ? "DUPLICATE_SEMANTIC"
+          : "DUPLICATE_IDEMPOTENT";
+      logAudit(requestId, "/api/contact", 200, startTime, category, leadId);
       return createSuccessResponse(
         {
           message: "We received your request.",
-          leadId: existingLead.leadId,
+          leadId,
           accepted: true,
           duplicate: true,
+          duplicateReason: acceptance.duplicateReason,
           acknowledgementSent: false,
         },
         requestId,
@@ -255,10 +293,21 @@ export async function POST(request: Request) {
       );
     }
 
-    // Normal insertion succeeded: set leadId from inserted row
-    leadId = insertedRows[0].leadId;
+    // 9. Post-Commit Notifications (isolated from durable acceptance; once per accepted lead)
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
+    const formattedNotification = formatOperatorLeadNotification({
+      leadId,
+      name: parsed.data.name.trim(),
+      email: normalizedEmail,
+      company: parsed.data.company?.trim() || null,
+      preferredContactMethod: parsed.data.preferredContactMethod?.trim() || null,
+      projectType: parsed.data.projectType.trim(),
+      budget: parsed.data.budget?.trim() || null,
+      timeline: parsed.data.timeline?.trim() || null,
+      whatHappensToday: parsed.data.whatHappensToday?.trim() || null,
+      whatToChange: parsed.data.whatToChange.trim(),
+    });
 
-    // 10. Post-Commit Operator Notification (isolated from acceptance boundary)
     let acknowledgementSent = false;
     let notificationStatus: "pending" | "sent" | "failed" = "pending";
 
@@ -273,22 +322,15 @@ export async function POST(request: Request) {
         const adminDestEmail =
           process.env.LEAD_DESTINATION_EMAIL || "hello@ycnlabs.com";
 
-        const safeName = escapeHtml(name);
-        const safeCompany = escapeHtml(company || "N/A");
-
         try {
           const ownerResult = await resend.emails.send({
             from: fromEmail,
             to: adminDestEmail,
-            subject: `New Lead: ${safeName} (${safeCompany}) [${leadId}]`,
-            text: `Lead ID: ${leadId}\nName: ${name}\nEmail: ${normalizedEmail}\nCompany: ${
-              company || "N/A"
-            }\nPreferred Contact: ${preferredContactMethod || "Email"}\nProject Type: ${projectType}\nBudget: ${
-              budget || "Not specified"
-            }\nTimeline: ${timeline || "Not specified"}\n\nMessage:\n${trimmedMessage}`,
+            subject: formattedNotification.subject,
+            text: formattedNotification.text,
+            html: formattedNotification.html,
           });
 
-          // Explicitly check Resend's returned error property
           if (ownerResult.error) {
             notificationStatus = "failed";
             const safeCategory = sanitizeNotificationError(ownerResult.error.message);
@@ -312,7 +354,7 @@ export async function POST(request: Request) {
               console.error("Failed to update notification status", statusErr);
             }
           }
-        } catch (ownerEmailError: any) {
+        } catch (ownerEmailError: unknown) {
           notificationStatus = "failed";
           const safeCategory = sanitizeNotificationError(ownerEmailError);
           try {
@@ -329,13 +371,13 @@ export async function POST(request: Request) {
           );
         }
 
-        // Optional visitor acknowledgement
+        // Best-effort visitor acknowledgement: Seat #1 wording only, ZERO visitor-typed content
         try {
           const ackResult = await resend.emails.send({
             from: fromEmail,
             to: normalizedEmail,
-            subject: "Project inquiry received — YCN Labs",
-            text: `Hi ${name},\n\nThank you for reaching out to YCN Labs. We have received your inquiry.\n\nBest regards,\nThe YCN Labs Team`,
+            subject: VISITOR_ACK_EMAIL.subject,
+            text: VISITOR_ACK_EMAIL.text,
           });
 
           if (!ackResult.error) {
@@ -373,7 +415,7 @@ export async function POST(request: Request) {
     logAudit(requestId, "/api/contact", 503, startTime, "SERVICE_UNAVAILABLE");
     return createErrorResponse(
       "SERVICE_UNAVAILABLE",
-      "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+      TEMPORARY_FAILURE_MESSAGE,
       requestId,
       503
     );
