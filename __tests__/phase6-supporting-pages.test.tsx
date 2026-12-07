@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
@@ -11,7 +11,7 @@ import ContactPage from "@/app/contact/page";
 import NotFound from "@/app/not-found";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { contactSchema } from "@/lib/validation/contact";
+import { contactSchema, enquirySubmissionSchema } from "@/lib/validation/contact";
 import { SituationExplorer } from "@/components/inner/SituationExplorer";
 import { SIM_SCENARIOS } from "@/components/inner/EngineeringSimulator";
 
@@ -231,6 +231,20 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
   });
 
   describe("7. /contact Route", () => {
+    const prevSiteEnv = process.env.NEXT_PUBLIC_SITE_ENV;
+
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "test";
+    });
+
+    afterEach(() => {
+      if (prevSiteEnv !== undefined) {
+        process.env.NEXT_PUBLIC_SITE_ENV = prevSiteEnv;
+      } else {
+        delete process.env.NEXT_PUBLIC_SITE_ENV;
+      }
+    });
+
     it("renders canonical H1, direct channels, and reassurance", () => {
       const html = renderToString(<ContactPage />);
       expect(html).toContain("What&#x27;s difficult in your business right now?");
@@ -248,17 +262,20 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).not.toContain("Your information is never sold or used for marketing lists.");
       expect(html).not.toContain("We respect your privacy. No data is shared or sold.");
       expect(html).toContain("Send my enquiry");
+      expect(html).toContain('href="/privacy"');
     });
 
-    it("defaults project type to 'Not sure yet — need guidance…' option and accepts free-text budget", () => {
+    it("defaults project type to 'Not sure yet — need guidance…' option and accepts free-text budget and split fields", () => {
       const html = renderToString(<ContactPage />);
       // Free-text budget input exists without select or GBP references
       expect(html).toContain('name="budget"');
+      expect(html).toContain('name="whatToChange"');
+      expect(html).toContain('name="whatHappensToday"');
       expect(html).toContain('type="text"');
       expect(html).not.toContain('<select name="budget"');
       expect(html).not.toContain("£");
 
-      // Verify contactSchema validates free-text budget and default projectType
+      // Verify both schemas validate free-text budget and default projectType
       const validated = contactSchema.parse({
         name: "Test Visitor",
         email: "visitor@example.in",
@@ -271,6 +288,19 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
         "Not sure yet — need guidance on the right digital format"
       );
       expect(validated.budget).toBe("₹50,000 – ₹1,50,000 / Flexible");
+
+      const splitValidated = enquirySubmissionSchema.parse({
+        name: "Test Visitor",
+        email: "visitor@example.in",
+        projectType: "Not sure yet — need guidance on the right digital format",
+        budget: "₹50,000 – ₹1,50,000 / Flexible",
+        timeline: "Flexible",
+        whatHappensToday: "Orders come via WhatsApp.",
+        whatToChange: "Need guidance on setting up web operations.",
+        privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
+        idempotencyKey: "11111111-1111-4111-8111-111111111111",
+      });
+      expect(splitValidated.whatToChange).toBe("Need guidance on setting up web operations.");
     });
   });
 

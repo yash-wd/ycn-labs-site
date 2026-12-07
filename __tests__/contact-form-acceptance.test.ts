@@ -135,4 +135,30 @@ describe("ContactForm: Acceptance Boundary & Anti-Bot Receipt Protection", () =>
     expect(formSource).toContain("if (!evaluation.shouldShowSuccess)");
     expect(formSource).not.toContain("We respect your privacy. No data is shared or sold.");
   });
+
+  it("01B additions: handles 409 conflict and exact 01B rate-limit messages without false success", () => {
+    const conflict409 = {
+      success: false,
+      error: {
+        code: "IDEMPOTENCY_CONFLICT",
+        message:
+          "We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.",
+      },
+    };
+    const conflictEval = evaluateContactResponse(false, conflict409);
+    expect(conflictEval.shouldShowSuccess).toBe(false);
+    expect(conflictEval.errorMessage).toContain("press “Send my enquiry” again");
+
+    const rate429 = {
+      success: false,
+      error: {
+        code: "RATE_LIMITED",
+        message:
+          "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.",
+      },
+    };
+    const rateEval = evaluateContactResponse(false, rate429);
+    expect(rateEval.shouldShowSuccess).toBe(false);
+    expect(rateEval.errorMessage).toContain("You've sent several requests in a short time");
+  });
 });

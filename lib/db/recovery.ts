@@ -2,7 +2,8 @@ import { db } from "./db";
 import { leads } from "./schema";
 import { eq, or, sql, lt } from "drizzle-orm";
 import { Resend } from "resend";
-import { escapeHtml, sanitizeNotificationError } from "@/lib/security/sanitize";
+import { sanitizeNotificationError } from "../security/sanitize";
+import { formatOperatorLeadNotification } from "../contact/notification";
 
 export interface RecoveryResult {
   success: boolean;
@@ -63,6 +64,8 @@ export async function getPendingOrFailedLeads(limit = 50) {
       budget: leads.budget,
       timeline: leads.timeline,
       preferredContactMethod: leads.preferredContactMethod,
+      whatHappensToday: leads.whatHappensToday,
+      whatToChange: leads.whatToChange,
       message: leads.message,
       status: leads.status,
       notificationStatus: leads.notificationStatus,
@@ -113,24 +116,18 @@ export async function retryLeadNotification(leadId: string): Promise<RecoveryRes
     ? "YCN Labs <leads@ycnlabs.com>"
     : "onboarding@resend.dev";
   const adminDestEmail = process.env.LEAD_DESTINATION_EMAIL || "hello@ycnlabs.com";
-
-  const safeName = escapeHtml(lead.name);
-  const safeCompany = escapeHtml(lead.company || "N/A");
+  const formatted = formatOperatorLeadNotification(lead, {
+    isRetry: true,
+    retryAttempt: lead.notificationAttempts + 1,
+  });
 
   try {
     const result = await resend.emails.send({
       from: fromEmail,
       to: adminDestEmail,
-      subject: `[RETRY] New Lead: ${safeName} (${safeCompany}) [${leadId}]`,
-      text: `Lead ID: ${leadId}\nName: ${lead.name}\nEmail: ${lead.email}\nCompany: ${
-        lead.company || "N/A"
-      }\nPreferred Contact: ${lead.preferredContactMethod || "Email"}\nProject Type: ${
-        lead.projectType
-      }\nBudget: ${lead.budget || "Not specified"}\nTimeline: ${
-        lead.timeline || "Not specified"
-      }\n\nMessage:\n${lead.message}\n\n[Notification retry attempt: ${
-        lead.notificationAttempts + 1
-      }]`,
+      subject: formatted.subject,
+      text: formatted.text,
+      html: formatted.html,
     });
 
     if (result.error) {

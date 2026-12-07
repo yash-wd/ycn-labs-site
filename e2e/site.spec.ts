@@ -1463,13 +1463,6 @@ test.describe("inner pages integrity & accessibility", () => {
 });
 
 test.describe("contact page (API mocked)", () => {
-  async function fill(page: Page) {
-    await page.fill("#whatHappensToday", "Orders arrive on WhatsApp and get missed at weekends.");
-    await page.fill("#whatToChange", "One list of orders that the team can follow up.");
-    await page.fill("#name", "Test Owner");
-    await page.fill("#email", "owner@example.com");
-  }
-
   test("direct channels point to the approved number and address", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/contact");
     await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
@@ -1580,95 +1573,39 @@ test.describe("contact page (API mocked)", () => {
     await ctx.close();
   });
 
-  test("no-JavaScript form safety: initial button is disabled and Enter press causes no submission or navigation", async ({ browser }) => {
-    const { ctx, page } = await open(browser, "/contact", { js: false });
-
-    const requests: { method: string; url: string }[] = [];
-    page.on("request", (req) => {
-      requests.push({ method: req.method(), url: req.url() });
-    });
-
-    const submitBtn = page.locator('form button[type="submit"]');
-    await expect(submitBtn).toBeDisabled();
-
-    // Verify form method is POST
-    const form = page.locator("form");
-    await expect(form).toHaveAttribute("method", "POST");
-
-    // Attempt interaction with disabled button (force click)
-    await submitBtn.click({ force: true }).catch(() => {});
-
-    const nameInput = page.locator("#name");
-    await nameInput.fill("Production Visitor");
-    await nameInput.press("Enter");
-
-    // Assert zero contact or submission requests were dispatched
-    const contactRequests = requests.filter(
-      (r) => r.url.includes("/api/contact") || (r.method === "POST" && r.url.includes("/contact"))
+  test("in production without an approved notice, /contact replaces the form with the fail-closed message and preserves direct channels", async ({ browser }) => {
+    const { ctx, page } = await open(browser, "/contact");
+    await expect(page.locator("form")).toHaveCount(0);
+    await expect(page.getByText("Send my enquiry")).toHaveCount(0);
+    await expect(page.getByTestId("contact-form-unavailable")).toContainText(
+      "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
     );
-    expect(contactRequests).toHaveLength(0);
-
-    // Assert URL remains /contact without navigation away or query parameter data leakage
-    expect(page.url()).not.toContain("?");
-    expect(page.url()).not.toContain("Production");
-    expect(page.url()).toMatch(/\/contact$/);
+    await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+    await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
+    await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await ctx.close();
   });
 
-  test("empty submit shows field errors and sends nothing", async ({ browser }) => {
-    const { ctx, page } = await open(browser, "/contact");
-    let calls = 0;
-    await page.route("**/api/contact", (r) => {
-      calls++;
-      return r.abort();
+  test("in production without an approved notice, direct POST to /api/contact refuses with HTTP 503", async ({ request }) => {
+    const res = await request.post("/api/contact", {
+      data: {
+        name: "Production Visitor",
+        email: "visitor@example.com",
+        projectType: "Build a software product (web application)",
+        whatHappensToday: "Orders arrive via WhatsApp.",
+        whatToChange: "Centralize incoming requests in one workflow.",
+        privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
+        idempotencyKey: "11111111-1111-4111-8111-111111111111",
+      },
     });
-    await page.locator('form button[type="submit"]').click();
-    await expect(page.getByText("Name must be at least 2 characters")).toBeVisible();
-    expect(calls).toBe(0);
-    await ctx.close();
-  });
-
-  test("accepted response shows the receipt; the request carries an idempotency key", async ({ browser }) => {
-    const { ctx, page } = await open(browser, "/contact");
-    let body: Record<string, unknown> = {};
-    await page.route("**/api/contact", async (r) => {
-      body = r.request().postDataJSON();
-      await r.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ success: true, data: { accepted: true } }),
-      });
-    });
-    await fill(page);
-    await page.locator('form button[type="submit"]').click();
-    await expect(page.getByText("We received your request.")).toBeVisible();
-    expect(typeof body.idempotencyKey).toBe("string");
-    await ctx.close();
-  });
-
-  test("a storage failure shows an error, keeps the typed text, and retries with the same key", async ({ browser }) => {
-    const { ctx, page } = await open(browser, "/contact");
-    const keys: unknown[] = [];
-    await page.route("**/api/contact", async (r) => {
-      keys.push(r.request().postDataJSON().idempotencyKey);
-      await r.fulfill({
-        status: 503,
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: false,
-          error: { code: "STORAGE_FAILURE", message: "We could not save your request. Please try again." },
-        }),
-      });
-    });
-    await fill(page);
-    await page.locator('form button[type="submit"]').click();
-    await expect(page.locator('form [role="alert"]')).toContainText("We could not save your request");
-    await expect(page.getByText("We received your request.")).toHaveCount(0);
-    await expect(page.locator("#name")).toHaveValue("Test Owner");
-    await page.locator('form button[type="submit"]').click();
-    await expect.poll(() => keys.length).toBe(2);
-    expect(keys[0]).toBe(keys[1]);
-    await ctx.close();
+    expect(res.status()).toBe(503);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
+    expect(json.error.message).toBe(
+      "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
+    );
+    expect(json).not.toHaveProperty("leadId");
   });
 });
 

@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
+import React from "react";
+import { renderToString } from "react-dom/server";
+import ContactPage from "@/app/contact/page";
 
 // YCN-SMALL-FIXES-01 (Owner approval 9 Nov 2026): public defects from the UI/UX audit.
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf-8");
@@ -28,13 +31,44 @@ describe("YCN-SMALL-FIXES-01", () => {
     expect((footer.match(/text-slate-500 dark:text-slate-400/g) || []).length).toBe(2);
   });
 
-  it("contact form errors are readable in light theme and announced", () => {
+  it("contact form errors are readable in light theme, announced, and linked to every validated field", () => {
     const form = read("components", "ContactForm.tsx");
     expect(form).not.toMatch(/className="text-xs text-rose-400/);
     // YCN-V3-UI Day 4: error colours moved onto the status tokens (independent of the brand).
-    expect((form.match(/text-xs text-status-error/g) || []).length).toBe(4);
+    // 01B fields with error messages: projectType, whatHappensToday, whatToChange, name, email, company, budget, timeline (8 exact).
+    expect((form.match(/className="text-xs text-status-error/g) || []).length).toBe(8);
+    for (const errId of [
+      "projectType-error",
+      "whatHappensToday-error",
+      "whatToChange-error",
+      "name-error",
+      "email-error",
+      "company-error",
+      "budget-error",
+      "timeline-error",
+    ]) {
+      expect(form).toContain(`id="${errId}"`);
+      expect(form).toContain(`"${errId}"`);
+    }
     expect(form).not.toMatch(/rose-|emerald-/);
-    expect(form).toContain('<div role="alert"');
+    expect(form).toContain("role=\"alert\"");
+
+    // Every error region in the active rendered form references its field via aria-describedby.
+    const prev = process.env.NEXT_PUBLIC_SITE_ENV;
+    process.env.NEXT_PUBLIC_SITE_ENV = "test";
+    try {
+      const html = renderToString(React.createElement(ContactPage));
+      for (const fieldId of ["whatHappensToday", "whatToChange", "name", "email", "company", "budget", "timeline"]) {
+        expect(html).toContain(`id="${fieldId}"`);
+        expect(html).toContain(`aria-invalid="false"`);
+      }
+      // Every static error block defined in ContactForm.tsx pairs aria-describedby + id="<field>-error" with text-status-error
+      const describedMatches = form.match(/aria-describedby=\{errors\.\w+ \? "[\w]+-error" : undefined\}/g) || [];
+      expect(describedMatches).toHaveLength(8);
+    } finally {
+      if (prev !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prev;
+      else delete process.env.NEXT_PUBLIC_SITE_ENV;
+    }
   });
 
   it("contact goal buttons are grouped and expose their selected state", () => {

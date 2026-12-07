@@ -2,30 +2,103 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import ContactPage from "@/app/contact/page";
+import {
+  FORM_NOTICE_V1,
+  FORM_NOTICE_V1_TEXT,
+  FORM_NOTICE_V1_VERSION_ID,
+  PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+} from "@/lib/contact/notices";
+import {
+  leads,
+  privacyNoticeVersions,
+  leadSubmissionReceipts,
+  leadSubmissionClaims,
+} from "@/lib/db/schema";
 
-// Mock DB operations
-const mockInsert = vi.fn();
-const mockValues = vi.fn();
-const mockOnConflictDoNothing = vi.fn();
-const mockReturning = vi.fn();
+const mockExecute = vi.fn();
+const mockReceiptLookupLimit = vi.fn();
+const mockLegacyLeadLookupLimit = vi.fn();
+const mockNoticeLookupFor = vi.fn();
+const mockClaimLookupLimit = vi.fn();
+const mockLeadInsertReturning = vi.fn();
+const mockConsentValues = vi.fn();
+const mockClaimReturning = vi.fn();
+const mockReceiptValues = vi.fn();
+
 const mockUpdate = vi.fn();
 const mockSet = vi.fn();
 const mockWhere = vi.fn();
 
+const validSeededNotice = {
+  noticeVersionId: FORM_NOTICE_V1_VERSION_ID,
+  noticeType: "enquiry",
+  environmentScope: "nonproduction",
+  status: "published_immutable",
+  defaultEnquiryBasisCode: "voluntary_provision",
+  coversEnquiryProcessing: true,
+  coversProductUpdatesEmail: false,
+  contentSnapshot: FORM_NOTICE_V1_TEXT,
+  contentSha256: FORM_NOTICE_V1.sha256,
+  publishedAt: new Date("2026-12-07T00:00:00Z"),
+  effectiveAt: new Date("2026-12-07T00:00:00Z"),
+  supersededAt: null,
+  ownerApprovedBy: "Seat #1 / Owner Draft Notice v1",
+  ownerApprovedAt: new Date("2026-12-07T00:00:00Z"),
+};
+
+function makeTx() {
+  return {
+    execute: (...args: unknown[]) => mockExecute(...args),
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () => {
+          if (table === privacyNoticeVersions) {
+            return { limit: () => ({ for: () => mockNoticeLookupFor() }) };
+          }
+          if (table === leadSubmissionReceipts) {
+            return { limit: () => mockReceiptLookupLimit() };
+          }
+          if (table === leads) {
+            return { limit: () => mockLegacyLeadLookupLimit() };
+          }
+          if (table === leadSubmissionClaims) {
+            return { limit: () => mockClaimLookupLimit() };
+          }
+          return { limit: async () => [] };
+        },
+      }),
+    }),
+    insert: (table: unknown) => ({
+      values: (...args: unknown[]) => {
+        if (table === leads) {
+          return { onConflictDoNothing: () => ({ returning: () => mockLeadInsertReturning(...args) }) };
+        }
+        if (table === leadSubmissionClaims) {
+          return { onConflictDoUpdate: () => ({ returning: () => mockClaimReturning(...args) }) };
+        }
+        if (table === leadSubmissionReceipts) {
+          return mockReceiptValues(...args);
+        }
+        return mockConsentValues(...args);
+      },
+    }),
+  };
+}
+
 vi.mock("@/lib/db/db", () => ({
   db: {
-    insert: (...args: unknown[]) => mockInsert(...args),
+    transaction: async (cb: (tx: ReturnType<typeof makeTx>) => Promise<unknown>) =>
+      cb(makeTx()),
     update: (...args: unknown[]) => mockUpdate(...args),
   },
 }));
 
-// Mock Security & Ratelimit
 const mockCheckRateLimit = vi.fn();
 vi.mock("@/lib/security/ratelimit", () => ({
   checkRateLimit: (...args: unknown[]) => mockCheckRateLimit(...args),
+  getRateLimitSecret: () => "synthetic-test-secret-at-least-32-chars",
 }));
 
-// Mock Resend
 const mockSendEmail = vi.fn();
 vi.mock("resend", () => ({
   Resend: class {
@@ -35,7 +108,6 @@ vi.mock("resend", () => ({
   },
 }));
 
-// Mock Sentry
 vi.mock("@sentry/nextjs", () => ({
   captureException: vi.fn(),
 }));
@@ -47,10 +119,12 @@ function createValidRequest(): Request {
     name: "Test Customer",
     email: "customer@example.com",
     company: "Test Co",
-    projectType: "Build a product",
+    projectType: "Build a software product (web application)",
     budget: "Not sure yet",
     timeline: "Not sure yet",
-    message: "What happens today:\nManual orders.\n\nWhat we want to change:\nAutomated portal.",
+    whatHappensToday: "Manual orders.",
+    whatToChange: "Automated portal for order follow-up.",
+    privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
     honeypot: "",
     idempotencyKey: "123e4567-e89b-12d3-a456-426614174000",
   };
@@ -65,9 +139,10 @@ function createValidRequest(): Request {
   });
 }
 
-describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () => {
+describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () => {
   const originalSiteEnv = process.env.NEXT_PUBLIC_SITE_ENV;
   const originalEnv = process.env.NEXT_PUBLIC_ENV;
+  const originalDbUrl = process.env.DATABASE_URL;
   const originalResendKey = process.env.RESEND_API_KEY;
   const originalDestEmail = process.env.LEAD_DESTINATION_EMAIL;
 
@@ -75,15 +150,20 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
     vi.clearAllMocks();
     delete process.env.NEXT_PUBLIC_SITE_ENV;
     delete process.env.NEXT_PUBLIC_ENV;
+    process.env.DATABASE_URL = "postgres://127.0.0.1:5432/ycn_test";
     process.env.RESEND_API_KEY = "re_test_dummy";
     process.env.LEAD_DESTINATION_EMAIL = "hello@ycnlabs.com";
 
-    // Setup mocks
     mockCheckRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, resetSeconds: 3600 });
-    mockInsert.mockReturnValue({ values: mockValues });
-    mockValues.mockReturnValue({ onConflictDoNothing: mockOnConflictDoNothing });
-    mockOnConflictDoNothing.mockReturnValue({ returning: mockReturning });
-    mockReturning.mockResolvedValue([{ leadId: "lead_test_01" }]);
+    mockExecute.mockResolvedValue([]);
+    mockReceiptLookupLimit.mockResolvedValue([]);
+    mockLegacyLeadLookupLimit.mockResolvedValue([]);
+    mockNoticeLookupFor.mockResolvedValue([validSeededNotice]);
+    mockClaimLookupLimit.mockResolvedValue([]);
+    mockLeadInsertReturning.mockResolvedValue([{ leadId: "lead_test_01" }]);
+    mockConsentValues.mockResolvedValue([]);
+    mockClaimReturning.mockResolvedValue([{ id: 1, leadId: "lead_test_01" }]);
+    mockReceiptValues.mockResolvedValue([]);
     mockUpdate.mockReturnValue({ set: mockSet });
     mockSet.mockReturnValue({ where: mockWhere });
     mockWhere.mockResolvedValue([]);
@@ -91,25 +171,19 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
   });
 
   afterEach(() => {
-    if (originalSiteEnv !== undefined) {
-      process.env.NEXT_PUBLIC_SITE_ENV = originalSiteEnv;
-    } else {
-      delete process.env.NEXT_PUBLIC_SITE_ENV;
-    }
-    if (originalEnv !== undefined) {
-      process.env.NEXT_PUBLIC_ENV = originalEnv;
-    } else {
-      delete process.env.NEXT_PUBLIC_ENV;
-    }
-    if (originalResendKey !== undefined) {
-      process.env.RESEND_API_KEY = originalResendKey;
-    }
-    if (originalDestEmail !== undefined) {
-      process.env.LEAD_DESTINATION_EMAIL = originalDestEmail;
-    }
+    if (originalSiteEnv !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = originalSiteEnv;
+    else delete process.env.NEXT_PUBLIC_SITE_ENV;
+    if (originalEnv !== undefined) process.env.NEXT_PUBLIC_ENV = originalEnv;
+    else delete process.env.NEXT_PUBLIC_ENV;
+    if (originalDbUrl !== undefined) process.env.DATABASE_URL = originalDbUrl;
+    else delete process.env.DATABASE_URL;
+    if (originalResendKey !== undefined) process.env.RESEND_API_KEY = originalResendKey;
+    else delete process.env.RESEND_API_KEY;
+    if (originalDestEmail !== undefined) process.env.LEAD_DESTINATION_EMAIL = originalDestEmail;
+    else delete process.env.LEAD_DESTINATION_EMAIL;
   });
 
-  describe("Fail-Closed Boundary: Non-Production Environments Refuse Submissions", () => {
+  describe("Fail-Closed Boundary: Preview & Unconfigured Environments Refuse Submissions", () => {
     it("1. Unset environment: refuses submissions with 503 and zero side-effects", async () => {
       delete process.env.NEXT_PUBLIC_SITE_ENV;
       delete process.env.NEXT_PUBLIC_ENV;
@@ -126,8 +200,7 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       expect(json).not.toHaveProperty("leadId");
       expect(json.error).not.toHaveProperty("accepted");
 
-      // Verify zero side effects
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockCheckRateLimit).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
@@ -142,7 +215,7 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       expect(res.status).toBe(503);
       expect(json.success).toBe(false);
       expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockCheckRateLimit).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
@@ -157,14 +230,14 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       expect(res.status).toBe(503);
       expect(json.success).toBe(false);
       expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
-    it("4. Misspelled or unexpected non-production values fail closed", async () => {
-      const nonProdValues = ["prod", "Production", "stg", "development", "local", "preview-123"];
+    it("4. Development, misspelled, and unexpected values fail closed with 503", async () => {
+      const nonAcceptingValues = ["prod", "Production", "stg", "development", "local", "preview-123", "Test", "TEST"];
 
-      for (const val of nonProdValues) {
+      for (const val of nonAcceptingValues) {
         process.env.NEXT_PUBLIC_SITE_ENV = val;
         const req = createValidRequest();
         const res = await POST(req);
@@ -175,7 +248,7 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
         expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
       }
 
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockCheckRateLimit).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
@@ -210,24 +283,25 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
             "Content-Type": "application/json",
             ...headers,
           },
-          body: JSON.stringify({ name: "Bypass", email: "test@example.com", message: "test message here" }),
+          body: JSON.stringify({ name: "Bypass", email: "test@example.com", whatToChange: "test message here" }),
         });
 
         const res = await POST(req);
         expect(res.status).toBe(503);
       }
 
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
 
-  describe("Production Environment: Normal Verified Contract Preserved", () => {
+  describe("Draft v1 Test Mode & Local Database Guard", () => {
     beforeEach(() => {
-      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      process.env.NEXT_PUBLIC_SITE_ENV = "test";
     });
 
-    it("processes valid submission and returns durable acceptance", async () => {
+    it("test + local host (localhost / 127.0.0.1 / ::1) accepts valid enquiry with draft notice v1", async () => {
+      process.env.DATABASE_URL = "postgres://127.0.0.1:5432/ycn_test";
       const req = createValidRequest();
       const res = await POST(req);
       const json = await res.json();
@@ -238,8 +312,28 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       expect(json.data.leadId).toBe("lead_test_01");
 
       expect(mockCheckRateLimit).toHaveBeenCalledTimes(1);
-      expect(mockInsert).toHaveBeenCalledTimes(1);
-      expect(mockSendEmail).toHaveBeenCalled();
+      expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
+      expect(mockSendEmail).toHaveBeenCalledTimes(2);
+    });
+
+    it("test + unset DATABASE_URL refuses with 503, stores nothing, sends nothing", async () => {
+      delete process.env.DATABASE_URL;
+      const req = createValidRequest();
+      const res = await POST(req);
+      expect(res.status).toBe(503);
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
+      expect(mockCheckRateLimit).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
+    it("test + non-local DATABASE_URL (e.g. remote host) refuses with 503, stores nothing, sends nothing", async () => {
+      process.env.DATABASE_URL = "postgres://user:pass@ep-demo.neon.tech/neondb";
+      const req = createValidRequest();
+      const res = await POST(req);
+      expect(res.status).toBe(503);
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
+      expect(mockCheckRateLimit).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
     it("rejects invalid payload with 400 without database write", async () => {
@@ -252,7 +346,7 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       const res = await POST(req);
       expect(res.status).toBe(400);
 
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
@@ -268,7 +362,7 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       const json = await res.json();
       expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
       expect(json.error.message).toBe("Preview only. Enquiries are switched off here, so nothing will be sent.");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockCheckRateLimit).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
@@ -280,7 +374,7 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       const req = createValidRequest();
       const res = await POST(req);
       expect(res.status).toBe(503);
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
@@ -319,51 +413,61 @@ describe("Staging Contact Isolation (Fail-Closed Non-Production Boundary)", () =
       expect(html).toContain("Preview only. Enquiries are switched off here, so nothing will be sent.");
       expect(html).toContain('disabled=""');
 
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockCheckRateLimit).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
 
-  describe("Server-Rendered Initial HTML & No-JavaScript Form Safety", () => {
-    it("in preview mode: initial SSR HTML renders approved notice and disabled button with POST method", () => {
-      process.env.NEXT_PUBLIC_SITE_ENV = "staging";
+  describe("Server-Rendered Initial HTML & Fail-Closed Production Behaviour", () => {
+    it("in preview mode (staging/unset/development): renders approved preview notice, notice v1, and disabled button with POST method", () => {
+      for (const envVal of ["staging", "development", undefined] as const) {
+        if (envVal === undefined) delete process.env.NEXT_PUBLIC_SITE_ENV;
+        else process.env.NEXT_PUBLIC_SITE_ENV = envVal;
+
+        const html = renderToString(React.createElement(ContactPage));
+        expect(html).toContain("Preview only. Enquiries are switched off here, so nothing will be sent.");
+        expect(html).toContain('href="/privacy"');
+        expect(html).toContain('disabled=""');
+        expect(html).toContain('aria-disabled="true"');
+        expect(html).toContain("Send my enquiry");
+        expect(html).toContain('method="POST"');
+        expect(html).toContain('action="#"');
+      }
+    });
+
+    it("in test mode: initial SSR HTML renders notice v1, disabled button until hydration, with POST method even when DATABASE_URL is unset", () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "test";
+      delete process.env.DATABASE_URL;
 
       const html = renderToString(React.createElement(ContactPage));
-
-      // Warning banner present verbatim
-      expect(html).toContain("Preview only. Enquiries are switched off here, so nothing will be sent.");
-
-      // Button is disabled with aria-disabled in initial HTML
+      expect(html).not.toContain("Preview only. Enquiries are switched off here");
+      expect(html).toContain('href="/privacy"');
       expect(html).toContain('disabled=""');
       expect(html).toContain('aria-disabled="true"');
-
-      // Button text remains canonical "Send my enquiry"
       expect(html).toContain("Send my enquiry");
-
-      // Form method is POST and action is # to prevent implicit GET URL data leakage
       expect(html).toContain('method="POST"');
       expect(html).toContain('action="#"');
     });
 
-    it("in production mode: initial SSR HTML has disabled button until client hydration, with POST method", () => {
+    it("in production mode without an approved production notice: replaces form with 3B message, omits form/POST, and API refuses with 503", async () => {
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
 
       const html = renderToString(React.createElement(ContactPage));
+      expect(html).toContain(PRODUCTION_FORM_UNAVAILABLE_MESSAGE.replace(/'/g, "&#x27;"));
+      expect(html).not.toContain("<form");
+      expect(html).not.toContain("Send my enquiry");
+      expect(html).toContain("hello@ycnlabs.com");
+      expect(html).toContain("+91 83412 26694");
 
-      // Warning banner absent in production
-      expect(html).not.toContain("Preview only. Enquiries are switched off here");
-
-      // Initial SSR button starts disabled before hydration (pre-hydration safety)
-      expect(html).toContain('disabled=""');
-      expect(html).toContain('aria-disabled="true"');
-
-      // Button text is canonical "Send my enquiry"
-      expect(html).toContain("Send my enquiry");
-
-      // Form method is POST and action is #
-      expect(html).toContain('method="POST"');
-      expect(html).toContain('action="#"');
+      const res = await POST(createValidRequest());
+      const json = await res.json();
+      expect(res.status).toBe(503);
+      expect(json.success).toBe(false);
+      expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
+      expect(json.error.message).toBe(PRODUCTION_FORM_UNAVAILABLE_MESSAGE);
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
 });

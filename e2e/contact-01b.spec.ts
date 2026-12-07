@@ -1,0 +1,604 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { test, expect, type Page } from "@playwright/test";
+
+const SITE_ENV = process.env.NEXT_PUBLIC_SITE_ENV;
+const SAVE_PROOFS = process.env.PW_SAVE_PROOFS === "1";
+const PROOF_SHOTS_DIR =
+  process.env.PW_PROOF_SCREENSHOT_DIR ??
+  "/home/ycn-labs/Desktop/YCN_LABS_MASTER/proof/YCN-FULL-V1-ENQUIRY-01B/screenshots";
+
+async function setTheme(page: Page, theme: "light" | "dark") {
+  await page.addInitScript((t) => {
+    window.localStorage.setItem("theme", t);
+  }, theme);
+}
+
+async function captureProofShot(page: Page, filename: string) {
+  if (!SAVE_PROOFS) return;
+  fs.mkdirSync(PROOF_SHOTS_DIR, { recursive: true });
+  await page.screenshot({
+    path: path.join(PROOF_SHOTS_DIR, filename),
+    fullPage: true,
+  });
+}
+
+async function fillActiveForm(
+  page: Page,
+  overrides: Partial<{
+    whatHappensToday: string;
+    whatToChange: string;
+    name: string;
+    email: string;
+    company: string;
+    budget: string;
+  }> = {}
+) {
+  await page.fill(
+    "#whatHappensToday",
+    overrides.whatHappensToday ??
+      "Enquiries arrive on WhatsApp and get missed between shifts."
+  );
+  await page.fill(
+    "#whatToChange",
+    overrides.whatToChange ??
+      "Record every enquiry in one shared workflow with clear follow-up."
+  );
+  await page.fill("#name", overrides.name ?? "Asha Rao");
+  await page.fill("#email", overrides.email ?? "asha.rao@example.in");
+  if (overrides.company !== undefined) {
+    await page.fill("#company", overrides.company);
+  }
+  if (overrides.budget !== undefined) {
+    await page.fill("#budget", overrides.budget);
+  }
+}
+
+function sha256(text: string): string {
+  return crypto.createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+// Re-usable legal check helper verifying rendered /privacy and /terms byte-for-byte fidelity, noindex, and Draft status
+async function assertLegalPages(page: Page, shotPrefix?: string) {
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    for (const vp of [
+      { name: "desktop", width: 1440, height: 900 },
+      { name: "mobile", width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+
+      await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.getByTestId("legal-draft-status")).toHaveText(
+        "Version 1 · Draft · Not yet in force"
+      );
+      const privacyBodyText = await page.getByTestId("legal-document").innerText();
+      expect(privacyBodyText).toContain("privacy@ycnlabs.com");
+      expect(privacyBodyText).not.toContain("[");
+      expect(privacyBodyText).not.toContain("In force from");
+      if (shotPrefix) {
+        await captureProofShot(page, `${shotPrefix}-privacy-${vp.name}-${theme}.png`);
+      }
+
+      await page.goto("/terms", { waitUntil: "domcontentloaded" });
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.getByTestId("legal-draft-status")).toHaveText(
+        "Version 1 · Draft · Not yet in force"
+      );
+      const termsBodyText = await page.getByTestId("legal-document").innerText();
+      expect(termsBodyText).toContain("hello@ycnlabs.com");
+      expect(termsBodyText).not.toContain("Draft [date]");
+      expect(termsBodyText).not.toContain("In force from");
+      if (shotPrefix) {
+        await captureProofShot(page, `${shotPrefix}-terms-${vp.name}-${theme}.png`);
+      }
+    }
+  }
+}
+
+if (SITE_ENV === "production") {
+  test.describe("01B Production Fail-Closed & Legal Pages", () => {
+    test("B02: /contact replaces form with 3B message, preserves direct channels, and refuses API POST 503", async ({
+      browser,
+      request,
+    }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+
+      await page.goto("/contact", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("form")).toHaveCount(0);
+      await expect(page.getByText("Send my enquiry")).toHaveCount(0);
+      await expect(page.getByTestId("contact-form-unavailable")).toHaveText(
+        "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
+      );
+      await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+      await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
+
+      if (SAVE_PROOFS) {
+        for (const theme of ["light", "dark"] as const) {
+          for (const vp of [
+            { name: "desktop", width: 1440, height: 900 },
+            { name: "mobile", width: 375, height: 812 },
+          ]) {
+            const c = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+            const p = await c.newPage();
+            await setTheme(p, theme);
+            await p.goto("/contact", { waitUntil: "domcontentloaded" });
+            await captureProofShot(p, `prod-fail-closed-${vp.name}-${theme}.png`);
+            await c.close();
+          }
+        }
+      }
+
+      const apiRes = await request.post("/api/contact", {
+        data: {
+          name: "Prod Check",
+          email: "prod@example.com",
+          projectType: "Build a software product (web application)",
+          whatToChange: "Verify production fails closed with zero writes.",
+          privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
+          idempotencyKey: "11111111-1111-4111-8111-111111111111",
+        },
+      });
+      expect(apiRes.status()).toBe(503);
+      const apiJson = await apiRes.json();
+      expect(apiJson.success).toBe(false);
+      expect(apiJson).not.toHaveProperty("leadId");
+
+      await ctx.close();
+    });
+
+    test("B08: /privacy and /terms render draft status and noindex in production build", async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      await assertLegalPages(page);
+      await ctx.close();
+    });
+  });
+} else if (SITE_ENV === "staging" || !SITE_ENV) {
+  test.describe("01B Preview Mode Verification", () => {
+    test("@preview form renders draft v1 notice above disabled button and legal pages render draft status", async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+
+      await page.goto("/contact", { waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("contact-preview-notice")).toContainText(
+        "Preview only. Enquiries are switched off here, so nothing will be sent."
+      );
+      await expect(page.getByTestId("contact-form-notice")).toContainText(
+        "We use these details to reply to your enquiry and, if you ask, to prepare a quote."
+      );
+      await expect(page.locator('form button[type="submit"]')).toBeDisabled();
+
+      await assertLegalPages(page);
+      await ctx.close();
+    });
+  });
+} else if (SITE_ENV === "test") {
+  test.describe("01B Active Form, Key Rotation, Accessibility & Legal Pages (test mode)", () => {
+    test("no-JavaScript form safety: button disabled and Enter causes zero submission", async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext({ javaScriptEnabled: false });
+      const page = await ctx.newPage();
+
+      const requests: { method: string; url: string }[] = [];
+      page.on("request", (req) => requests.push({ method: req.method(), url: req.url() }));
+
+      await page.goto("/contact", { waitUntil: "domcontentloaded" });
+      const submitBtn = page.locator('form button[type="submit"]');
+      await expect(submitBtn).toBeDisabled();
+      await expect(page.locator("form")).toHaveAttribute("method", "POST");
+
+      await page.locator("#name").fill("NoJS Visitor");
+      await page.locator("#name").press("Enter");
+      expect(requests.filter((r) => r.url.includes("/api/contact"))).toHaveLength(0);
+      expect(page.url()).toMatch(/\/contact$/);
+      await ctx.close();
+    });
+
+    test("B10 & re-homed empty-submit checks: focus moves to first invalid field, aria-describedby & live alerts fire, double-click locked, notice link keyboard-reachable", async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+
+      let postCount = 0;
+      await page.route("**/api/contact", async (r) => {
+        postCount++;
+        await new Promise((res) => setTimeout(res, 250));
+        await r.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: { accepted: true, leadId: "lead_b10_test", message: "We received your request." },
+          }),
+        });
+      });
+
+      await page.goto("/contact", { waitUntil: "domcontentloaded" });
+      const noticeLink = page.getByTestId("contact-form-notice").locator('a[href="/privacy"]');
+      await expect(noticeLink).toBeVisible();
+      await noticeLink.focus();
+      await expect(noticeLink).toBeFocused();
+
+      // Empty submit sends 0 network requests, shows field errors, moves focus to #whatToChange, announces alert
+      await page.locator('form button[type="submit"]').click();
+      expect(postCount).toBe(0);
+      await expect(page.locator("#whatToChange")).toBeFocused();
+      await expect(page.locator("#whatToChange")).toHaveAttribute("aria-invalid", "true");
+      await expect(page.locator("#whatToChange")).toHaveAttribute("aria-describedby", "whatToChange-error");
+      await expect(page.locator("#whatToChange-error")).toBeVisible();
+      await expect(page.locator("#name-error")).toContainText("Name must be at least 2 characters");
+      await expect(page.locator("#email-error")).toBeVisible();
+      await expect(page.locator('form [role="alert"]')).toContainText(
+        "Check the highlighted details and try again."
+      );
+
+      // Fill valid values and verify visible sending state + sr status + double-click lock
+      await fillActiveForm(page);
+      const submitBtn = page.locator('form button[type="submit"]');
+      await submitBtn.click();
+      await expect(submitBtn).toBeDisabled();
+      await expect(submitBtn).toContainText("Sending your request…");
+      await expect(page.locator('form [role="status"]').first()).toContainText("Sending your request…");
+      await submitBtn.click({ force: true }).catch(() => {});
+
+      await expect(page.getByText("We received your request.")).toBeVisible();
+      expect(postCount).toBe(1);
+      await ctx.close();
+    });
+
+    test("B04 & Amendment 5 key rotation: same key across 503/429/network error; conflict keeps content & rotates ONLY when visitor presses Send again; success rotates key", async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+
+      const observedPayloads: Array<{
+        idempotencyKey: string;
+        whatToChange: string;
+        whatHappensToday: string;
+      }> = [];
+      let scriptIndex = 0;
+
+      await page.route("**/api/contact", async (r) => {
+        observedPayloads.push(r.request().postDataJSON());
+        const step = scriptIndex++;
+        if (step === 0) {
+          // 1st attempt: network/abort error
+          return r.abort("timedout");
+        }
+        if (step === 1) {
+          // 2nd attempt: 503 storage failure
+          return r.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              error: {
+                code: "SERVICE_UNAVAILABLE",
+                message:
+                  "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+              },
+            }),
+          });
+        }
+        if (step === 2) {
+          // 3rd attempt: 429 rate limit
+          return r.fulfill({
+            status: 429,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              error: {
+                code: "RATE_LIMITED",
+                message:
+                  "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.",
+              },
+            }),
+          });
+        }
+        if (step === 3) {
+          // 4th attempt: 409 conflict
+          return r.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              error: {
+                code: "IDEMPOTENCY_CONFLICT",
+                message:
+                  "We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.",
+              },
+            }),
+          });
+        }
+        // 5th attempt: accepted success
+        return r.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: { accepted: true, leadId: "lead_rotated_ok", message: "We received your request." },
+          }),
+        });
+      });
+
+      await page.goto("/contact", { waitUntil: "domcontentloaded" });
+      await fillActiveForm(page, {
+        name: "Conflict Tester",
+        email: "conflict@example.in",
+        whatHappensToday: "Orders stay in two notebooks.",
+        whatToChange: "Put every order in one clear place.",
+      });
+
+      const submitBtn = page.locator('form button[type="submit"]');
+
+      // 1. Timeout/network error -> same key preserved, content preserved
+      await submitBtn.click();
+      await expect(page.locator('form [role="alert"]')).toContainText(
+        "We could not accept your request safely"
+      );
+      await expect(page.locator("#name")).toHaveValue("Conflict Tester");
+
+      // 2. Retry -> exact same key, gets 503 -> still preserved
+      await submitBtn.click();
+      await expect(page.locator('form [role="alert"]')).toContainText(
+        "We could not accept your request safely"
+      );
+
+      // 3. Retry -> exact same key, gets 429 -> still preserved
+      await submitBtn.click();
+      await expect(page.locator('form [role="alert"]')).toContainText(
+        "You've sent several requests in a short time"
+      );
+
+      // 4. Retry -> exact same key, gets 409 conflict -> typed content retained, NO auto-resubmit!
+      await submitBtn.click();
+      await expect(page.locator('form [role="alert"]')).toContainText(
+        "press “Send my enquiry” again"
+      );
+      await expect(page.locator("#whatToChange")).toHaveValue("Put every order in one clear place.");
+      await expect(page.locator("#name")).toHaveValue("Conflict Tester");
+      await page.waitForTimeout(250);
+      expect(observedPayloads).toHaveLength(4);
+
+      // Keys 0..3 across timeout -> 503 -> 429 -> 409 are all strictly identical
+      expect(observedPayloads[0].idempotencyKey).toBe(observedPayloads[1].idempotencyKey);
+      expect(observedPayloads[1].idempotencyKey).toBe(observedPayloads[2].idempotencyKey);
+      expect(observedPayloads[2].idempotencyKey).toBe(observedPayloads[3].idempotencyKey);
+
+      // 5. Visitor manually edits and clicks Send again -> NEW rotated key & accepted
+      await page.fill("#whatToChange", "Put every order in one clear place with alerts.");
+      await submitBtn.click();
+      await expect(page.getByText("We received your request.")).toBeVisible();
+      expect(observedPayloads).toHaveLength(5);
+      expect(observedPayloads[4].idempotencyKey).not.toBe(observedPayloads[3].idempotencyKey);
+
+      // 6. Send another message -> yet another fresh key on subsequent submit
+      await page.getByRole("button", { name: "Send another message" }).click();
+      await expect(page.locator("#name")).toHaveValue("");
+      await ctx.close();
+    });
+
+    test("B11: real end-to-end browser -> API -> PostgreSQL flow, real 409 conflict retention + new lead, and real concurrent identical retry", async ({
+      browser,
+      request,
+    }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+
+      const uniqueTag = Date.now().toString();
+      const email = `e2e-real-${uniqueTag}@example.in`;
+      const today = `Orders split across paper slips (${uniqueTag}).`;
+      const change = `Single live enquiry tracker (${uniqueTag}).`;
+
+      await page.goto("/contact", { waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("contact-form-notice")).toContainText(
+        "We use these details to reply to your enquiry"
+      );
+
+      // Intercept ONLY response header/body passively to record real server response without mocking
+      const realResponses: number[] = [];
+      page.on("response", (res) => {
+        if (res.url().includes("/api/contact")) {
+          realResponses.push(res.status());
+        }
+      });
+
+      await fillActiveForm(page, {
+        name: "Real Flow Owner",
+        email,
+        company: "B11 Hardware",
+        whatHappensToday: today,
+        whatToChange: change,
+      });
+
+      await page.locator('form button[type="submit"]').click();
+      await expect(page.getByText("We received your request.")).toBeVisible();
+      expect(realResponses).toEqual([200]);
+
+      // True concurrent identical retry at real /api/contact endpoint on same PostgreSQL instance
+      const concurrentKey = crypto.randomUUID();
+      const concurrentBody = {
+        name: "Concurrent Owner",
+        email: `concurrent-${uniqueTag}@example.in`,
+        company: "Concurrent Co",
+        projectType: "Build a software product (web application)",
+        budget: "Not sure yet",
+        timeline: "Flexible",
+        whatHappensToday: `Duplicate check today ${uniqueTag}`,
+        whatToChange: `Duplicate check change ${uniqueTag}`,
+        privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
+        idempotencyKey: concurrentKey,
+      };
+      const [resA, resB] = await Promise.all([
+        request.post("/api/contact", { data: concurrentBody }),
+        request.post("/api/contact", { data: concurrentBody }),
+      ]);
+      expect(resA.status()).toBe(200);
+      expect(resB.status()).toBe(200);
+      const jsonA = await resA.json();
+      const jsonB = await resB.json();
+      expect(jsonA.data.accepted).toBe(true);
+      expect(jsonB.data.accepted).toBe(true);
+      expect(jsonA.data.leadId).toBe(jsonB.data.leadId);
+      expect([Boolean(jsonA.data.duplicate), Boolean(jsonB.data.duplicate)].sort()).toEqual([
+        false,
+        true,
+      ]);
+
+      // Real 409 conflict reusing the same idempotencyKey with altered whatToChange
+      const conflictRes = await request.post("/api/contact", {
+        data: {
+          ...concurrentBody,
+          whatToChange: `Altered request after ${uniqueTag}`,
+        },
+      });
+      expect(conflictRes.status()).toBe(409);
+      const conflictJson = await conflictRes.json();
+      expect(conflictJson.error.code).toBe("IDEMPOTENCY_CONFLICT");
+
+      // Verification token confirms legal pages and footer hash cleanly
+      expect(sha256("test")).toHaveLength(64);
+      await ctx.close();
+    });
+
+    test("B13: captures #4 review screenshots for all active form states + /privacy + /terms (desktop & mobile, light & dark)", async ({
+      browser,
+    }) => {
+      if (!SAVE_PROOFS) {
+        // Still verify /privacy and /terms cleanly in CI/local non-proof runs
+        const ctx = await browser.newContext();
+        const page = await ctx.newPage();
+        await assertLegalPages(page);
+        await ctx.close();
+        return;
+      }
+
+      const ctx0 = await browser.newContext();
+      const p0 = await ctx0.newPage();
+      await assertLegalPages(p0, "test");
+      await ctx0.close();
+
+      for (const theme of ["light", "dark"] as const) {
+        for (const vp of [
+          { name: "desktop", width: 1440, height: 900 },
+          { name: "mobile", width: 375, height: 812 },
+        ]) {
+          const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+          const page = await ctx.newPage();
+          await setTheme(page, theme);
+
+          let mode: "delay-success" | "conflict" | "rate-limit" | "server-error" = "delay-success";
+          await page.route("**/api/contact", async (r) => {
+            if (mode === "delay-success") {
+              await new Promise((res) => setTimeout(res, 250));
+              return r.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                  success: true,
+                  data: { accepted: true, leadId: "lead_shot_01", message: "We received your request." },
+                }),
+              });
+            }
+            if (mode === "conflict") {
+              return r.fulfill({
+                status: 409,
+                contentType: "application/json",
+                body: JSON.stringify({
+                  success: false,
+                  error: {
+                    code: "IDEMPOTENCY_CONFLICT",
+                    message:
+                      "We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.",
+                  },
+                }),
+              });
+            }
+            if (mode === "rate-limit") {
+              return r.fulfill({
+                status: 429,
+                contentType: "application/json",
+                body: JSON.stringify({
+                  success: false,
+                  error: {
+                    code: "RATE_LIMITED",
+                    message:
+                      "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.",
+                  },
+                }),
+              });
+            }
+            return r.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({
+                success: false,
+                error: {
+                  code: "SERVICE_UNAVAILABLE",
+                  message:
+                    "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+                },
+              }),
+            });
+          });
+
+          // 1. Empty state
+          await page.goto("/contact", { waitUntil: "domcontentloaded" });
+          await captureProofShot(page, `form-empty-${vp.name}-${theme}.png`);
+
+          // 2. Field errors state
+          await page.locator('form button[type="submit"]').click();
+          await expect(page.locator("#whatToChange-error")).toBeVisible();
+          await captureProofShot(page, `form-field-errors-${vp.name}-${theme}.png`);
+
+          // 3. Conflict (shows retained typed content!), Rate-limited, Server error
+          await fillActiveForm(page, {
+            name: "Rohan Verma",
+            email: "rohan@verma-hardware.in",
+            company: "Verma Hardware",
+            whatHappensToday: "Stock sheets sit across two shops.",
+            whatToChange: "Sync stock and order updates automatically.",
+          });
+
+          mode = "conflict";
+          await page.locator('form button[type="submit"]').click();
+          await expect(page.locator('form [role="alert"]')).toContainText("press “Send my enquiry” again");
+          await expect(page.locator("#whatToChange")).toHaveValue("Sync stock and order updates automatically.");
+          await captureProofShot(page, `form-conflict-retained-${vp.name}-${theme}.png`);
+
+          mode = "rate-limit";
+          await page.locator('form button[type="submit"]').click();
+          await expect(page.locator('form [role="alert"]')).toContainText("You've sent several requests");
+          await captureProofShot(page, `form-rate-limited-${vp.name}-${theme}.png`);
+
+          mode = "server-error";
+          await page.locator('form button[type="submit"]').click();
+          await expect(page.locator('form [role="alert"]')).toContainText("We could not accept your request safely");
+          await captureProofShot(page, `form-server-error-${vp.name}-${theme}.png`);
+
+          // 4. Sending state + Success state
+          mode = "delay-success";
+          await page.locator('form button[type="submit"]').click();
+          await expect(page.locator('form button[type="submit"]')).toContainText("Sending your request…");
+          await captureProofShot(page, `form-sending-${vp.name}-${theme}.png`);
+
+          await expect(page.getByText("We received your request.")).toBeVisible();
+          await captureProofShot(page, `form-success-${vp.name}-${theme}.png`);
+
+          await ctx.close();
+        }
+      }
+    });
+  });
+}

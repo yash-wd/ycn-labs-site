@@ -1,4 +1,4 @@
-import { escapeHtml } from "@/lib/security/sanitize";
+import { escapeHtml } from "../security/sanitize";
 
 export interface LeadNotificationRecord {
   leadId: string;
@@ -21,6 +21,24 @@ export interface FormattedOperatorNotification {
   html: string;
   usesSplitFields: boolean;
 }
+
+/**
+ * Approved non-echo visitor acknowledgement email (YCN-FULL-V1-ENQUIRY-01B, Seat #1 / Amendment 8 §3).
+ * Contains zero visitor-supplied fields and makes no reply-time promise.
+ */
+export const VISITOR_ACK_EMAIL = Object.freeze({
+  subject: "We received your enquiry — YCN Labs",
+  text: [
+    "Hello,",
+    "",
+    "Thank you for contacting YCN Labs. We have received your enquiry.",
+    "",
+    "If you did not send it, you can ignore this email.",
+    "",
+    "Yaseen",
+    "YCN Labs",
+  ].join("\n"),
+});
 
 /**
  * Pure formatter for primary and retry operator lead notifications.

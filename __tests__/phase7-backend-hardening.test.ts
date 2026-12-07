@@ -1,12 +1,28 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  FORM_NOTICE_V1,
+  FORM_NOTICE_V1_TEXT,
+  FORM_NOTICE_V1_VERSION_ID,
+  PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+} from "@/lib/contact/notices";
+import {
+  leads,
+  privacyNoticeVersions,
+  leadConsentEvents,
+  leadSubmissionReceipts,
+  leadSubmissionClaims,
+} from "@/lib/db/schema";
 
-// Mock DB
-const mockInsert = vi.fn();
-const mockInsertValues = vi.fn();
-const mockInsertReturning = vi.fn();
-const mockOnConflictDoNothing = vi.fn().mockReturnValue({ returning: mockInsertReturning });
-mockInsert.mockReturnValue({ values: mockInsertValues });
-mockInsertValues.mockReturnValue({ onConflictDoNothing: mockOnConflictDoNothing, returning: mockInsertReturning });
+// Mock DB supporting both transactional acceptance core and direct recovery operations
+const mockExecute = vi.fn();
+const mockReceiptLookupLimit = vi.fn();
+const mockLegacyLeadLookupLimit = vi.fn();
+const mockNoticeLookupFor = vi.fn();
+const mockClaimLookupLimit = vi.fn();
+const mockLeadInsertReturning = vi.fn();
+const mockConsentValues = vi.fn();
+const mockClaimReturning = vi.fn();
+const mockReceiptValues = vi.fn();
 
 const mockUpdate = vi.fn();
 const mockSet = vi.fn();
@@ -31,24 +47,95 @@ mockDelete.mockReturnValue({ where: mockDeleteWhere });
 mockDeleteWhere.mockReturnValue({ returning: mockReturning });
 mockReturning.mockResolvedValue([{ id: 1 }]);
 
+const validSeededNotice = {
+  noticeVersionId: FORM_NOTICE_V1_VERSION_ID,
+  noticeType: "enquiry",
+  environmentScope: "nonproduction",
+  status: "published_immutable",
+  defaultEnquiryBasisCode: "voluntary_provision",
+  coversEnquiryProcessing: true,
+  coversProductUpdatesEmail: false,
+  contentSnapshot: FORM_NOTICE_V1_TEXT,
+  contentSha256: FORM_NOTICE_V1.sha256,
+  publishedAt: new Date("2026-12-07T00:00:00Z"),
+  effectiveAt: new Date("2026-12-07T00:00:00Z"),
+  supersededAt: null,
+  ownerApprovedBy: "Seat #1 / Owner Draft Notice v1",
+  ownerApprovedAt: new Date("2026-12-07T00:00:00Z"),
+};
+
+function makeTx() {
+  return {
+    execute: (...args: unknown[]) => mockExecute(...args),
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () => {
+          if (table === privacyNoticeVersions) {
+            return {
+              limit: () => ({
+                for: () => mockNoticeLookupFor(),
+              }),
+            };
+          }
+          if (table === leadSubmissionReceipts) {
+            return { limit: () => mockReceiptLookupLimit() };
+          }
+          if (table === leads) {
+            return { limit: () => mockLegacyLeadLookupLimit() };
+          }
+          if (table === leadSubmissionClaims) {
+            return { limit: () => mockClaimLookupLimit() };
+          }
+          return { limit: async () => [] };
+        },
+      }),
+    }),
+    insert: (table: unknown) => ({
+      values: (...args: unknown[]) => {
+        if (table === leads) {
+          return {
+            onConflictDoNothing: () => ({
+              returning: () => mockLeadInsertReturning(...args),
+            }),
+          };
+        }
+        if (table === leadConsentEvents) {
+          return mockConsentValues(...args);
+        }
+        if (table === leadSubmissionClaims) {
+          return {
+            onConflictDoUpdate: () => ({
+              returning: () => mockClaimReturning(...args),
+            }),
+          };
+        }
+        if (table === leadSubmissionReceipts) {
+          return mockReceiptValues(...args);
+        }
+        return Promise.resolve([]);
+      },
+    }),
+  };
+}
+
 vi.mock("@/lib/db/db", () => ({
   db: {
-    insert: (...args: any[]) => mockInsert(...args),
+    transaction: async (cb: (tx: ReturnType<typeof makeTx>) => Promise<unknown>) =>
+      cb(makeTx()),
     update: (...args: any[]) => mockUpdate(...args),
     select: (...args: any[]) => mockSelect(...args),
     delete: (...args: any[]) => mockDelete(...args),
   },
 }));
 
-// Mock Security & Ratelimit
 const mockCheckRateLimit = vi.fn();
 
 vi.mock("@/lib/security/ratelimit", () => ({
   checkRateLimit: (...args: any[]) => mockCheckRateLimit(...args),
-  hashClientIp: (req: Request) => "mock_hashed_ip_123",
+  hashClientIp: () => "mock_hashed_ip_123",
+  getRateLimitSecret: () => "synthetic-test-secret-at-least-32-chars",
 }));
 
-// Mock Resend
 const mockSendEmail = vi.fn();
 vi.mock("resend", () => ({
   Resend: class {
@@ -63,6 +150,8 @@ vi.mock("@sentry/nextjs", () => ({
 }));
 
 import { POST } from "@/app/api/contact/route";
+import { computePayloadDigestHmac, normalizeEnquirySubmission } from "@/lib/contact/acceptance";
+import { enquirySubmissionSchema } from "@/lib/validation/contact";
 import {
   retryLeadNotification,
   getPendingOrFailedLeads,
@@ -71,12 +160,17 @@ import {
   purgeLeadsOlderThan,
 } from "@/lib/db/recovery";
 import { sanitizeNotificationError } from "@/lib/security/sanitize";
-import crypto from "crypto";
 
-describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
+describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring)", () => {
+  const prevSiteEnv = process.env.NEXT_PUBLIC_SITE_ENV;
+  const prevDbUrl = process.env.DATABASE_URL;
+  const prevResendKey = process.env.RESEND_API_KEY;
+  const prevDestEmail = process.env.LEAD_DESTINATION_EMAIL;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.NEXT_PUBLIC_SITE_ENV = "production";
+    process.env.NEXT_PUBLIC_SITE_ENV = "test";
+    process.env.DATABASE_URL = "postgres://127.0.0.1:5432/ycn_test";
     process.env.RESEND_API_KEY = "re_test_key";
     process.env.LEAD_DESTINATION_EMAIL = "hello@ycnlabs.com";
 
@@ -86,24 +180,64 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       remaining: 4,
       resetSeconds: 3600,
     });
-    mockInsertReturning.mockResolvedValue([{ id: 1, leadId: "lead_test_phase7" }]);
-    mockInsertValues.mockReturnValue({ onConflictDoNothing: mockOnConflictDoNothing, returning: mockInsertReturning });
+    mockExecute.mockResolvedValue([]);
+    mockReceiptLookupLimit.mockResolvedValue([]);
+    mockLegacyLeadLookupLimit.mockResolvedValue([]);
+    mockNoticeLookupFor.mockResolvedValue([validSeededNotice]);
+    mockClaimLookupLimit.mockResolvedValue([]);
+    mockLeadInsertReturning.mockResolvedValue([{ leadId: "lead_test_phase7" }]);
+    mockConsentValues.mockResolvedValue([]);
+    mockClaimReturning.mockResolvedValue([{ id: 1, leadId: "lead_test_phase7" }]);
+    mockReceiptValues.mockResolvedValue([]);
+
     mockUpdateWhere.mockResolvedValue({ rowCount: 1 });
     mockSendEmail.mockResolvedValue({ data: { id: "email_ok_1" }, error: null });
+  });
+
+  afterEach(() => {
+    if (prevSiteEnv !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prevSiteEnv;
+    else delete process.env.NEXT_PUBLIC_SITE_ENV;
+    if (prevDbUrl !== undefined) process.env.DATABASE_URL = prevDbUrl;
+    else delete process.env.DATABASE_URL;
+    if (prevResendKey !== undefined) process.env.RESEND_API_KEY = prevResendKey;
+    else delete process.env.RESEND_API_KEY;
+    if (prevDestEmail !== undefined) process.env.LEAD_DESTINATION_EMAIL = prevDestEmail;
+    else delete process.env.LEAD_DESTINATION_EMAIL;
   });
 
   const validEnquiry = {
     name: "Sarah Jenkins",
     email: "sarah@acme-logistics.co.uk",
     company: "Acme Logistics",
-    projectType: "Business systems & automation",
-    budget: "£15,000 – £30,000",
+    projectType: "Reduce repetitive work (Business systems & automation)",
+    budget: "Not sure yet",
     timeline: "1 – 3 months",
     preferredContactMethod: "Email",
-    message: "Our warehouse dispatch tracking requires a bespoke mobile tool.",
+    whatHappensToday: "Drivers call the office for every update.",
+    whatToChange: "Our warehouse dispatch tracking requires a bespoke mobile tool.",
+    privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
+    idempotencyKey: "55555555-5555-4555-8555-555555555555",
   };
 
   describe("1. Validation & Input Sanitization", () => {
+    it("fails closed in production with 503, zero storage, and zero email", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      const req = new Request("http://localhost:3000/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validEnquiry),
+      });
+
+      const res = await POST(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(503);
+      expect(json.success).toBe(false);
+      expect(json.error.message).toBe(PRODUCTION_FORM_UNAVAILABLE_MESSAGE);
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
     it("accepts valid enquiry and trims whitespace", async () => {
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
@@ -120,16 +254,16 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(json.data.accepted).toBe(true);
       expect(json.data.leadId).toMatch(/^lead_/);
 
-      expect(mockInsert).toHaveBeenCalledTimes(1);
+      expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
     });
 
-    it("rejects whitespace-only message (< 10 chars after trimming)", async () => {
+    it("rejects whitespace-only whatToChange (< 10 chars after trimming)", async () => {
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...validEnquiry,
-          message: "          ",
+          whatToChange: "          ",
         }),
       });
 
@@ -139,7 +273,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(res.status).toBe(400);
       expect(json.success).toBe(false);
       expect(json.error.code).toBe("INVALID_INPUT");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
     });
 
     it("rejects invalid email formats", async () => {
@@ -157,7 +291,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
 
       expect(res.status).toBe(400);
       expect(json.error.code).toBe("INVALID_INPUT");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
     });
 
     it("rejects payload exceeding 64KB size limit", async () => {
@@ -170,7 +304,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
         },
         body: JSON.stringify({
           ...validEnquiry,
-          message: largeMessage,
+          whatToChange: largeMessage,
         }),
       });
 
@@ -179,7 +313,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
 
       expect(res.status).toBe(413);
       expect(json.error.code).toBe("PAYLOAD_TOO_LARGE");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
     });
 
     it("rejects unsupported media type (non-JSON)", async () => {
@@ -194,7 +328,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
 
       expect(res.status).toBe(415);
       expect(json.error.code).toBe("UNSUPPORTED_MEDIA");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
     });
 
     it("handles honeypot silently without database insertion", async () => {
@@ -214,14 +348,14 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(json.success).toBe(true);
       expect(json.data.processed).toBe(true);
       expect(json.data.accepted).toBe(false);
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
 
   describe("2. Durable Acceptance & Storage Failure Boundaries", () => {
     it("returns 503 temporary failure and NO false success when database insert fails", async () => {
-      mockInsertValues.mockRejectedValueOnce(new Error("Connection terminated unexpectedly"));
+      mockLeadInsertReturning.mockRejectedValueOnce(new Error("Connection terminated unexpectedly"));
 
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
@@ -238,7 +372,6 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(json.error.message).toBe(
         "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route."
       );
-      // Operator notification MUST NOT be called
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
@@ -251,8 +384,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
 
       const res = await POST(req);
       expect(res.status).toBe(200);
-
-      expect(mockInsert).toHaveBeenCalledTimes(1);
+      expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -269,14 +401,11 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       const res = await POST(req);
       const json = await res.json();
 
-      // Lead is still accepted and recorded
       expect(res.status).toBe(200);
       expect(json.success).toBe(true);
       expect(json.data.accepted).toBe(true);
       expect(json.data.message).toBe("We received your request.");
-      expect(mockInsert).toHaveBeenCalledTimes(1);
-
-      // Status marked failed for operator recovery
+      expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
       expect(mockUpdate).toHaveBeenCalled();
     });
 
@@ -297,7 +426,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
 
       expect(res.status).toBe(200);
       expect(json.data.accepted).toBe(true);
-      expect(mockInsert).toHaveBeenCalledTimes(1);
+      expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
       expect(mockUpdate).toHaveBeenCalled();
     });
 
@@ -334,7 +463,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
   });
 
   describe("4. Recovery Functions & Data Operations", () => {
-    it("retryLeadNotification successfully delivers and updates notification status to sent", async () => {
+    it("retryLeadNotification delivers split answers via formatOperatorLeadNotification and updates status to sent", async () => {
       const testLead = {
         id: 42,
         leadId: "lead_test_retry_1",
@@ -342,10 +471,12 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
         email: "marcus@rome.com",
         company: "Empire",
         projectType: "Custom software",
-        budget: "£30,000+",
+        budget: "Flexible",
         timeline: "Flexible",
         preferredContactMethod: "Email",
-        message: "Building a philosophy library management system.",
+        whatHappensToday: "Scrolls sit on two desks.",
+        whatToChange: "Building a philosophy library management system.",
+        message: "What happens today:\nScrolls sit on two desks.\n\nWhat we want to change:\nBuilding a philosophy library management system.",
         status: "accepted",
         notificationStatus: "failed",
         notificationAttempts: 1,
@@ -361,7 +492,39 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(result.success).toBe(true);
       expect(result.leadId).toBe("lead_test_retry_1");
       expect(mockSendEmail).toHaveBeenCalledTimes(1);
+      const sentPayload = mockSendEmail.mock.calls[0][0];
+      expect(sentPayload.text).toContain("What happens today:\nScrolls sit on two desks.");
+      expect(sentPayload.text).toContain("What we want to change:\nBuilding a philosophy library management system.");
       expect(mockUpdate).toHaveBeenCalled();
+    });
+
+    it("retryLeadNotification preserves legacy message fallback when split fields are absent", async () => {
+      const legacyLead = {
+        id: 44,
+        leadId: "lead_legacy_retry",
+        name: "Legacy Owner",
+        email: "legacy@example.com",
+        company: null,
+        projectType: "Build a software product (web application)",
+        budget: null,
+        timeline: null,
+        preferredContactMethod: null,
+        whatHappensToday: null,
+        whatToChange: null,
+        message: "Legacy enquiry message preserved intact.",
+        status: "accepted",
+        notificationStatus: "failed",
+        notificationAttempts: 0,
+        createdAt: new Date(),
+      };
+
+      mockLimit.mockResolvedValueOnce([legacyLead]);
+      mockSendEmail.mockResolvedValueOnce({ data: { id: "resend_legacy_ok" }, error: null });
+
+      const result = await retryLeadNotification("lead_legacy_retry");
+
+      expect(result.success).toBe(true);
+      expect(mockSendEmail.mock.calls[0][0].text).toContain("Legacy enquiry message preserved intact.");
     });
 
     it("retryLeadNotification avoids resending if lead was already sent", async () => {
@@ -422,8 +585,20 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
 
   describe("5. Deduplication & Idempotency", () => {
     it("recognizes duplicate submission and returns 200 without duplicate DB insert", async () => {
-      mockInsertReturning.mockResolvedValueOnce([]);
-      mockLimit.mockResolvedValueOnce([{ id: 42, leadId: "lead_orig_dup", email: "sarah@acme-logistics.co.uk" }]);
+      const normalized = normalizeEnquirySubmission(enquirySubmissionSchema.parse(validEnquiry));
+      const expectedDigest = computePayloadDigestHmac(
+        normalized,
+        "synthetic-test-secret-at-least-32-chars",
+        "test"
+      );
+      mockReceiptLookupLimit.mockResolvedValueOnce([
+        {
+          id: 42,
+          leadId: "lead_orig_dup",
+          environmentNamespace: "test",
+          payloadDigest: expectedDigest,
+        },
+      ]);
 
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
@@ -439,6 +614,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(json.data.duplicate).toBe(true);
       expect(json.data.message).toBe("We received your request.");
       expect(json.data.leadId).toBe("lead_orig_dup");
+      expect(json.data.acknowledgementSent).toBe(false);
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
@@ -464,7 +640,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(res.status).toBe(429);
       expect(json.error.code).toBe("RATE_LIMITED");
       expect(res.headers.get("Retry-After")).toBe("60");
-      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockLeadInsertReturning).not.toHaveBeenCalled();
     });
   });
 
@@ -488,10 +664,10 @@ describe("Phase 7: Contact / Enquiry Backend Hardening", () => {
       expect(parsed.status).toBe(200);
       expect(parsed.leadId).toBeDefined();
 
-      // PII verification:
       expect(loggedJson).not.toContain(validEnquiry.email);
       expect(loggedJson).not.toContain(validEnquiry.name);
-      expect(loggedJson).not.toContain(validEnquiry.message);
+      expect(loggedJson).not.toContain(validEnquiry.whatHappensToday);
+      expect(loggedJson).not.toContain(validEnquiry.whatToChange);
 
       consoleSpy.mockRestore();
     });

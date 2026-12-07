@@ -314,6 +314,12 @@ Do not invent INR pricing thresholds.
 - **Accepted:** We received your request. [Only add response-time wording if the Claims register permits it.]
 - **Validation error:** Check the highlighted details and try again.
 - **Temporary failure:** We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.
+- **Conflict (`409 IDEMPOTENCY_CONFLICT` — `01B`):** We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.
+- **Rate-limited (`429 RATE_LIMITED` — `01B`):** You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.
+- **Production fail-closed (`01B`, no approved production notice yet):** Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can.
+- **Form notice v1 (draft, `nonproduction` `"test"` / preview UI only — `"Privacy Policy"` links to `/privacy`):** We use these details to reply to your enquiry and, if you ask, to prepare a quote. Our Privacy Policy explains who helps us process them, how long we keep them and your rights. Please don't include passwords, payment details or other sensitive information.
+- **Visitor confirmation email (`01B` best-effort post-commit, Seat #1 non-echo copy):** Subject: `We received your enquiry — YCN Labs`; Body: `Hello,\n\nThank you for contacting YCN Labs. We have received your enquiry.\n\nIf you did not send it, you can ignore this email.\n\nYaseen\nYCN Labs`
+- **Legal pages status header (`01B` `/privacy` & `/terms`, `noindex`, not professionally reviewed under `DECISION-063` Route B):** `Version 1 · Draft · Not yet in force` (no separate banner copy).
 
 Never show success when only an email attempt occurred without durable acceptance.
 

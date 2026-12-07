@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CheckCircle2, AlertCircle, Loader2, Send } from "lucide-react";
 import {
-  contactSchema,
-  ContactFormData,
+  contactFormUiSchema,
+  type ContactFormUiData,
   TIMELINE_OPTIONS,
 } from "@/lib/validation/contact";
-import { CheckCircle2, AlertCircle, Loader2, Send } from "lucide-react";
+import {
+  FORM_NOTICE_V1_VERSION_ID,
+  PREVIEW_ONLY_FORM_MESSAGE,
+  PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+  type EnquiryFormMode,
+} from "@/lib/contact/notices";
 
 function generateUUID(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -32,16 +39,61 @@ export const IMPROVEMENT_GOALS = [
 const DEFAULT_IMPROVEMENT_GOAL =
   IMPROVEMENT_GOALS.find((goal) => goal.id === "not-sure")?.value ?? IMPROVEMENT_GOALS[0].value;
 
+const TEMPORARY_FAILURE_MESSAGE =
+  "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.";
+
+const VALIDATION_SUMMARY_MESSAGE =
+  "Check the highlighted details and try again.";
+
+const CONFLICT_MESSAGE =
+  "We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.";
+
+const RATE_LIMITED_MESSAGE =
+  "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.";
+
+const FIELD_ORDER: ReadonlyArray<keyof ContactFormUiData> = [
+  "projectType",
+  "whatHappensToday",
+  "whatToChange",
+  "name",
+  "email",
+  "company",
+  "budget",
+  "timeline",
+];
+
+function focusFieldByKey(field: keyof ContactFormUiData): void {
+  if (typeof document === "undefined") return;
+  if (field === "projectType") {
+    const firstGoalButton = document.querySelector<HTMLButtonElement>(
+      "#improvement-goal-group button"
+    );
+    firstGoalButton?.focus();
+    return;
+  }
+  const el = document.getElementById(field);
+  if (el && typeof el.focus === "function") {
+    el.focus();
+  }
+}
+
 export function evaluateContactResponse(
   resOk: boolean,
-  resData: any
+  inputData: unknown
 ): { shouldShowSuccess: boolean; errorMessage?: string } {
+  const resData = inputData as
+    | {
+        success?: boolean;
+        data?: { accepted?: unknown };
+        error?: { code?: string; message?: string };
+      }
+    | null
+    | undefined;
   if (!resOk || !resData?.success || resData?.data?.accepted !== true) {
     return {
       shouldShowSuccess: false,
       errorMessage:
-        resData?.error?.message ||
-        "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+        resData?.error?.message || TEMPORARY_FAILURE_MESSAGE,
     };
   }
   return { shouldShowSuccess: true };
@@ -49,34 +101,42 @@ export function evaluateContactResponse(
 
 export interface ContactFormProps {
   isPreview?: boolean;
+  mode?: EnquiryFormMode;
+  noticeVersion?: string | null;
 }
 
-export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
+export function ContactForm({
+  isPreview = false,
+  mode,
+  noticeVersion,
+}: ContactFormProps = {}) {
+  const effectiveMode: EnquiryFormMode = mode ?? (isPreview ? "preview" : "active");
+  const isPreviewMode = effectiveMode === "preview";
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
 
+  // In-memory only (Amendment 5 §1): rotated ONLY on confirmed success OR on the next Send press after a 409 conflict.
+  const idempotencyKeyRef = useRef<string>(generateUUID());
+  const rotateKeyOnNextSubmitRef = useRef<boolean>(false);
+  const inFlightRef = useRef<boolean>(false);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  // Split inputs for "What happens today?" and "What would you like to change?"
-  const [whatHappensToday, setWhatHappensToday] = useState("");
-  const [whatToChange, setWhatToChange] = useState("");
-
-  // One idempotencyKey per intentional enquiry; preserved across retries; reset after success
-  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateUUID());
 
   const {
     register,
     handleSubmit,
     setValue,
+    setError,
     watch,
     reset,
     formState: { errors },
-  } = useForm<ContactFormData>({
-    resolver: zodResolver(contactSchema),
+  } = useForm<ContactFormUiData>({
+    resolver: zodResolver(contactFormUiSchema),
     defaultValues: {
       name: "",
       email: "",
@@ -84,50 +144,70 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
       projectType: DEFAULT_IMPROVEMENT_GOAL,
       budget: "Not sure yet",
       timeline: "Not sure yet",
-      message: "",
+      whatHappensToday: "",
+      whatToChange: "",
       honeypot: "",
     },
   });
 
+  if (effectiveMode === "production_unavailable") {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="contact-form-unavailable"
+        className="p-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] leading-relaxed"
+      >
+        <p>{PRODUCTION_FORM_UNAVAILABLE_MESSAGE}</p>
+      </div>
+    );
+  }
+
   const selectedGoal = watch("projectType");
 
-  const onSubmit = async (data: ContactFormData) => {
-    if (isPreview) {
-      setSubmitError("Preview only. Enquiries are switched off here, so nothing will be sent.");
+  const handleInvalidSubmit = (formErrors: FieldErrors<ContactFormUiData>) => {
+    setSubmitError(VALIDATION_SUMMARY_MESSAGE);
+    const firstInvalid = FIELD_ORDER.find((field) => Boolean(formErrors[field]));
+    if (firstInvalid) {
+      focusFieldByKey(firstInvalid);
+    }
+  };
+
+  const onSubmit = async (data: ContactFormUiData) => {
+    if (effectiveMode !== "active" || isPreviewMode || !isMounted) {
+      setSubmitError(PREVIEW_ONLY_FORM_MESSAGE);
       return;
     }
 
+    // Synchronous double-click lock before any async gap
+    if (inFlightRef.current) {
+      return;
+    }
+    inFlightRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
 
-    // Compose message from the two problem-first free text fields if provided
-    let combinedMessage = data.message || "";
-    if (whatHappensToday.trim() || whatToChange.trim()) {
-      combinedMessage = [
-        whatHappensToday.trim() ? `What happens today:\n${whatHappensToday.trim()}` : "",
-        whatToChange.trim() ? `What we want to change:\n${whatToChange.trim()}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+    // Amendment 5 key rotation: new key ONLY when visitor presses Send again after a 409 conflict
+    if (rotateKeyOnNextSubmitRef.current) {
+      idempotencyKeyRef.current = generateUUID();
+      rotateKeyOnNextSubmitRef.current = false;
     }
+
+    const requestKey = idempotencyKeyRef.current;
 
     const payload = {
-      ...data,
-      message: combinedMessage.length >= 10 ? combinedMessage : (data.message || combinedMessage),
-      idempotencyKey,
+      name: data.name,
+      email: data.email,
+      company: data.company ?? "",
+      projectType: data.projectType,
+      budget: data.budget ?? "",
+      timeline: data.timeline ?? "",
+      whatHappensToday: data.whatHappensToday ?? "",
+      whatToChange: data.whatToChange,
+      privacyNoticeVersion: noticeVersion ?? FORM_NOTICE_V1_VERSION_ID,
+      idempotencyKey: requestKey,
+      honeypot: data.honeypot ?? "",
     };
-
-    if (payload.message.length < 10) {
-      setSubmitError("Check the highlighted details and try again. Please provide a brief description (at least 10 characters).");
-      setIsSubmitting(false);
-      return;
-    }
-
-    if (isPreview || !isMounted) {
-      setSubmitError("Preview only. Enquiries are switched off here, so nothing will be sent.");
-      setIsSubmitting(false);
-      return;
-    }
 
     try {
       const response = await fetch("/api/contact", {
@@ -142,30 +222,63 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
       const evaluation = evaluateContactResponse(response.ok, resData);
 
       if (!evaluation.shouldShowSuccess) {
-        throw new Error(evaluation.errorMessage);
+        if (response.status === 409 || resData?.error?.code === "IDEMPOTENCY_CONFLICT") {
+          rotateKeyOnNextSubmitRef.current = true;
+          setSubmitError(resData?.error?.message || CONFLICT_MESSAGE);
+          return;
+        }
+
+        if (response.status === 429 || resData?.error?.code === "RATE_LIMITED") {
+          rotateKeyOnNextSubmitRef.current = false;
+          setSubmitError(resData?.error?.message || RATE_LIMITED_MESSAGE);
+          return;
+        }
+
+        if (response.status === 400 && resData?.error?.details && typeof resData.error.details === "object") {
+          const details = resData.error.details as Record<string, string[] | undefined>;
+          let firstServerField: keyof ContactFormUiData | null = null;
+          for (const field of FIELD_ORDER) {
+            const msg = details[field]?.[0];
+            if (msg) {
+              setError(field, { message: msg });
+              if (!firstServerField) firstServerField = field;
+            }
+          }
+          if (firstServerField) {
+            focusFieldByKey(firstServerField);
+          }
+        }
+
+        rotateKeyOnNextSubmitRef.current = false;
+        setSubmitError(evaluation.errorMessage || TEMPORARY_FAILURE_MESSAGE);
+        return;
       }
 
+      // Confirmed acceptance: reset fields and rotate idempotencyKey immediately
+      idempotencyKeyRef.current = generateUUID();
+      rotateKeyOnNextSubmitRef.current = false;
       setSubmitSuccess(true);
       reset();
-      setWhatHappensToday("");
-      setWhatToChange("");
-      setIdempotencyKey(generateUUID());
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error && err.message
-          ? err.message
-          : "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.";
-      setSubmitError(errorMessage);
+    } catch {
+      // Network error / timeout / JSON parse error: keep same key and typed content
+      rotateKeyOnNextSubmitRef.current = false;
+      setSubmitError(TEMPORARY_FAILURE_MESSAGE);
     } finally {
+      inFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   if (submitSuccess) {
     return (
-      <div className="p-8 sm:p-10 rounded-2xl border border-status-success/30 bg-status-success/5 text-center space-y-4">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="p-8 sm:p-10 rounded-2xl border border-status-success/30 bg-status-success/5 text-center space-y-4"
+      >
         <div className="w-12 h-12 rounded-full bg-status-success/10 text-status-success flex items-center justify-center mx-auto">
-          <CheckCircle2 className="w-6 h-6" />
+          <CheckCircle2 aria-hidden="true" className="w-6 h-6" />
         </div>
         <h3 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] font-display">
           We received your request.
@@ -177,9 +290,11 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
           type="button"
           onClick={() => {
             setSubmitSuccess(false);
-            setIdempotencyKey(generateUUID());
+            setSubmitError(null);
+            idempotencyKeyRef.current = generateUUID();
+            rotateKeyOnNextSubmitRef.current = false;
           }}
-          className="text-xs font-semibold text-[var(--action-blue)] hover:underline pt-2 inline-block cursor-pointer"
+          className="min-h-[44px] inline-flex items-center justify-center px-3 text-xs font-semibold text-[var(--action-blue)] hover:underline pt-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
         >
           Send another message
         </button>
@@ -188,9 +303,20 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
   }
 
   return (
-    <form action="#" method="POST" onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+    <form
+      action="#"
+      method="POST"
+      noValidate
+      onSubmit={handleSubmit(onSubmit, handleInvalidSubmit)}
+      className="space-y-8"
+    >
+      {/* Screen reader status announcements for sending state */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {isSubmitting ? "Sending your request…" : ""}
+      </div>
+
       {/* Visual-Only Preview State Notice (Fail-Closed Non-Production Boundary) */}
-      {isPreview && (
+      {isPreviewMode && (
         <div
           role="status"
           aria-live="polite"
@@ -198,7 +324,7 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
           className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-medium text-[var(--text-secondary)] flex items-start gap-2.5"
         >
           <AlertCircle aria-hidden="true" className="w-4 h-4 text-[var(--action-blue)] shrink-0 mt-0.5" />
-          <span>Preview only. Enquiries are switched off here, so nothing will be sent.</span>
+          <span>{PREVIEW_ONLY_FORM_MESSAGE}</span>
         </div>
       )}
 
@@ -213,7 +339,12 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
       />
 
       {submitError && (
-        <div role="alert" className="p-4 rounded-xl border border-status-error/30 bg-status-error/5 text-[var(--text-primary)] text-sm flex items-start gap-3">
+        <div
+          role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
+          className="p-4 rounded-xl border border-status-error/30 bg-status-error/5 text-[var(--text-primary)] text-sm flex items-start gap-3"
+        >
           <AlertCircle aria-hidden="true" className="w-5 h-5 flex-shrink-0 text-status-error mt-0.5" />
           <div className="space-y-1">
             <p className="font-medium text-status-error">Submission Error</p>
@@ -227,7 +358,12 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
         <p id="improvement-goal-label" className="block text-[13px] font-semibold text-[var(--text-primary)] font-sans">
           1. What would you like to improve? *
         </p>
-        <div role="group" aria-labelledby="improvement-goal-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div
+          role="group" aria-labelledby="improvement-goal-label"
+          id="improvement-goal-group"
+          aria-describedby={errors.projectType ? "projectType-error" : undefined}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+        >
           {IMPROVEMENT_GOALS.map((goal) => {
             const isSelected = selectedGoal === goal.value;
             return (
@@ -236,7 +372,7 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setValue("projectType", goal.value, { shouldValidate: true })}
-                className={`flex items-start text-left p-3.5 rounded-xl border transition-all text-xs cursor-pointer ${
+                className={`min-h-[44px] flex items-center text-left p-3.5 rounded-xl border transition-all text-xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                   isSelected
                     ? "border-[var(--action-blue)] bg-[var(--action-blue)]/5 text-[var(--text-primary)] font-medium shadow-xs"
                     : "border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
@@ -249,7 +385,9 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
         </div>
         <input type="hidden" {...register("projectType")} />
         {errors.projectType && (
-          <p className="text-xs text-status-error">{errors.projectType.message}</p>
+          <p id="projectType-error" className="text-xs text-status-error mt-1">
+            {errors.projectType.message}
+          </p>
         )}
       </div>
 
@@ -262,14 +400,19 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
           <textarea
             id="whatHappensToday"
             rows={3}
-            value={whatHappensToday}
-            onChange={(e) => {
-              setWhatHappensToday(e.target.value);
-              setValue("message", `${e.target.value}\n\n${whatToChange}`, { shouldValidate: true });
-            }}
+            aria-invalid={Boolean(errors.whatHappensToday)}
+            aria-describedby={errors.whatHappensToday ? "whatHappensToday-error" : undefined}
+            {...register("whatHappensToday")}
             placeholder="Tell us what is slow, lost, manual, or painful in your day-to-day operations..."
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors"
+            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+              errors.whatHappensToday ? "border-status-error/60" : "border-[var(--border-subtle)]"
+            }`}
           />
+          {errors.whatHappensToday && (
+            <p id="whatHappensToday-error" className="text-xs text-status-error mt-1">
+              {errors.whatHappensToday.message}
+            </p>
+          )}
         </div>
 
         <div>
@@ -279,17 +422,19 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
           <textarea
             id="whatToChange"
             rows={3}
-            value={whatToChange}
-            onChange={(e) => {
-              setWhatToChange(e.target.value);
-              setValue("message", `${whatHappensToday}\n\n${e.target.value}`, { shouldValidate: true });
-            }}
+            required
+            aria-invalid={Boolean(errors.whatToChange)}
+            aria-describedby={errors.whatToChange ? "whatToChange-error" : undefined}
+            {...register("whatToChange")}
             placeholder="What outcome or system would make a concrete difference to your customers or team?"
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors"
+            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+              errors.whatToChange ? "border-status-error/60" : "border-[var(--border-subtle)]"
+            }`}
           />
-          <input type="hidden" {...register("message")} />
-          {errors.message && (
-            <p className="text-xs text-status-error mt-1">{errors.message.message}</p>
+          {errors.whatToChange && (
+            <p id="whatToChange-error" className="text-xs text-status-error mt-1">
+              {errors.whatToChange.message}
+            </p>
           )}
         </div>
       </div>
@@ -307,14 +452,20 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
             <input
               id="name"
               type="text"
+              required
+              autoComplete="name"
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? "name-error" : undefined}
               placeholder="Full name"
               {...register("name")}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
                 errors.name ? "border-status-error/60" : "border-[var(--border-subtle)]"
               }`}
             />
             {errors.name && (
-              <p className="text-xs text-status-error mt-1">{errors.name.message}</p>
+              <p id="name-error" className="text-xs text-status-error mt-1">
+                {errors.name.message}
+              </p>
             )}
           </div>
 
@@ -325,14 +476,20 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
             <input
               id="email"
               type="email"
+              required
+              autoComplete="email"
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "email-error" : undefined}
               placeholder="name@company.com"
               {...register("email")}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
                 errors.email ? "border-status-error/60" : "border-[var(--border-subtle)]"
               }`}
             />
             {errors.email && (
-              <p className="text-xs text-status-error mt-1">{errors.email.message}</p>
+              <p id="email-error" className="text-xs text-status-error mt-1">
+                {errors.email.message}
+              </p>
             )}
           </div>
         </div>
@@ -344,10 +501,20 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
           <input
             id="company"
             type="text"
+            autoComplete="organization"
+            aria-invalid={Boolean(errors.company)}
+            aria-describedby={errors.company ? "company-error" : undefined}
             placeholder="Your business name"
             {...register("company")}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors"
+            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+              errors.company ? "border-status-error/60" : "border-[var(--border-subtle)]"
+            }`}
           />
+          {errors.company && (
+            <p id="company-error" className="text-xs text-status-error mt-1">
+              {errors.company.message}
+            </p>
+          )}
         </div>
       </div>
 
@@ -364,10 +531,19 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
             <input
               id="budget"
               type="text"
+              aria-invalid={Boolean(errors.budget)}
+              aria-describedby={errors.budget ? "budget-error" : undefined}
               placeholder="Not sure yet"
               {...register("budget")}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors"
+              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+                errors.budget ? "border-status-error/60" : "border-[var(--border-subtle)]"
+              }`}
             />
+            {errors.budget && (
+              <p id="budget-error" className="text-xs text-status-error mt-1">
+                {errors.budget.message}
+              </p>
+            )}
           </div>
 
           <div>
@@ -376,8 +552,12 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
             </label>
             <select
               id="timeline"
+              aria-invalid={Boolean(errors.timeline)}
+              aria-describedby={errors.timeline ? "timeline-error" : undefined}
               {...register("timeline")}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] focus:border-[var(--action-blue)] focus:outline-none transition-colors"
+              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border bg-[var(--bg-canvas)] text-sm font-sans text-[var(--text-primary)] focus:border-[var(--action-blue)] focus:outline-none transition-colors ${
+                errors.timeline ? "border-status-error/60" : "border-[var(--border-subtle)]"
+              }`}
             >
               {TIMELINE_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -385,27 +565,48 @@ export function ContactForm({ isPreview = false }: ContactFormProps = {}) {
                 </option>
               ))}
             </select>
+            {errors.timeline && (
+              <p id="timeline-error" className="text-xs text-status-error mt-1">
+                {errors.timeline.message}
+              </p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Submit button */}
-      <div className="pt-2">
+      {/* Form Notice v1 (exact §3A wording above submit button, Privacy Policy linked to /privacy) */}
+      <div className="space-y-4 pt-2 border-t border-[var(--border-subtle)]">
+        <p
+          id="enquiry-privacy-notice"
+          data-testid="contact-form-notice"
+          className="text-xs text-[var(--text-secondary)] leading-relaxed"
+        >
+          We use these details to reply to your enquiry and, if you ask, to prepare a quote. Our{" "}
+          <Link
+            href="/privacy"
+            className="underline text-[var(--link-text)] hover:text-[var(--action-blue)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-xs"
+          >
+            Privacy Policy
+          </Link>{" "}
+          explains who helps us process them, how long we keep them and your rights. Please don&apos;t include passwords, payment details or other sensitive information.
+        </p>
+
+        {/* Submit button */}
         <button
           type="submit"
-          disabled={!isMounted || isSubmitting || isPreview}
-          aria-disabled={!isMounted || isSubmitting || isPreview}
-          title={isPreview ? "Preview only. Enquiries are switched off here, so nothing will be sent." : undefined}
+          disabled={!isMounted || isSubmitting || isPreviewMode}
+          aria-disabled={!isMounted || isSubmitting || isPreviewMode}
+          title={isPreviewMode ? PREVIEW_ONLY_FORM_MESSAGE : undefined}
           className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] cursor-pointer"
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
               <span>Sending your request…</span>
             </>
           ) : (
             <>
-              <Send className="w-4 h-4" />
+              <Send aria-hidden="true" className="w-4 h-4" />
               <span>Send my enquiry</span>
             </>
           )}
