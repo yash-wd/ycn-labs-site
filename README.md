@@ -18,7 +18,7 @@ This is the official codebase for the **YCN Labs** website (`ycnlabs.com`). YCN 
 - **Animation & UI:** GSAP 3.15 (`package.json:18`), Lucide React (`package.json:19`), Next Themes (`package.json:21`)
 - **Observability:** **On `main` (as of 10 Nov 2026):** the Sentry SDK is installed and `app/api/contact/route.ts` calls `Sentry.captureException`, but nothing initialises it, so no errors are reported. **On the unmerged V3 branch (PR #33):** `instrumentation.ts` starts Sentry only when `SENTRY_DSN` is set (off today), and an allow-list sends only the error type, fixed route/stage/error-category tags, a UUID request ID, project-relative code location (file under app/, lib/ or components/, function, line), environment and time; request paths, messages, other extra data and contexts are dropped. This is a filter, not a guarantee: before switching it on, inspect real error payloads from synthetic enquiries on a production build (privacy and usefulness) and confirm a test alert reaches a named person. Error reporting is not operational until a DSN is configured and a test alert is verified. `app/api/health` is a liveness check only; it does not test the database, Redis or email.
 - **Testing:** Vitest (`package.json:39`), Playwright (`package.json:32`)
-- **Deployment Platform:** Vercel (No production deployment authorized during active development)
+- **Deployment Platform:** Netlify (No production deployment authorized during active development)
 
 ## 3. Project Documentation & Single Authority
 All active project documentation lives under `docs/`.

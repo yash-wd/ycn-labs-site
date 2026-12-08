@@ -20,12 +20,12 @@ export const contactSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Name must be at least 2 characters")
+    .min(2, "Please enter your name")
     .max(100, "Name must be less than 100 characters"),
   email: z
     .string()
     .trim()
-    .email("Invalid email address")
+    .email("Enter a full email address, like name@company.com")
     .max(255, "Email must be less than 255 characters"),
   company: z
     .string()
@@ -58,12 +58,12 @@ export const contactFormUiSchema = z
     name: z
       .string()
       .trim()
-      .min(2, "Name must be at least 2 characters")
+      .min(2, "Please enter your name")
       .max(100, "Name must be less than 100 characters"),
     email: z
       .string()
       .trim()
-      .email("Invalid email address")
+      .email("Enter a full email address, like name@company.com")
       .max(255, "Email must be less than 255 characters"),
     company: z
       .string()

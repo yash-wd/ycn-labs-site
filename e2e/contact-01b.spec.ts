@@ -20,8 +20,30 @@ async function captureProofShot(page: Page, filename: string) {
   fs.mkdirSync(PROOF_SHOTS_DIR, { recursive: true });
   await page.screenshot({
     path: path.join(PROOF_SHOTS_DIR, filename),
-    fullPage: true,
+    fullPage: false,
   });
+}
+
+async function expectVisibleBelowMenuBar(page: Page, locator: ReturnType<Page["locator"]>) {
+  await expect(locator).toBeVisible();
+  const box = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const nav = document.getElementById("navbar-root");
+    const navBottom = nav ? nav.getBoundingClientRect().bottom : 64;
+    return {
+      top: r.top,
+      bottom: r.bottom,
+      left: r.left,
+      right: r.right,
+      navBottom,
+      vh: window.innerHeight,
+      vw: window.innerWidth,
+    };
+  });
+  expect(box.top).toBeGreaterThanOrEqual(box.navBottom);
+  expect(box.bottom).toBeLessThanOrEqual(box.vh);
+  expect(box.left).toBeGreaterThanOrEqual(0);
+  expect(box.right).toBeLessThanOrEqual(box.vw);
 }
 
 async function fillActiveForm(
@@ -74,6 +96,7 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
       await expect(page.getByTestId("legal-draft-status")).toHaveText(
         "Version 1 · Draft · Not yet in force"
       );
+      await expectVisibleBelowMenuBar(page, page.locator("h1"));
       const privacyBodyText = await page.getByTestId("legal-document").innerText();
       expect(privacyBodyText).toContain("privacy@ycnlabs.com");
       expect(privacyBodyText).not.toContain("[");
@@ -87,6 +110,7 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
       await expect(page.getByTestId("legal-draft-status")).toHaveText(
         "Version 1 · Draft · Not yet in force"
       );
+      await expectVisibleBelowMenuBar(page, page.locator("h1"));
       const termsBodyText = await page.getByTestId("legal-document").innerText();
       expect(termsBodyText).toContain("hello@ycnlabs.com");
       expect(termsBodyText).not.toContain("Draft [date]");
@@ -113,7 +137,9 @@ if (SITE_ENV === "production") {
       await expect(page.getByTestId("contact-form-unavailable")).toHaveText(
         "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
       );
+      await expect(page.getByText("What happens after I send this?")).toHaveCount(0);
       await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+      await expect(page.locator('a[href="https://wa.me/918500098868"]')).toBeVisible();
       await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
 
       if (SAVE_PROOFS) {
@@ -189,6 +215,10 @@ if (SITE_ENV === "production") {
       const page = await ctx.newPage();
 
       const requests: { method: string; url: string }[] = [];
+      await page.route("**/api/contact", async (route) => {
+        requests.push({ method: route.request().method(), url: route.request().url() });
+        await route.abort("failed");
+      });
       page.on("request", (req) => requests.push({ method: req.method(), url: req.url() }));
 
       await page.goto("/contact", { waitUntil: "domcontentloaded" });
@@ -218,7 +248,7 @@ if (SITE_ENV === "production") {
           contentType: "application/json",
           body: JSON.stringify({
             success: true,
-            data: { accepted: true, leadId: "lead_b10_test", message: "We received your request." },
+            data: { accepted: true, leadId: "lead_b10_test", message: "We received your enquiry." },
           }),
         });
       });
@@ -229,15 +259,17 @@ if (SITE_ENV === "production") {
       await noticeLink.focus();
       await expect(noticeLink).toBeFocused();
 
-      // Empty submit sends 0 network requests, shows field errors, moves focus to #whatToChange, announces alert
+      // Empty submit sends 0 network requests, shows field errors, moves focus to #whatToChange below menu bar, announces alert
       await page.locator('form button[type="submit"]').click();
       expect(postCount).toBe(0);
       await expect(page.locator("#whatToChange")).toBeFocused();
+      await expectVisibleBelowMenuBar(page, page.locator("#whatToChange"));
       await expect(page.locator("#whatToChange")).toHaveAttribute("aria-invalid", "true");
       await expect(page.locator("#whatToChange")).toHaveAttribute("aria-describedby", "whatToChange-error");
       await expect(page.locator("#whatToChange-error")).toBeVisible();
-      await expect(page.locator("#name-error")).toContainText("Name must be at least 2 characters");
-      await expect(page.locator("#email-error")).toBeVisible();
+      await expect(page.locator("#name-error")).toContainText("Please enter your name");
+      await expect(page.locator("#email-error")).toContainText("Enter a full email address, like name@company.com");
+      await expect(page.locator('form [role="alert"]')).toContainText("Please check your details");
       await expect(page.locator('form [role="alert"]')).toContainText(
         "Check the highlighted details and try again."
       );
@@ -247,11 +279,17 @@ if (SITE_ENV === "production") {
       const submitBtn = page.locator('form button[type="submit"]');
       await submitBtn.click();
       await expect(submitBtn).toBeDisabled();
-      await expect(submitBtn).toContainText("Sending your request…");
-      await expect(page.locator('form [role="status"]').first()).toContainText("Sending your request…");
+      await expect(submitBtn).toContainText("Sending your enquiry…");
+      await expect(page.locator('form [role="status"]').first()).toContainText("Sending your enquiry…");
       await submitBtn.click({ force: true }).catch(() => {});
 
-      await expect(page.getByText("We received your request.")).toBeVisible();
+      const successHeading = page.getByRole("heading", { name: "We received your enquiry." });
+      await expect(successHeading).toHaveAttribute("tabindex", "-1");
+      await expect(successHeading).toBeFocused();
+      await expectVisibleBelowMenuBar(page, successHeading);
+      await expect(
+        page.getByText("We'll read it ourselves and reply by email with our first thoughts on what could help.")
+      ).toBeVisible();
       expect(postCount).toBe(1);
       await ctx.close();
     });
@@ -286,7 +324,7 @@ if (SITE_ENV === "production") {
               error: {
                 code: "SERVICE_UNAVAILABLE",
                 message:
-                  "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+                  "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.",
               },
             }),
           });
@@ -327,7 +365,7 @@ if (SITE_ENV === "production") {
           contentType: "application/json",
           body: JSON.stringify({
             success: true,
-            data: { accepted: true, leadId: "lead_rotated_ok", message: "We received your request." },
+            data: { accepted: true, leadId: "lead_rotated_ok", message: "We received your enquiry." },
           }),
         });
       });
@@ -342,30 +380,36 @@ if (SITE_ENV === "production") {
 
       const submitBtn = page.locator('form button[type="submit"]');
 
-      // 1. Timeout/network error -> same key preserved, content preserved
+      // 1. Timeout/network error -> same key preserved, content preserved, alert focused below header
       await submitBtn.click();
-      await expect(page.locator('form [role="alert"]')).toContainText(
-        "We could not accept your request safely"
-      );
+      const alertLocator = page.locator('form [role="alert"]');
+      await expect(alertLocator).toHaveAttribute("tabindex", "-1");
+      await expect(alertLocator).toBeFocused();
+      await expectVisibleBelowMenuBar(page, alertLocator);
+      await expect(alertLocator).toContainText("Not confirmed yet");
+      await expect(alertLocator).toContainText("We couldn't confirm your request");
       await expect(page.locator("#name")).toHaveValue("Conflict Tester");
 
-      // 2. Retry -> exact same key, gets 503 -> still preserved
+      // 2. Retry -> exact same key, gets 503 -> still preserved, alert focused below header
       await submitBtn.click();
-      await expect(page.locator('form [role="alert"]')).toContainText(
-        "We could not accept your request safely"
-      );
+      await expect(alertLocator).toBeFocused();
+      await expectVisibleBelowMenuBar(page, alertLocator);
+      await expect(alertLocator).toContainText("Not confirmed yet");
+      await expect(alertLocator).toContainText("We couldn't confirm your request");
 
-      // 3. Retry -> exact same key, gets 429 -> still preserved
+      // 3. Retry -> exact same key, gets 429 -> still preserved, alert focused below header
       await submitBtn.click();
-      await expect(page.locator('form [role="alert"]')).toContainText(
-        "You've sent several requests in a short time"
-      );
+      await expect(alertLocator).toBeFocused();
+      await expectVisibleBelowMenuBar(page, alertLocator);
+      await expect(alertLocator).toContainText("Please wait a little");
+      await expect(alertLocator).toContainText("You've sent several requests in a short time");
 
-      // 4. Retry -> exact same key, gets 409 conflict -> typed content retained, NO auto-resubmit!
+      // 4. Retry -> exact same key, gets 409 conflict -> typed content retained, NO auto-resubmit, alert focused below header!
       await submitBtn.click();
-      await expect(page.locator('form [role="alert"]')).toContainText(
-        "press “Send my enquiry” again"
-      );
+      await expect(alertLocator).toBeFocused();
+      await expectVisibleBelowMenuBar(page, alertLocator);
+      await expect(alertLocator).toContainText("Already received");
+      await expect(alertLocator).toContainText("press “Send my enquiry” again");
       await expect(page.locator("#whatToChange")).toHaveValue("Put every order in one clear place.");
       await expect(page.locator("#name")).toHaveValue("Conflict Tester");
       await page.waitForTimeout(250);
@@ -379,7 +423,10 @@ if (SITE_ENV === "production") {
       // 5. Visitor manually edits and clicks Send again -> NEW rotated key & accepted
       await page.fill("#whatToChange", "Put every order in one clear place with alerts.");
       await submitBtn.click();
-      await expect(page.getByText("We received your request.")).toBeVisible();
+      const successHeading = page.getByRole("heading", { name: "We received your enquiry." });
+      await expect(successHeading).toHaveAttribute("tabindex", "-1");
+      await expect(successHeading).toBeFocused();
+      await expectVisibleBelowMenuBar(page, successHeading);
       expect(observedPayloads).toHaveLength(5);
       expect(observedPayloads[4].idempotencyKey).not.toBe(observedPayloads[3].idempotencyKey);
 
@@ -389,7 +436,7 @@ if (SITE_ENV === "production") {
       await ctx.close();
     });
 
-    test("B11: real end-to-end browser -> API -> PostgreSQL flow, real 409 conflict retention + new lead, and real concurrent identical retry", async ({
+    test("B11 @realdb: real end-to-end browser -> API -> PostgreSQL flow, real 409 conflict retention + new lead, and real concurrent identical retry", async ({
       browser,
       request,
     }) => {
@@ -423,7 +470,7 @@ if (SITE_ENV === "production") {
       });
 
       await page.locator('form button[type="submit"]').click();
-      await expect(page.getByText("We received your request.")).toBeVisible();
+      await expect(page.getByText("We received your enquiry.")).toBeVisible();
       expect(realResponses).toEqual([200]);
 
       // True concurrent identical retry at real /api/contact endpoint on same PostgreSQL instance
@@ -507,7 +554,7 @@ if (SITE_ENV === "production") {
                 contentType: "application/json",
                 body: JSON.stringify({
                   success: true,
-                  data: { accepted: true, leadId: "lead_shot_01", message: "We received your request." },
+                  data: { accepted: true, leadId: "lead_shot_01", message: "We received your enquiry." },
                 }),
               });
             }
@@ -539,30 +586,33 @@ if (SITE_ENV === "production") {
                 }),
               });
             }
-            return r.fulfill({
-              status: 503,
-              contentType: "application/json",
-              body: JSON.stringify({
-                success: false,
-                error: {
-                  code: "SERVICE_UNAVAILABLE",
-                  message:
-                    "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
-                },
-              }),
+              return r.fulfill({
+                status: 503,
+                contentType: "application/json",
+                body: JSON.stringify({
+                  success: false,
+                  error: {
+                    code: "SERVICE_UNAVAILABLE",
+                    message:
+                      "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.",
+                  },
+                }),
+              });
             });
-          });
 
           // 1. Empty state
           await page.goto("/contact", { waitUntil: "domcontentloaded" });
           await captureProofShot(page, `form-empty-${vp.name}-${theme}.png`);
 
-          // 2. Field errors state
+          // 2. Field errors state (first invalid field & errors visible below fixed menu bar)
           await page.locator('form button[type="submit"]').click();
+          await expect(page.locator("#whatToChange")).toBeFocused();
+          await expectVisibleBelowMenuBar(page, page.locator("#whatToChange"));
           await expect(page.locator("#whatToChange-error")).toBeVisible();
+          await expect(page.locator('form [role="alert"]')).toContainText("Please check your details");
           await captureProofShot(page, `form-field-errors-${vp.name}-${theme}.png`);
 
-          // 3. Conflict (shows retained typed content!), Rate-limited, Server error
+          // 3. Conflict (shows retained typed content!), Rate-limited, Server error — all scrolled below menu bar & focused
           await fillActiveForm(page, {
             name: "Rohan Verma",
             email: "rohan@verma-hardware.in",
@@ -571,29 +621,45 @@ if (SITE_ENV === "production") {
             whatToChange: "Sync stock and order updates automatically.",
           });
 
+          const alertEl = page.locator('form [role="alert"]');
           mode = "conflict";
           await page.locator('form button[type="submit"]').click();
-          await expect(page.locator('form [role="alert"]')).toContainText("press “Send my enquiry” again");
+          await expect(alertEl).toBeFocused();
+          await expectVisibleBelowMenuBar(page, alertEl);
+          await expect(alertEl).toContainText("Already received");
+          await expect(alertEl).toContainText("press “Send my enquiry” again");
           await expect(page.locator("#whatToChange")).toHaveValue("Sync stock and order updates automatically.");
           await captureProofShot(page, `form-conflict-retained-${vp.name}-${theme}.png`);
 
           mode = "rate-limit";
           await page.locator('form button[type="submit"]').click();
-          await expect(page.locator('form [role="alert"]')).toContainText("You've sent several requests");
+          await expect(alertEl).toBeFocused();
+          await expectVisibleBelowMenuBar(page, alertEl);
+          await expect(alertEl).toContainText("Please wait a little");
+          await expect(alertEl).toContainText("You've sent several requests");
           await captureProofShot(page, `form-rate-limited-${vp.name}-${theme}.png`);
 
           mode = "server-error";
           await page.locator('form button[type="submit"]').click();
-          await expect(page.locator('form [role="alert"]')).toContainText("We could not accept your request safely");
+          await expect(alertEl).toBeFocused();
+          await expectVisibleBelowMenuBar(page, alertEl);
+          await expect(alertEl).toContainText("Not confirmed yet");
+          await expect(alertEl).toContainText("We couldn't confirm your request");
           await captureProofShot(page, `form-server-error-${vp.name}-${theme}.png`);
 
-          // 4. Sending state + Success state
+          // 4. Sending state + Success state (success heading focused below menu bar)
           mode = "delay-success";
           await page.locator('form button[type="submit"]').click();
-          await expect(page.locator('form button[type="submit"]')).toContainText("Sending your request…");
+          await expect(page.locator('form button[type="submit"]')).toContainText("Sending your enquiry…");
           await captureProofShot(page, `form-sending-${vp.name}-${theme}.png`);
 
-          await expect(page.getByText("We received your request.")).toBeVisible();
+          const successHeading = page.getByRole("heading", { name: "We received your enquiry." });
+          await expect(successHeading).toHaveAttribute("tabindex", "-1");
+          await expect(successHeading).toBeFocused();
+          await expectVisibleBelowMenuBar(page, successHeading);
+          await expect(
+            page.getByText("We'll read it ourselves and reply by email with our first thoughts on what could help.")
+          ).toBeVisible();
           await captureProofShot(page, `form-success-${vp.name}-${theme}.png`);
 
           await ctx.close();

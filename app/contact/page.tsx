@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 const CHANNELS = [
   { icon: Phone, label: "Call directly", value: "+91 83412 26694", href: "tel:+918341226694" },
-  { icon: MessageCircle, label: "WhatsApp", value: "Chat on WhatsApp", href: "https://wa.me/918341226694", external: true },
+  { icon: MessageCircle, label: "WhatsApp", value: "Chat on WhatsApp", href: "https://wa.me/918500098868", external: true },
   { icon: Mail, label: "Email", value: "hello@ycnlabs.com", href: "mailto:hello@ycnlabs.com" },
 ];
 
@@ -40,21 +40,23 @@ export default function ContactPage() {
         <div className={styles.contactGrid}>
           {/* Left Column: Direct channels and reassurance */}
           <div>
-            <div className={styles.infoBox} style={{ marginBottom: "20px" }}>
-              <span className={styles.eyebrow}>WHAT HAPPENS NEXT</span>
-              <h2 style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.3rem", margin: "4px 0 10px" }}>
-                What happens after I send this?
-              </h2>
-              <p style={{ marginBottom: "12px" }}>
-                The form is designed to confirm receipt only after your enquiry has been saved. We read it ourselves and reply by email. We discuss scope before anyone commits to anything.
-              </p>
-              <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
-                <div style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "0.88rem" }}>
-                  <FileCheck size={16} strokeWidth={2} style={{ color: "var(--action-blue)", marginTop: "2px", flexShrink: 0 }} aria-hidden="true" />
-                  <span>We discuss scope and send a written quote before anyone commits to anything.</span>
+            {formState.mode !== "production_unavailable" && (
+              <div className={styles.infoBox} style={{ marginBottom: "20px" }}>
+                <span className={styles.eyebrow}>WHAT HAPPENS NEXT</span>
+                <h2 style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.3rem", margin: "4px 0 10px" }}>
+                  What happens after I send this?
+                </h2>
+                <p style={{ marginBottom: "12px" }}>
+                  We read it ourselves and reply by email.
+                </p>
+                <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
+                  <div style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "0.88rem" }}>
+                    <FileCheck size={16} strokeWidth={2} style={{ color: "var(--action-blue)", marginTop: "2px", flexShrink: 0 }} aria-hidden="true" />
+                    <span>We discuss scope and send a written quote before anyone commits to anything.</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <section aria-labelledby="direct-channels-heading">
               <h2 id="direct-channels-heading" style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.2rem", margin: "0 0 12px" }}>

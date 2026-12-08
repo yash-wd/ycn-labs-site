@@ -25,7 +25,7 @@ const PAGES = [
   "/gallery",
   "/updates",
 ];
-const WA = "https://wa.me/918341226694";
+const WA = "https://wa.me/918500098868";
 
 async function open(
   browser: Browser,
@@ -1640,6 +1640,14 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
     const gallery = await open(browser, "/gallery");
     expect(gallery.status).toBe(200);
     await expect(gallery.page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
+    await expect(gallery.page.locator("h1")).toHaveText("Learning gallery");
+    await expect(gallery.page.locator("main")).toContainText(
+      "Short videos that explain websites and business software in plain language. We're preparing the first lessons and walkthroughs. They will appear here when they're ready. Until then, start with our guide:"
+    );
+    await expect(
+      gallery.page.locator('main a[href="/blog/before-you-rebuild-your-business-website"]')
+    ).toHaveText("Before you rebuild your website →");
+    await expect(gallery.page.locator("main")).not.toContainText(/verified/i);
     await gallery.ctx.close();
 
     // 2. Approved first guide article page

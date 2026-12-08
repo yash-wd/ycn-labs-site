@@ -148,7 +148,7 @@ export function HomeV3Body() {
             </YcnFlowButton>
             {/* Owner decision 13 Nov 2026: a secondary, visitor-started WhatsApp chat. */}
             <a
-              href="https://wa.me/918341226694"
+              href="https://wa.me/918500098868"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control border border-[var(--border-strong)] px-6 font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--action-blue)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] md:w-auto"

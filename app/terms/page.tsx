@@ -155,7 +155,7 @@ export default function TermsPage() {
   return (
     <article
       data-testid="legal-document"
-      className="py-12 md:py-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8"
+      className="pt-24 pb-12 md:py-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8"
     >
       <div className="mb-12 space-y-3">
         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[var(--text-primary)] font-display">

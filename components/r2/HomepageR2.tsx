@@ -770,7 +770,7 @@ export function HomepageR2() {
               </Link>
               <a
                 className="ycnr-cta ycnr-cta-outline"
-                href="https://wa.me/918341226694"
+                href="https://wa.me/918500098868"
                 target="_blank"
                 rel="noopener noreferrer"
               >

@@ -251,12 +251,15 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("Tell us what is slow, lost or difficult in your business today. We&#x27;ll tell you plainly what could help and what it would cost, before you commit to anything.");
       expect(html).not.toContain("No technical brief needed");
       expect(html).toContain("What happens after I send this?");
-      expect(html).toContain("The form is designed to confirm receipt only after your enquiry has been saved.");
+      expect(html).not.toContain("The form is designed to confirm receipt only after your enquiry has been saved.");
+      expect(html).toContain("We read it ourselves and reply by email.");
+      expect(html).not.toContain("We discuss scope before anyone commits to anything.");
       expect(html).not.toContain("Your enquiry is saved first.");
       expect(html).toContain("We discuss scope and send a written quote before anyone commits to anything.");
       expect(html).not.toMatch(/fixed\s+(inr|price)/i);
       expect(html).toContain("hello@ycnlabs.com");
       expect(html).toContain("+91 83412 26694");
+      expect(html).toContain("https://wa.me/918500098868");
       // Must not claim unverified response time guarantee per Claims register row 23
       expect(html).not.toContain("respond within one business day");
       expect(html).not.toContain("Your information is never sold or used for marketing lists.");

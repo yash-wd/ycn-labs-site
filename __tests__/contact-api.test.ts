@@ -230,7 +230,7 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
     expect(body.success).toBe(true);
     expect(body.data.accepted).toBe(true);
     expect(body.data.leadId).toBe("lead_test_123");
-    expect(body.data.message).toBe("We received your request.");
+    expect(body.data.message).toBe("We received your enquiry.");
     expect(body.data.acknowledgementSent).toBe(true);
 
     expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
