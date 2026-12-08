@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { execFileSync, spawnSync } from "node:child_process";
+import postgres from "postgres";
 import { test, expect, type Page } from "@playwright/test";
+import { parseLocalDatabaseUrl } from "../lib/contact/notices";
 
 const SITE_ENV = process.env.NEXT_PUBLIC_SITE_ENV;
 const SAVE_PROOFS = process.env.PW_SAVE_PROOFS === "1";
@@ -22,6 +25,27 @@ async function captureProofShot(page: Page, filename: string) {
     path: path.join(PROOF_SHOTS_DIR, filename),
     fullPage: false,
   });
+}
+
+async function installUnmockedContactApiGuard(page: Page) {
+  const unhandledCalls: Array<{ method: string; url: string }> = [];
+  // Register BEFORE test-specific mocks so Playwright runs specific mocks first;
+  // any unhandled or fallback() /api/contact request hits this guard and fails the test.
+  await page.route("**/api/contact", async (route) => {
+    unhandledCalls.push({
+      method: route.request().method(),
+      url: route.request().url(),
+    });
+    await route.abort("failed");
+  });
+  return {
+    assertNoUnhandledCalls() {
+      expect(
+        unhandledCalls,
+        `Unexpected unmocked /api/contact call(s): ${JSON.stringify(unhandledCalls)}`
+      ).toEqual([]);
+    },
+  };
 }
 
 async function expectVisibleBelowMenuBar(page: Page, locator: ReturnType<Page["locator"]>) {
@@ -214,11 +238,8 @@ if (SITE_ENV === "production") {
       const ctx = await browser.newContext({ javaScriptEnabled: false });
       const page = await ctx.newPage();
 
+      const contactGuard = await installUnmockedContactApiGuard(page);
       const requests: { method: string; url: string }[] = [];
-      await page.route("**/api/contact", async (route) => {
-        requests.push({ method: route.request().method(), url: route.request().url() });
-        await route.abort("failed");
-      });
       page.on("request", (req) => requests.push({ method: req.method(), url: req.url() }));
 
       await page.goto("/contact", { waitUntil: "domcontentloaded" });
@@ -229,6 +250,7 @@ if (SITE_ENV === "production") {
       await page.locator("#name").fill("NoJS Visitor");
       await page.locator("#name").press("Enter");
       expect(requests.filter((r) => r.url.includes("/api/contact"))).toHaveLength(0);
+      contactGuard.assertNoUnhandledCalls();
       expect(page.url()).toMatch(/\/contact$/);
       await ctx.close();
     });
@@ -239,9 +261,13 @@ if (SITE_ENV === "production") {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await ctx.newPage();
 
+      const contactGuard = await installUnmockedContactApiGuard(page);
       let postCount = 0;
       await page.route("**/api/contact", async (r) => {
         postCount++;
+        if (postCount > 1) {
+          return r.fallback();
+        }
         await new Promise((res) => setTimeout(res, 250));
         await r.fulfill({
           status: 200,
@@ -291,6 +317,7 @@ if (SITE_ENV === "production") {
         page.getByText("We'll read it ourselves and reply by email with our first thoughts on what could help.")
       ).toBeVisible();
       expect(postCount).toBe(1);
+      contactGuard.assertNoUnhandledCalls();
       await ctx.close();
     });
 
@@ -300,6 +327,7 @@ if (SITE_ENV === "production") {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await ctx.newPage();
 
+      const contactGuard = await installUnmockedContactApiGuard(page);
       const observedPayloads: Array<{
         idempotencyKey: string;
         whatToChange: string;
@@ -308,8 +336,11 @@ if (SITE_ENV === "production") {
       let scriptIndex = 0;
 
       await page.route("**/api/contact", async (r) => {
-        observedPayloads.push(r.request().postDataJSON());
         const step = scriptIndex++;
+        if (step > 4) {
+          return r.fallback();
+        }
+        observedPayloads.push(r.request().postDataJSON());
         if (step === 0) {
           // 1st attempt: network/abort error
           return r.abort("timedout");
@@ -433,6 +464,7 @@ if (SITE_ENV === "production") {
       // 6. Send another message -> yet another fresh key on subsequent submit
       await page.getByRole("button", { name: "Send another message" }).click();
       await expect(page.locator("#name")).toHaveValue("");
+      contactGuard.assertNoUnhandledCalls();
       await ctx.close();
     });
 
@@ -440,6 +472,8 @@ if (SITE_ENV === "production") {
       browser,
       request,
     }) => {
+      expect(parseLocalDatabaseUrl(process.env.DATABASE_URL).allowed).toBe(true);
+
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await ctx.newPage();
 
@@ -519,6 +553,201 @@ if (SITE_ENV === "production") {
       await ctx.close();
     });
 
+    test("M13 @realdb: disposable PostgreSQL verifies complete child-first deletion, RESTRICT preservation, SQL retention cutoff, and READ ONLY scope-default check", async ({
+      request,
+    }) => {
+      expect(parseLocalDatabaseUrl(process.env.DATABASE_URL).allowed).toBe(true);
+
+      const databaseUrl = process.env.DATABASE_URL;
+      expect(databaseUrl).toBeTruthy();
+      const parsedUrl = new URL(databaseUrl!);
+      const dbHost = parsedUrl.hostname.replace(/^\[|\]$/g, "");
+      const sql = postgres(databaseUrl!, { max: 1, prepare: false });
+
+      const noticeRes = await sql`
+        SELECT notice_version_id FROM privacy_notice_versions WHERE environment_scope = 'nonproduction' LIMIT 1
+      `;
+      expect(noticeRes.length).toBeGreaterThanOrEqual(1);
+      const noticeVersionId = noticeRes[0].notice_version_id;
+
+      // 1. Accept one real enquiry via /api/contact (populates leads + consent + receipt + claim)
+      const uniqueTag = crypto.randomUUID().slice(0, 8);
+      const idempotencyKey = crypto.randomUUID();
+      const createRes = await request.post("/api/contact", {
+        headers: {
+          "x-forwarded-for": `198.51.100.${(parseInt(uniqueTag.slice(0, 2), 16) % 200) + 10}`,
+        },
+        data: {
+          name: `M13 RealDB ${uniqueTag}`,
+          email: `m13-del-${uniqueTag}@example.in`,
+          company: "M13 Test Co",
+          projectType: "Not sure yet — need guidance on the right digital format",
+          whatHappensToday: "Orders live in paper registers.",
+          whatToChange: `Consolidate enquiry tracking cleanly ${uniqueTag}.`,
+          privacyNoticeVersion: noticeVersionId,
+          honeypot: "",
+          idempotencyKey,
+        },
+      });
+      expect(createRes.status()).toBe(200);
+      const { data: created } = await createRes.json();
+      const targetLeadId: string = created.leadId;
+
+      // 2. Plain DELETE on leads must still fail due to ON DELETE RESTRICT
+      await expect(
+        sql`DELETE FROM leads WHERE lead_id = ${targetLeadId}`
+      ).rejects.toThrow(/restrict|foreign key|23503/i);
+
+      // 3. Dry run leaves all 4 tables intact and prints zero PII
+      const dryOut = execFileSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", `--lead-id=${targetLeadId}`],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(dryOut).toContain("DRY RUN");
+      expect(dryOut).toContain("leads=1");
+      expect(dryOut).not.toContain(`m13-del-${uniqueTag}@example.in`);
+      const [{ c: preDelCount }] = await sql<{ c: number }[]>`
+        SELECT COUNT(*)::int AS c FROM leads WHERE lead_id = ${targetLeadId}
+      `;
+      expect(preDelCount).toBe(1);
+
+      // 4. Mismatched --confirm=<host> refuses cleanly with zero writes
+      expect(() =>
+        execFileSync(
+          process.execPath,
+          ["scripts/delete-enquiry.ts", `--lead-id=${targetLeadId}`, "--confirm=wrong-host.example"],
+          { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8", stdio: "pipe" }
+        )
+      ).toThrow();
+
+      // 5. --confirm=<dbHost> removes lead and ALL linked children with zero orphans
+      const delOut = execFileSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", `--lead-id=${targetLeadId}`, `--confirm=${dbHost}`],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(delOut).toContain("DELETED IN TRANSACTION");
+      expect(delOut).toContain("leads=1");
+      const [lRem] = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM leads WHERE lead_id = ${targetLeadId}`;
+      const [eRem] = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM lead_consent_events WHERE lead_id = ${targetLeadId}`;
+      const [rRem] = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM lead_submission_receipts WHERE lead_id = ${targetLeadId}`;
+      const [cRem] = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM lead_submission_claims WHERE lead_id = ${targetLeadId}`;
+      expect(lRem.c + eRem.c + rRem.c + cRem.c).toBe(0);
+
+      // 5b. L4: --confirm with unknown lead ID prints "lead not found", exits non-zero, zero writes
+      const beforeUnknownCount = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM leads`;
+      const unknownRes = spawnSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", `--lead-id=lead_unknown_${uniqueTag}`, `--confirm=${dbHost}`],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(unknownRes.status).not.toBe(0);
+      expect(`${unknownRes.stdout}\n${unknownRes.stderr}`).toContain("lead not found");
+      const afterUnknownCount = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM leads`;
+      expect(afterUnknownCount[0].c).toBe(beforeUnknownCount[0].c);
+
+      // 6. Retention SQL cutoff check: 2 eligible (> 12m) vs 1 retained (old created_at, recent last_meaningful_contact_at)
+      const oldContactId = `lead_ret_old1_${uniqueTag}`;
+      const oldNullContactId = `lead_ret_old2_${uniqueTag}`;
+      const recentContactId = `lead_ret_keep_${uniqueTag}`;
+      for (const spec of [
+        { id: oldContactId, createdSql: "now() - interval '15 months'", contactSql: "now() - interval '13 months'" },
+        { id: oldNullContactId, createdSql: "now() - interval '13 months'", contactSql: "NULL" },
+        { id: recentContactId, createdSql: "now() - interval '18 months'", contactSql: "now() - interval '2 months'" },
+      ]) {
+        await sql.unsafe(
+          `INSERT INTO leads (lead_id, idempotency_key, name, email, what_to_change, last_meaningful_contact_at, created_at)
+           VALUES ('${spec.id}', '${crypto.randomUUID()}', 'Ret User', '${spec.id}@example.in', 'Retention check ${uniqueTag}', ${spec.contactSql}, ${spec.createdSql})`
+        );
+        await sql`
+          INSERT INTO lead_consent_events (event_id, lead_id, purpose_code, event_action, processing_basis_code, notice_version_id, occurred_at, source_channel, form_revision)
+          VALUES (${`evt_${spec.id}`}, ${spec.id}, 'enquiry_processing', 'notice_presented', 'voluntary_provision', ${noticeVersionId}, now(), 'website_contact_form', 'full-v1')
+        `;
+      }
+
+      const retDry = execFileSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", "--retention", "--months=12"],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(retDry).toContain("DRY RUN");
+      expect(retDry).toContain("leads=2");
+
+      // Wrong --expect-count aborts safely
+      expect(() =>
+        execFileSync(
+          process.execPath,
+          ["scripts/delete-enquiry.ts", "--retention", "--months=12", `--confirm=${dbHost}`, "--expect-count=99"],
+          { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8", stdio: "pipe" }
+        )
+      ).toThrow();
+
+      // Exact --expect-count=2 purges only the 2 older leads and keeps recentContactId
+      const retDel = execFileSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", "--retention", "--months=12", `--confirm=${dbHost}`, "--expect-count=2"],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(retDel).toContain("DELETED IN TRANSACTION: leads=2");
+      const keptRows = await sql<{ lead_id: string }[]>`
+        SELECT lead_id FROM leads WHERE lead_id IN (${oldContactId}, ${oldNullContactId}, ${recentContactId})
+      `;
+      expect(keptRows.map((r) => r.lead_id)).toEqual([recentContactId]);
+
+      // Clean up test fixture recentContactId
+      execFileSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", `--lead-id=${recentContactId}`, `--confirm=${dbHost}`],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+
+      // 7. check-notice-scope-default passes on 0004 and fails on DEFAULT 'production' or missing CHECK constraint
+      const okCheck = execFileSync(
+        process.execPath,
+        ["scripts/check-notice-scope-default.ts"],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(okCheck).toContain("normalized=nonproduction");
+      expect(okCheck).toContain("CHECK constraint present: YES");
+
+      try {
+        await sql.unsafe(
+          `ALTER TABLE privacy_notice_versions ALTER COLUMN environment_scope SET DEFAULT 'production'`
+        );
+        expect(() =>
+          execFileSync(
+            process.execPath,
+            ["scripts/check-notice-scope-default.ts"],
+            { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8", stdio: "pipe" }
+          )
+        ).toThrow();
+      } finally {
+        await sql.unsafe(
+          `ALTER TABLE privacy_notice_versions ALTER COLUMN environment_scope SET DEFAULT 'nonproduction'`
+        );
+      }
+
+      try {
+        await sql.unsafe(
+          `ALTER TABLE privacy_notice_versions DROP CONSTRAINT IF EXISTS privacy_notice_versions_environment_scope_check`
+        );
+        expect(() =>
+          execFileSync(
+            process.execPath,
+            ["scripts/check-notice-scope-default.ts"],
+            { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8", stdio: "pipe" }
+          )
+        ).toThrow();
+      } finally {
+        await sql.unsafe(
+          `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'privacy_notice_versions_environment_scope_check') THEN ALTER TABLE privacy_notice_versions ADD CONSTRAINT privacy_notice_versions_environment_scope_check CHECK (environment_scope IN ('nonproduction', 'production')); END IF; END $$;`
+        );
+      }
+
+      await sql.end();
+    });
+
     test("B13: captures #4 review screenshots for all active form states + /privacy + /terms (desktop & mobile, light & dark)", async ({
       browser,
     }) => {
@@ -526,14 +755,18 @@ if (SITE_ENV === "production") {
         // Still verify /privacy and /terms cleanly in CI/local non-proof runs
         const ctx = await browser.newContext();
         const page = await ctx.newPage();
+        const legalGuard = await installUnmockedContactApiGuard(page);
         await assertLegalPages(page);
+        legalGuard.assertNoUnhandledCalls();
         await ctx.close();
         return;
       }
 
       const ctx0 = await browser.newContext();
       const p0 = await ctx0.newPage();
+      const p0Guard = await installUnmockedContactApiGuard(p0);
       await assertLegalPages(p0, "test");
+      p0Guard.assertNoUnhandledCalls();
       await ctx0.close();
 
       for (const theme of ["light", "dark"] as const) {
@@ -545,6 +778,7 @@ if (SITE_ENV === "production") {
           const page = await ctx.newPage();
           await setTheme(page, theme);
 
+          const contactGuard = await installUnmockedContactApiGuard(page);
           let mode: "delay-success" | "conflict" | "rate-limit" | "server-error" = "delay-success";
           await page.route("**/api/contact", async (r) => {
             if (mode === "delay-success") {
@@ -662,6 +896,7 @@ if (SITE_ENV === "production") {
           ).toBeVisible();
           await captureProofShot(page, `form-success-${vp.name}-${theme}.png`);
 
+          contactGuard.assertNoUnhandledCalls();
           await ctx.close();
         }
       }

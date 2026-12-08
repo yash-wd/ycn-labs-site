@@ -154,8 +154,23 @@ export async function POST(request: Request) {
       return createSuccessResponse({ processed: true, accepted: false }, requestId, 200);
     }
 
-    // 6. Rate Limiting (keyed HMAC-SHA-256 IP hash in both Upstash & in-memory fallback)
+    // 6. Rate Limiting (production: strict x-nf-client-connection-ip + required Upstash; zero DB work before passing)
     const rateLimit = await checkRateLimit(request, "contact");
+    if (rateLimit.unavailable) {
+      logAudit(
+        requestId,
+        "/api/contact",
+        503,
+        startTime,
+        rateLimit.errorCategory ?? "RATE_LIMIT_UNAVAILABLE"
+      );
+      return createErrorResponse(
+        "SERVICE_UNAVAILABLE",
+        TEMPORARY_FAILURE_MESSAGE,
+        requestId,
+        503
+      );
+    }
     if (!rateLimit.success) {
       logAudit(requestId, "/api/contact", 429, startTime, "RATE_LIMITED");
       return createErrorResponse(
