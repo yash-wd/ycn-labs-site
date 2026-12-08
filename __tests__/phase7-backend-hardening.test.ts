@@ -250,7 +250,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
 
       expect(res.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(json.data.message).toBe("We received your request.");
+      expect(json.data.message).toBe("We received your enquiry.");
       expect(json.data.accepted).toBe(true);
       expect(json.data.leadId).toMatch(/^lead_/);
 
@@ -370,7 +370,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(json.success).toBe(false);
       expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
       expect(json.error.message).toBe(
-        "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route."
+        "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp."
       );
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
@@ -404,7 +404,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(res.status).toBe(200);
       expect(json.success).toBe(true);
       expect(json.data.accepted).toBe(true);
-      expect(json.data.message).toBe("We received your request.");
+      expect(json.data.message).toBe("We received your enquiry.");
       expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
       expect(mockUpdate).toHaveBeenCalled();
     });
@@ -612,7 +612,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(res.status).toBe(200);
       expect(json.success).toBe(true);
       expect(json.data.duplicate).toBe(true);
-      expect(json.data.message).toBe("We received your request.");
+      expect(json.data.message).toBe("We received your enquiry.");
       expect(json.data.leadId).toBe("lead_orig_dup");
       expect(json.data.acknowledgementSent).toBe(false);
       expect(mockSendEmail).not.toHaveBeenCalled();

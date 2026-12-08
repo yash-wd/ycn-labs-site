@@ -21,7 +21,7 @@ describe("ContactForm: Acceptance Boundary & Anti-Bot Receipt Protection", () =>
     const validAcceptedResponse = {
       success: true,
       data: {
-        message: "We received your request.",
+        message: "We received your enquiry.",
         leadId: "lead_12345",
         accepted: true,
         acknowledgementSent: true,
@@ -49,7 +49,7 @@ describe("ContactForm: Acceptance Boundary & Anti-Bot Receipt Protection", () =>
 
     expect(result.shouldShowSuccess).toBe(false);
     expect(result.errorMessage).toBe(
-      "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route."
+      "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp."
     );
   });
 
@@ -80,7 +80,7 @@ describe("ContactForm: Acceptance Boundary & Anti-Bot Receipt Protection", () =>
       error: {
         code: "SERVICE_UNAVAILABLE",
         message:
-          "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.",
+          "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.",
       },
       requestId: "req_err_503",
     };
@@ -88,7 +88,7 @@ describe("ContactForm: Acceptance Boundary & Anti-Bot Receipt Protection", () =>
     const result = evaluateContactResponse(false, error503Response);
 
     expect(result.shouldShowSuccess).toBe(false);
-    expect(result.errorMessage).toContain("We could not accept your request safely");
+    expect(result.errorMessage).toContain("We couldn't confirm your request");
   });
 
   it("rejects response when HTTP status is 400 INVALID_INPUT with custom field error message", () => {

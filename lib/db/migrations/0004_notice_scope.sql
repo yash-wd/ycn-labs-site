@@ -3,7 +3,7 @@
 -- Fail-closed: only explicit 'production' scope rows can satisfy production acceptance.
 
 ALTER TABLE privacy_notice_versions
-  ADD COLUMN IF NOT EXISTS environment_scope TEXT NOT NULL DEFAULT 'production';
+  ADD COLUMN IF NOT EXISTS environment_scope TEXT NOT NULL DEFAULT 'nonproduction';
 
 DO $$
 BEGIN

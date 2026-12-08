@@ -84,7 +84,7 @@ describe("PR #33 review fixes", () => {
     expect(why).toContain('href="/about"');
     const cta = html.slice(html.indexOf('id="start"'));
     expect(cta).toContain('href="/contact"');
-    expect(cta).toMatch(/href="https:\/\/wa\.me\/918341226694"[^>]*rel="noopener noreferrer"|rel="noopener noreferrer"[^>]*href="https:\/\/wa\.me\/918341226694"/);
+    expect(cta).toMatch(/href="https:\/\/wa\.me\/918500098868"[^>]*rel="noopener noreferrer"|rel="noopener noreferrer"[^>]*href="https:\/\/wa\.me\/918500098868"/);
     expect(cta).toContain("Chat on WhatsApp");
   });
 

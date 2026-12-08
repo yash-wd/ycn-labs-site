@@ -166,7 +166,7 @@
 - [ ] **[PENDING]** `CHK-105`: Compile site-wide logo placement map (Header, Footer, Favicon, Web Manifest, OG tags).
 - [ ] **[PENDING]** `CHK-106`: Execute Task 11 brand asset integration strictly with approved variants.
 - [ ] **[OWNER-GATE]** `CHK-107`: Brand library `main` currently unprotected on GitHub (`protected: false`); configuring GitHub branch protection is an Owner-gated action item.
-- [ ] **[PARTIAL]** `CHK-108`: Audit and replace generic stock video footage per `docs/MEDIA_SOURCES.md` (stock clips & entrance `.mp4` removed in `PR #37` `9ef9d43`, `ENTRANCE_INTERIM_BYPASS = true`; Hero photo provenance confirmation & `/gallery` empty placeholder `MEDIA-01` remain open).
+- [ ] **[PARTIAL]** `CHK-108`: Audit and replace generic stock video footage per `docs/MEDIA_SOURCES.md` (stock clips, entrance `.mp4`, and historical Hero office photo `ycn-hero-team-v1.webp` removed in `PR #37` `9ef9d43` / `7904460`, `ENTRANCE_INTERIM_BYPASS = true`; `/gallery` `Learning gallery` placeholder updated to `MEDIA-01` post-launch preparation notice).
 
 ---
 
@@ -181,7 +181,7 @@
 - [ ] **[OWNER-GATE]** `CHK-115`: Neon lead database strategy decision: shared production DB vs one-time row migration (`M13` / `02` decision; local `0003` upgrade & fresh bootstrap both proved on `c86fbe2`).
 - [x] **[VERIFIED]** `CHK-116`: Approved architecture constraint: production lead records and notifications prohibited from staging/preview environments; fail-closed 503 boundary verified (`PR #42` `0c164a0`, hardened `PR #56` `0665efe`).
 - [ ] **[PENDING]** `CHK-117`: Verify 12-month legal retention compliance for pre-sales enquiries under `DECISION-052` (`0003` added `last_meaningful_contact_at` under `01A`; `lib/db/recovery.ts` deletion functions currently delete only `leads` and block on `ON DELETE RESTRICT` child rows — tested linked-row deletion procedure & counsel schedule open at `M13` / `DECISION-063` Route B).
-- [ ] **[PARTIAL]** `CHK-118`: Scope Resend email provider configuration reuse across preview and production (`01B` wired `formatOperatorLeadNotification` + non-echo `VISITOR_ACK_EMAIL` on `wip/YCN-FULL-V1-ENQUIRY-01B`; M13 requires SPF/DKIM/DMARC, `Reply-To -> hello@ycnlabs.com` parity, daily-quota alert protecting Owner notification priority, & live staging acceptance).
+- [ ] **[PARTIAL]** `CHK-118`: Scope Resend email provider configuration reuse across preview and production (`01B` wired `formatOperatorLeadNotification` + non-echo `VISITOR_ACK_EMAIL` on `wip/YCN-FULL-V1-ENQUIRY-01B`, plus `replyTo: "hello@ycnlabs.com"` on visitor acknowledgement in `YCN-FULL-V1-CONTENT-CORRECTIONS-01`; M13 requires SPF/DKIM/DMARC, daily-quota alert protecting Owner notification priority, & live staging acceptance).
 - [ ] **[OWNER-GATE]** `CHK-119`: Provision dedicated Upstash Redis instance for Site V2 rate-limiting (rate limiter + analytics-off hardening `PR #36` `9f8d86f` merged; V2/prod provisioning & failover test open in M13).
 - [ ] **[OWNER-GATE]** `CHK-120`: Provision dedicated Sentry project for Site V2 and configure `SENTRY_AUTH_TOKEN` / `SENTRY_DSN` (PII-scrubbing `instrumentation.ts` & `lib/monitoring/scrub.ts` `PR #33` landed; DSN provisioning & live alert verification open in M13).
 - [ ] **[PENDING]** `CHK-121`: Draft domain cutover procedure including DNS TTL lowering schedule.
@@ -201,7 +201,7 @@
 - [ ] **[OWNER-GATE]** `CHK-130`: Chartered Accountant (CA) consultation on corporate structure and invoicing compliance.
 - [ ] **[OWNER-GATE]** `CHK-131`: Legal consultation on privacy policy, terms of service, and DPDP Act compliance (`01B` `[LOCAL-WIP]` published Draft `v1` pages as `not professionally reviewed` under `DECISION-063` Route B; approved `v2` notice & Seat #5 live check required before M14/M15 launch; professional legal review required before first paid project or 13 May 2027).
 - [ ] **[OWNER-GATE]** `CHK-132`: Formalize business entity type (proprietorship / LLP / Pvt Ltd).
-- [ ] **[OWNER-GATE]** `CHK-133`: Select cookieless, privacy-respecting analytics provider (temporarily deferred beyond `01B` per `DECISION-062` Amendment; still required before `v2` Privacy disclosure, `02B` CSP domains & launch).
+- [ ] **[OWNER-GATE]** `CHK-133`: Select cookieless, privacy-respecting analytics provider (deferred until **after launch** per Owner decision, 7 Dec 2026; no longer required before Privacy `v2`, `02B` CSP domains, or V1 launch).
 - [ ] **[OWNER-GATE]** `CHK-134`: Configure uptime monitoring service and alert thresholds (M13 `02`).
 - [ ] **[OWNER-GATE]** `CHK-135`: Designate named incident & primary/backup lead response owners (M13 `02`).
 - [ ] **[PENDING]** `CHK-136`: Modernize GitHub Actions CI workflow pins (`actions/checkout`, `gitleaks-action`, `setup-node`, `upload-artifact`) ahead of Node deprecation deadlines (still `@v4.x` on `main`; flagged in PR #57/#58 State Cards).

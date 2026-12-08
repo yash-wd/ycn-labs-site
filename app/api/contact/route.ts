@@ -22,7 +22,7 @@ import { enquirySubmissionSchema } from "@/lib/validation/contact";
 const MAX_BODY_SIZE = 64 * 1024; // 64 KB
 
 const TEMPORARY_FAILURE_MESSAGE =
-  "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.";
+  "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.";
 
 const VALIDATION_ERROR_MESSAGE =
   "Check the highlighted details and try again.";
@@ -281,7 +281,7 @@ export async function POST(request: Request) {
       logAudit(requestId, "/api/contact", 200, startTime, category, leadId);
       return createSuccessResponse(
         {
-          message: "We received your request.",
+          message: "We received your enquiry.",
           leadId,
           accepted: true,
           duplicate: true,
@@ -376,6 +376,7 @@ export async function POST(request: Request) {
           const ackResult = await resend.emails.send({
             from: fromEmail,
             to: normalizedEmail,
+            replyTo: "hello@ycnlabs.com",
             subject: VISITOR_ACK_EMAIL.subject,
             text: VISITOR_ACK_EMAIL.text,
           });
@@ -398,7 +399,7 @@ export async function POST(request: Request) {
     logAudit(requestId, "/api/contact", 200, startTime, undefined, leadId, notificationStatus);
     return createSuccessResponse(
       {
-        message: "We received your request.",
+        message: "We received your enquiry.",
         leadId,
         accepted: true,
         acknowledgementSent,

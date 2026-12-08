@@ -166,5 +166,15 @@ export function parseLocalDatabaseUrl(databaseUrl: string | undefined): {
     return { allowed: false, host: normalizedHost || null, reason: "database_host_not_local" };
   }
 
+  for (const key of parsed.searchParams.keys()) {
+    const lowerKey = key.toLowerCase();
+    if (lowerKey === "host" || lowerKey === "hostaddr") {
+      return { allowed: false, host: parsed.hostname || null, reason: "database_query_host_override" };
+    }
+  }
+  if (/(?:^|[?&])(?:host|hostaddr)(?:=|&|$)/i.test(parsed.search)) {
+    return { allowed: false, host: parsed.hostname || null, reason: "database_query_host_override" };
+  }
+
   return { allowed: true, host: normalizedHost, reason: "ok" };
 }

@@ -13,6 +13,17 @@
 
 ---
 
+## CURRENT STATUS — 8 December 2026 (`YCN-FULL-V1-CONTENT-CORRECTIONS-01` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-CONTENT-CORRECTIONS-01`)
+
+- **Latest Verified Baseline (`origin/main`):** `63802a0e01f1d974687d0383ffcb0e2853ac408c` (PR #61 `YCN-FULL-V1-NAV-07-FIX-01` merged; tree `8a9caa53120a997536615c4b362021e5da8b7117`; post-merge CI `47996362303` and Gitleaks `47996362369` green; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-08_PR61_FINAL.md`).
+- **What `YCN-FULL-V1-CONTENT-CORRECTIONS-01` Implemented (`[LOCAL-WIP]`):**
+  - **Contact UX & Wording (`ContactForm.tsx`, `app/contact/page.tsx`, `app/api/contact/route.ts`, `lib/validation/contact.ts`, `docs/YCN_CONTENT_SPEC.md` §9):** Scrolled every response banner (`tabIndex={-1}` focus) and invalid submit first-error field cleanly below the `64px` fixed navbar (`#navbar-root`), scrolled & focused the `"We received your enquiry."` heading (`tabIndex={-1}`) below the menu bar, applied exact approved titles/messages/labels/sending copy, removed the two left-card sentences on `/contact`, and hid the `"What happens after I send this?"` card in `production_unavailable` fail-closed mode.
+  - **Email (`app/api/contact/route.ts`):** Passed `replyTo: "hello@ycnlabs.com"` (Resend `6.17.2` SDK field) on `VISITOR_ACK_EMAIL`.
+  - **#5 Conditions (`C1`–`C3`, `C5`, `A1`–`A2`):** Added CI job `contact-test-mode-chromium` in `.github/workflows/ci.yml` (`NEXT_PUBLIC_SITE_ENV=test`, mocked `/api/contact` with `@realdb` tagged/excluded from `B11`, non-vacuous spec verification for `no-JavaScript`, `B10`, `B04`, `B13`); hardened `parseLocalDatabaseUrl` (`lib/contact/notices.ts`) to reject query-string `host`/`hostaddr` overrides (any case); changed `environment_scope` default to `'nonproduction'` in `0004_notice_scope.sql`, `STAGING_BOOTSTRAP_ALL.sql`, and `lib/db/schema.ts` (`0004` has only ever run on disposable containers); corrected `DECISION-062` §5 & `CHK-133` so analytics is deferred until after V1 launch.
+  - **Site Facts & `/terms`/`/privacy` Mobile Heading:** Updated WhatsApp links (`app/contact/page.tsx`, `components/r2/HomepageR2.tsx`, `components/v3/HomeV3.tsx`) to `https://wa.me/918500098868` while keeping calls on `+91 83412 26694`; replaced `/gallery` body (`Learning gallery`, exact guide link, `noindex`, zero `"verified"` claims); added `pt-24` mobile top clearance to `/terms` & `/privacy` headings (`P3`); confirmed zero office photos remain on site (`7904460`, `app/credits/page.tsx`, `app/about/page.tsx`, `P2`); updated `README.md` `Deployment Platform: Netlify`. Pending Draft PR review & merge.
+
+---
+
 ## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-NAV-07-FIX-01` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-NAV-07-FIX-01`)
 
 - **Latest Verified Baseline (`origin/main`):** `29cf991e7a51f72d81e862f91fd1b620847c8819` (PR #60 `YCN-FULL-V1-ENQUIRY-01B` rev 8 merged; reviewed tree `3085c3a4a41cb171c1f1713bbcc9f3655af1dc10`; post-merge Gitleaks `47871919183` & CI `47871919004` `quality` + `dev-preview-chromium` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-07_PR60_FINAL.md`).

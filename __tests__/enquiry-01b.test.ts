@@ -315,7 +315,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     );
     expect(check.valid).toBe(false);
 
-    // No v1 notice rows in any migration or bootstrap file
+    // No v1 notice rows in any migration or bootstrap file, and 0004/bootstrap/schema default environment_scope to 'nonproduction' (C3)
     const migrationsDir = path.join(process.cwd(), "lib", "db", "migrations");
     for (const file of fs.readdirSync(migrationsDir)) {
       const sqlContent = fs.readFileSync(path.join(migrationsDir, file), "utf8");
@@ -323,6 +323,15 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
       expect(sqlContent).not.toContain(FORM_NOTICE_V1_TEXT);
       expect(sqlContent.toUpperCase()).not.toMatch(/INSERT\s+INTO\s+PRIVACY_NOTICE_VERSIONS/);
     }
+    const migration0004 = fs.readFileSync(path.join(migrationsDir, "0004_notice_scope.sql"), "utf8");
+    const bootstrapSql = fs.readFileSync(path.join(migrationsDir, "STAGING_BOOTSTRAP_ALL.sql"), "utf8");
+    const schemaTs = fs.readFileSync(path.join(process.cwd(), "lib", "db", "schema.ts"), "utf8");
+    expect(migration0004).toContain("DEFAULT 'nonproduction'");
+    expect(migration0004).not.toContain("DEFAULT 'production'");
+    expect(bootstrapSql).toContain("environment_scope TEXT NOT NULL DEFAULT 'nonproduction'");
+    expect(bootstrapSql).not.toContain("environment_scope TEXT NOT NULL DEFAULT 'production'");
+    expect(schemaTs).toContain('environmentScope: text("environment_scope").default("nonproduction").notNull()');
+    expect(privacyNoticeVersions.environmentScope.default).toBe("nonproduction");
   });
 
   it("B02/B03 & Amendment 8 §2: enforces DATABASE_URL local host guard, rejects forged notice/basis/timestamp, refuses missing 0003/0004 tables with zero legacy fallback", async () => {
@@ -334,6 +343,22 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(parseLocalDatabaseUrl("not-a-url").allowed).toBe(false);
     expect(parseLocalDatabaseUrl("http://127.0.0.1:5432/db").allowed).toBe(false);
     expect(parseLocalDatabaseUrl("postgres://ep-demo.ap-south-1.aws.neon.tech/neondb").allowed).toBe(false);
+    // C2: query string host / hostaddr overrides (any case) are strictly refused
+    for (const queryOverrideUrl of [
+      "postgres://127.0.0.1:5432/ycn_test?host=evil.example.com",
+      "postgres://localhost:5432/ycn_test?HOST=127.0.0.1",
+      "postgres://127.0.0.1:5432/ycn_test?sslmode=disable&hostaddr=203.0.113.10",
+      "postgres://[::1]:5432/ycn_test?HostAddr=127.0.0.1",
+    ]) {
+      expect(parseLocalDatabaseUrl(queryOverrideUrl).allowed).toBe(false);
+      expect(() =>
+        assertTestSeedAllowed({
+          NODE_ENV: "test",
+          NEXT_PUBLIC_SITE_ENV: "test",
+          DATABASE_URL: queryOverrideUrl,
+        })
+      ).toThrow();
+    }
 
     const basePayload = {
       name: "Asha Rao",
@@ -368,6 +393,24 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     );
     expect(remoteRes.status).toBe(503);
     expect(mockTransaction).not.toHaveBeenCalled();
+
+    // C2: query-string host/hostaddr override in DATABASE_URL -> API refuses with 503 before TX
+    for (const overrideUrl of [
+      "postgres://127.0.0.1:5432/ycn_test?host=evil.example.com",
+      "postgres://localhost:5432/ycn_test?HostAddr=203.0.113.10",
+    ]) {
+      resetInMemoryRateLimitForTests();
+      process.env.DATABASE_URL = overrideUrl;
+      const overrideRes = await POST(
+        new Request("http://127.0.0.1:3005/api/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(basePayload),
+        })
+      );
+      expect(overrideRes.status).toBe(503);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    }
 
     // Local DB restored -> forged notice/basis/action/timestamp refused before TX
     process.env.DATABASE_URL = "postgres://127.0.0.1:5432/ycn_test";
@@ -569,6 +612,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(ownerMail.text).toContain(sentinelChange);
 
     const ackMail = mockSendEmail.mock.calls[1][0];
+    expect(ackMail.replyTo).toBe("hello@ycnlabs.com");
     const ackCombined = `${ackMail.subject}\n${ackMail.text}`;
     expect(ackCombined).not.toContain(sentinelName);
     expect(ackCombined).not.toContain(sentinelCompany);

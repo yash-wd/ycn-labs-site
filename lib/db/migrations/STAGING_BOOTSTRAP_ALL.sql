@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS privacy_notice_versions (
   notice_type TEXT NOT NULL CHECK (notice_type IN ('enquiry', 'product_updates', 'bundled')),
   locale TEXT NOT NULL DEFAULT 'en-IN',
   jurisdiction_scope TEXT NOT NULL DEFAULT 'IN',
-  environment_scope TEXT NOT NULL DEFAULT 'production' CHECK (environment_scope IN ('nonproduction', 'production')),
+  environment_scope TEXT NOT NULL DEFAULT 'nonproduction' CHECK (environment_scope IN ('nonproduction', 'production')),
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'reviewed', 'published_immutable', 'superseded')),
   default_enquiry_basis_code TEXT NOT NULL CHECK (default_enquiry_basis_code IN ('voluntary_provision', 'consent')),
   covers_enquiry_processing BOOLEAN NOT NULL DEFAULT FALSE,

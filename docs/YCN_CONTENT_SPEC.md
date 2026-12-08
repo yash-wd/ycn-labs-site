@@ -296,11 +296,11 @@ This is a quotation/discovery commitment, not a guarantee of a specific software
 1. **What would you like to improve?**  
    Get found · enquiries/bookings/orders · less manual work · build a product · something else · not sure
 2. **What happens today?**  
-   Free text.
+   Optional text area.
 3. **What would you like to change?**  
-   Free text.
+   Required text area.
 4. **How should we contact you?**  
-   Use only channels YCN actually operates. Do not make WhatsApp mandatory unless operationally supported.
+   Use only channels YCN actually operates (calls: `+91 83412 26694`; WhatsApp: `+91 85000 98868`; email: `hello@ycnlabs.com`). Do not make WhatsApp mandatory unless operationally supported.
 5. **Optional planning information**  
    Budget/timeline/project type may be offered as optional fields.
 
@@ -310,15 +310,15 @@ Do not invent INR pricing thresholds.
 
 ### Submission states
 
-- **Submitting:** Sending your request…
-- **Accepted:** We received your request. [Only add response-time wording if the Claims register permits it.]
-- **Validation error:** Check the highlighted details and try again.
-- **Temporary failure:** We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.
-- **Conflict (`409 IDEMPOTENCY_CONFLICT` — `01B`):** We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.
-- **Rate-limited (`429 RATE_LIMITED` — `01B`):** You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.
-- **Production fail-closed (`01B`, no approved production notice yet):** Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can.
+- **Submitting:** Sending your enquiry…
+- **Accepted:** Heading: `We received your enquiry.` · Body: `We'll read it ourselves and reply by email with our first thoughts on what could help.` [Only add response-time wording if the Claims register permits it.]
+- **Validation error:** Title: `Please check your details` · Summary: `Check the highlighted details and try again.` (`name`: `Please enter your name`; `email`: `Enter a full email address, like name@company.com`)
+- **Temporary failure:** Title: `Not confirmed yet` · Body: `We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.`
+- **Conflict (`409 IDEMPOTENCY_CONFLICT` — `01B`):** Title: `Already received` · Body: `We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.`
+- **Rate-limited (`429 RATE_LIMITED` — `01B`):** Title: `Please wait a little` · Body: `You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.`
+- **Production fail-closed (`01B`, no approved production notice yet):** Form replaced (and left-column "What happens after I send this?" card hidden) with: `Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can.`
 - **Form notice v1 (draft, `nonproduction` `"test"` / preview UI only — `"Privacy Policy"` links to `/privacy`):** We use these details to reply to your enquiry and, if you ask, to prepare a quote. Our Privacy Policy explains who helps us process them, how long we keep them and your rights. Please don't include passwords, payment details or other sensitive information.
-- **Visitor confirmation email (`01B` best-effort post-commit, Seat #1 non-echo copy):** Subject: `We received your enquiry — YCN Labs`; Body: `Hello,\n\nThank you for contacting YCN Labs. We have received your enquiry.\n\nIf you did not send it, you can ignore this email.\n\nYaseen\nYCN Labs`
+- **Visitor confirmation email (`01B` best-effort post-commit, Seat #1 non-echo copy, `Reply-To: hello@ycnlabs.com`):** Subject: `We received your enquiry — YCN Labs`; Body: `Hello,\n\nThank you for contacting YCN Labs. We have received your enquiry.\n\nIf you did not send it, you can ignore this email.\n\nYaseen\nYCN Labs`
 - **Legal pages status header (`01B` `/privacy` & `/terms`, `noindex`, not professionally reviewed under `DECISION-063` Route B):** `Version 1 · Draft · Not yet in force` (no separate banner copy).
 
 Never show success when only an email attempt occurred without durable acceptance.

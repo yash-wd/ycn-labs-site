@@ -40,7 +40,7 @@ const DEFAULT_IMPROVEMENT_GOAL =
   IMPROVEMENT_GOALS.find((goal) => goal.id === "not-sure")?.value ?? IMPROVEMENT_GOALS[0].value;
 
 const TEMPORARY_FAILURE_MESSAGE =
-  "We could not accept your request safely. Your message has not been confirmed—please try again or use the listed contact route.";
+  "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.";
 
 const VALIDATION_SUMMARY_MESSAGE =
   "Check the highlighted details and try again.";
@@ -50,6 +50,23 @@ const CONFLICT_MESSAGE =
 
 const RATE_LIMITED_MESSAGE =
   "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.";
+
+type SubmitErrorKind = "validation" | "conflict" | "rate_limit" | "server";
+
+interface SubmitErrorState {
+  kind: SubmitErrorKind;
+  message: string;
+  sequence: number;
+  focusAlert: boolean;
+  focusField?: keyof ContactFormUiData | null;
+}
+
+const ERROR_TITLES: Record<SubmitErrorKind, string> = {
+  validation: "Please check your details",
+  conflict: "Already received",
+  rate_limit: "Please wait a little",
+  server: "Not confirmed yet",
+};
 
 const FIELD_ORDER: ReadonlyArray<keyof ContactFormUiData> = [
   "projectType",
@@ -62,18 +79,45 @@ const FIELD_ORDER: ReadonlyArray<keyof ContactFormUiData> = [
   "timeline",
 ];
 
-function focusFieldByKey(field: keyof ContactFormUiData): void {
-  if (typeof document === "undefined") return;
+function getFieldElement(field: keyof ContactFormUiData): HTMLElement | null {
+  if (typeof document === "undefined") return null;
   if (field === "projectType") {
-    const firstGoalButton = document.querySelector<HTMLButtonElement>(
-      "#improvement-goal-group button"
-    );
-    firstGoalButton?.focus();
-    return;
+    return document.querySelector<HTMLButtonElement>("#improvement-goal-group button");
   }
-  const el = document.getElementById(field);
+  return document.getElementById(field);
+}
+
+function getFieldScrollTarget(field: keyof ContactFormUiData): HTMLElement | null {
+  const el = getFieldElement(field);
+  if (!el) return null;
+  if (field === "projectType") {
+    return document.getElementById("improvement-goal-label") ?? el;
+  }
+  const label = document.querySelector<HTMLLabelElement>(`label[for="${field}"]`);
+  return label ?? el;
+}
+function getHeaderClearancePx(): number {
+  if (typeof document === "undefined") return 80;
+  const headerEl = document.getElementById("navbar-root");
+  const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64;
+  return Math.max(headerBottom, 64) + 16;
+}
+
+function scrollElementBelowHeader(el: HTMLElement | null): void {
+  if (typeof window === "undefined" || !el) return;
+  const clearance = getHeaderClearancePx();
+  const rect = el.getBoundingClientRect();
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+  if (rect.top < clearance || rect.bottom > viewportHeight - 16) {
+    const targetTop = Math.max(0, window.scrollY + rect.top - clearance);
+    window.scrollTo({ top: targetTop, behavior: "instant" as ScrollBehavior });
+  }
+}
+
+function focusFieldByKey(field: keyof ContactFormUiData): void {
+  const el = getFieldElement(field);
   if (el && typeof el.focus === "function") {
-    el.focus();
+    el.focus({ preventScroll: true });
   }
 }
 
@@ -115,17 +159,85 @@ export function ContactForm({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<SubmitErrorState | null>(null);
   const [isMounted, setIsMounted] = useState(false);
 
   // In-memory only (Amendment 5 §1): rotated ONLY on confirmed success OR on the next Send press after a 409 conflict.
   const idempotencyKeyRef = useRef<string>(generateUUID());
   const rotateKeyOnNextSubmitRef = useRef<boolean>(false);
   const inFlightRef = useRef<boolean>(false);
+  const errorSequenceRef = useRef<number>(0);
+  const errorAlertRef = useRef<HTMLDivElement>(null);
+  const successCardRef = useRef<HTMLDivElement>(null);
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!submitError) return;
+    const alertEl = errorAlertRef.current;
+    const fieldEl = submitError.focusField ? getFieldElement(submitError.focusField) : null;
+    const scrollTarget = submitError.focusField ? getFieldScrollTarget(submitError.focusField) : null;
+    if (submitError.focusAlert) {
+      if (alertEl) {
+        scrollElementBelowHeader(alertEl);
+        alertEl.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    if (fieldEl && alertEl) {
+      const clearance = getHeaderClearancePx();
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      const alertRect = alertEl.getBoundingClientRect();
+      const fieldRect = fieldEl.getBoundingClientRect();
+      const spanBottomWhenAlertAtClearance = clearance + (fieldRect.bottom - alertRect.top);
+      if (
+        fieldRect.top >= alertRect.top &&
+        spanBottomWhenAlertAtClearance <= viewportHeight - 16
+      ) {
+        scrollElementBelowHeader(alertEl);
+      } else {
+        scrollElementBelowHeader(scrollTarget ?? fieldEl);
+      }
+      if (submitError.focusField) {
+        focusFieldByKey(submitError.focusField);
+      }
+    } else if (fieldEl) {
+      scrollElementBelowHeader(scrollTarget ?? fieldEl);
+      if (submitError.focusField) {
+        focusFieldByKey(submitError.focusField);
+      }
+    } else if (alertEl) {
+      scrollElementBelowHeader(alertEl);
+      alertEl.focus({ preventScroll: true });
+    }
+  }, [submitError]);
+
+  useEffect(() => {
+    if (!submitSuccess) return;
+    const headingEl = successHeadingRef.current;
+    if (!headingEl) return;
+    scrollElementBelowHeader(successCardRef.current ?? headingEl);
+    headingEl.focus({ preventScroll: true });
+  }, [submitSuccess]);
+
+  const showSubmitError = (
+    kind: SubmitErrorKind,
+    message: string,
+    opts: { focusAlert?: boolean; focusField?: keyof ContactFormUiData | null } = {}
+  ) => {
+    errorSequenceRef.current += 1;
+    setSubmitError({
+      kind,
+      message,
+      sequence: errorSequenceRef.current,
+      focusAlert: opts.focusAlert ?? true,
+      focusField: opts.focusField ?? null,
+    });
+  };
 
   const {
     register,
@@ -137,6 +249,7 @@ export function ContactForm({
     formState: { errors },
   } = useForm<ContactFormUiData>({
     resolver: zodResolver(contactFormUiSchema),
+    shouldFocusError: false,
     defaultValues: {
       name: "",
       email: "",
@@ -166,16 +279,16 @@ export function ContactForm({
   const selectedGoal = watch("projectType");
 
   const handleInvalidSubmit = (formErrors: FieldErrors<ContactFormUiData>) => {
-    setSubmitError(VALIDATION_SUMMARY_MESSAGE);
-    const firstInvalid = FIELD_ORDER.find((field) => Boolean(formErrors[field]));
-    if (firstInvalid) {
-      focusFieldByKey(firstInvalid);
-    }
+    const firstInvalid = FIELD_ORDER.find((field) => Boolean(formErrors[field])) ?? null;
+    showSubmitError("validation", VALIDATION_SUMMARY_MESSAGE, {
+      focusAlert: !firstInvalid,
+      focusField: firstInvalid,
+    });
   };
 
   const onSubmit = async (data: ContactFormUiData) => {
     if (effectiveMode !== "active" || isPreviewMode || !isMounted) {
-      setSubmitError(PREVIEW_ONLY_FORM_MESSAGE);
+      showSubmitError("server", PREVIEW_ONLY_FORM_MESSAGE);
       return;
     }
 
@@ -224,13 +337,13 @@ export function ContactForm({
       if (!evaluation.shouldShowSuccess) {
         if (response.status === 409 || resData?.error?.code === "IDEMPOTENCY_CONFLICT") {
           rotateKeyOnNextSubmitRef.current = true;
-          setSubmitError(resData?.error?.message || CONFLICT_MESSAGE);
+          showSubmitError("conflict", resData?.error?.message || CONFLICT_MESSAGE);
           return;
         }
 
         if (response.status === 429 || resData?.error?.code === "RATE_LIMITED") {
           rotateKeyOnNextSubmitRef.current = false;
-          setSubmitError(resData?.error?.message || RATE_LIMITED_MESSAGE);
+          showSubmitError("rate_limit", resData?.error?.message || RATE_LIMITED_MESSAGE);
           return;
         }
 
@@ -244,13 +357,16 @@ export function ContactForm({
               if (!firstServerField) firstServerField = field;
             }
           }
-          if (firstServerField) {
-            focusFieldByKey(firstServerField);
-          }
+          rotateKeyOnNextSubmitRef.current = false;
+          showSubmitError("validation", evaluation.errorMessage || VALIDATION_SUMMARY_MESSAGE, {
+            focusAlert: true,
+            focusField: firstServerField,
+          });
+          return;
         }
 
         rotateKeyOnNextSubmitRef.current = false;
-        setSubmitError(evaluation.errorMessage || TEMPORARY_FAILURE_MESSAGE);
+        showSubmitError("server", evaluation.errorMessage || TEMPORARY_FAILURE_MESSAGE);
         return;
       }
 
@@ -262,7 +378,7 @@ export function ContactForm({
     } catch {
       // Network error / timeout / JSON parse error: keep same key and typed content
       rotateKeyOnNextSubmitRef.current = false;
-      setSubmitError(TEMPORARY_FAILURE_MESSAGE);
+      showSubmitError("server", TEMPORARY_FAILURE_MESSAGE);
     } finally {
       inFlightRef.current = false;
       setIsSubmitting(false);
@@ -272,19 +388,24 @@ export function ContactForm({
   if (submitSuccess) {
     return (
       <div
+        ref={successCardRef}
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="p-8 sm:p-10 rounded-2xl border border-status-success/30 bg-status-success/5 text-center space-y-4"
+        className="scroll-mt-24 p-8 sm:p-10 rounded-2xl border border-status-success/30 bg-status-success/5 text-center space-y-4"
       >
         <div className="w-12 h-12 rounded-full bg-status-success/10 text-status-success flex items-center justify-center mx-auto">
           <CheckCircle2 aria-hidden="true" className="w-6 h-6" />
         </div>
-        <h3 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] font-display">
-          We received your request.
+        <h3
+          ref={successHeadingRef}
+          tabIndex={-1}
+          className="scroll-mt-24 text-xl sm:text-2xl font-bold text-[var(--text-primary)] font-display focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
+        >
+          We received your enquiry.
         </h3>
         <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto leading-relaxed">
-          We will review your operational details and get back to you with structured preliminary thoughts on scope and technical approach.
+          We&apos;ll read it ourselves and reply by email with our first thoughts on what could help.
         </p>
         <button
           type="button"
@@ -312,7 +433,7 @@ export function ContactForm({
     >
       {/* Screen reader status announcements for sending state */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {isSubmitting ? "Sending your request…" : ""}
+        {isSubmitting ? "Sending your enquiry…" : ""}
       </div>
 
       {/* Visual-Only Preview State Notice (Fail-Closed Non-Production Boundary) */}
@@ -340,15 +461,17 @@ export function ContactForm({
 
       {submitError && (
         <div
+          ref={errorAlertRef}
+          tabIndex={-1}
           role="alert"
           aria-live="assertive"
           aria-atomic="true"
-          className="p-4 rounded-xl border border-status-error/30 bg-status-error/5 text-[var(--text-primary)] text-sm flex items-start gap-3"
+          className="scroll-mt-24 p-4 rounded-xl border border-status-error/30 bg-status-error/5 text-[var(--text-primary)] text-sm flex items-start gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
         >
           <AlertCircle aria-hidden="true" className="w-5 h-5 flex-shrink-0 text-status-error mt-0.5" />
           <div className="space-y-1">
-            <p className="font-medium text-status-error">Submission Error</p>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{submitError}</p>
+            <p className="font-medium text-status-error">{ERROR_TITLES[submitError.kind]}</p>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{submitError.message}</p>
           </div>
         </div>
       )}
@@ -395,7 +518,7 @@ export function ContactForm({
       <div className="space-y-4">
         <div>
           <label htmlFor="whatHappensToday" className="block text-[13px] font-semibold text-[var(--text-primary)] font-sans mb-1.5">
-            2. What happens today? (Free text)
+            2. What happens today?
           </label>
           <textarea
             id="whatHappensToday"
@@ -417,7 +540,7 @@ export function ContactForm({
 
         <div>
           <label htmlFor="whatToChange" className="block text-[13px] font-semibold text-[var(--text-primary)] font-sans mb-1.5">
-            3. What would you like to change? (Free text) *
+            3. What would you like to change? *
           </label>
           <textarea
             id="whatToChange"
@@ -602,7 +725,7 @@ export function ContactForm({
           {isSubmitting ? (
             <>
               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-              <span>Sending your request…</span>
+              <span>Sending your enquiry…</span>
             </>
           ) : (
             <>

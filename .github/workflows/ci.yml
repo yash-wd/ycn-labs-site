@@ -219,4 +219,94 @@ jobs:
           path: test-results/m08-screenshots/
           if-no-files-found: warn
 
+  contact-test-mode-chromium:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Next.js TypeScript definitions
+        run: pnpm exec next typegen
+
+      - name: Assert credentials isolation
+        run: |
+          for var in DATABASE_URL RESEND_API_KEY LEAD_DESTINATION_EMAIL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN RATE_LIMIT_HASH_SECRET SENTRY_DSN; do
+            if [ -n "${!var}" ]; then
+              echo "::error::Unexpected credential present in CI environment: $var"
+              exit 1
+            fi
+          done
+          echo "Credentials isolation verified: zero provider credentials present."
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build (Test-mode active form configuration)
+        run: pnpm run build
+        env:
+          NEXT_PUBLIC_SITE_ENV: test
+          DATABASE_URL: postgres://127.0.0.1:5432/ycn_test
+
+      - name: Run Playwright Contact test-mode mocked suite (Chromium)
+        env:
+          NEXT_PUBLIC_SITE_ENV: test
+          DATABASE_URL: postgres://127.0.0.1:5432/ycn_test
+        run: |
+          set -euo pipefail
+          LIST_OUT="$(pnpm exec playwright test e2e/contact-01b.spec.ts --project=chromium --grep-invert "@realdb" --list)"
+          echo "$LIST_OUT"
+          echo "$LIST_OUT" | grep -q "no-JavaScript form safety"
+          echo "$LIST_OUT" | grep -q "B10"
+          echo "$LIST_OUT" | grep -q "B04"
+          echo "$LIST_OUT" | grep -q "B13"
+          if echo "$LIST_OUT" | grep -q "@realdb"; then
+            echo "::error::@realdb test was unexpectedly included in mocked test-mode list"
+            exit 1
+          fi
+          PW_JSON="$(mktemp)"
+          trap 'rm -f "$PW_JSON"' EXIT
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$PW_JSON" pnpm exec playwright test e2e/contact-01b.spec.ts --project=chromium --grep-invert "@realdb" --reporter=list,json
+          PW_JSON="$PW_JSON" node -e '
+            const fs = require("fs");
+            const report = JSON.parse(fs.readFileSync(process.env.PW_JSON, "utf8"));
+            const titles = [];
+            function walk(suite) {
+              for (const spec of suite.specs || []) {
+                const ok = (spec.tests || []).every((t) =>
+                  t.status === "expected" && (t.results || []).some((r) => r.status === "passed")
+                );
+                if (ok) titles.push(spec.title);
+              }
+              for (const child of suite.suites || []) walk(child);
+            }
+            for (const s of report.suites || []) walk(s);
+            console.log("Verified passed test-mode specs:", titles);
+            for (const req of ["no-JavaScript form safety", "B10", "B04", "B13"]) {
+              if (!titles.some((t) => t.includes(req))) {
+                throw new Error("Missing passed spec for: " + req);
+              }
+            }
+            if (titles.some((t) => t.includes("@realdb"))) {
+              throw new Error("@realdb ran unexpectedly!");
+            }
+            if (report.stats?.expected !== 4 || report.stats?.skipped !== 0 || report.stats?.unexpected !== 0) {
+              throw new Error("Unexpected Playwright stats: " + JSON.stringify(report.stats));
+            }
+          '
+
 
