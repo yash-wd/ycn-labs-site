@@ -1,7 +1,7 @@
 # YCN Labs — System Architecture
 
 **Document ID:** `docs/YCN_SYSTEM_ARCHITECTURE.md`\
-**Version/status:** **v1.0 — Owner-approved 15 October 2026 (architecture only); implementation NOT STARTED; legal clearance NOT GRANTED**\
+**Version/status:** **v1.0 architecture baseline (Owner-approved 15 Oct 2026; superseded operationally for implemented enquiry runtime & M13 decisions by `DECISION-062`, `DECISION-063`, and `DECISION-064`)**\
 **Prepared:** 14 October 2026\
 **Revised:** 15 October 2026\
 **Original source-inspection baseline, recorded in v0.9:** `yash-wd/ycn-labs-site`, `main` at `e56e0d7e3374ece8f26b62ddde9417c30d76b585`\

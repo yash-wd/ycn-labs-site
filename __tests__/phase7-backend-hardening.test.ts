@@ -23,6 +23,9 @@ const mockLeadInsertReturning = vi.fn();
 const mockConsentValues = vi.fn();
 const mockClaimReturning = vi.fn();
 const mockReceiptValues = vi.fn();
+const mockRecoveryLockFor = vi.fn().mockResolvedValue([{ leadId: "lead_123" }]);
+const mockTxDeleteReturning = vi.fn().mockResolvedValue([{ id: 1 }]);
+const mockTxDeletedTables: unknown[] = [];
 
 const mockUpdate = vi.fn();
 const mockSet = vi.fn();
@@ -81,7 +84,10 @@ function makeTx() {
             return { limit: () => mockReceiptLookupLimit() };
           }
           if (table === leads) {
-            return { limit: () => mockLegacyLeadLookupLimit() };
+            return {
+              limit: () => mockLegacyLeadLookupLimit(),
+              for: () => mockRecoveryLockFor(),
+            };
           }
           if (table === leadSubmissionClaims) {
             return { limit: () => mockClaimLookupLimit() };
@@ -115,6 +121,14 @@ function makeTx() {
         return Promise.resolve([]);
       },
     }),
+    delete: (table: unknown) => {
+      mockTxDeletedTables.push(table);
+      return {
+        where: () => ({
+          returning: () => mockTxDeleteReturning(),
+        }),
+      };
+    },
   };
 }
 
@@ -169,6 +183,9 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockTxDeletedTables.length = 0;
+    mockRecoveryLockFor.mockResolvedValue([{ leadId: "lead_123" }]);
+    mockTxDeleteReturning.mockResolvedValue([{ id: 1 }]);
     process.env.NEXT_PUBLIC_SITE_ENV = "test";
     process.env.DATABASE_URL = "postgres://127.0.0.1:5432/ycn_test";
     process.env.RESEND_API_KEY = "re_test_key";
@@ -557,29 +574,58 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(list[0].leadId).toBe("lead_fail_1");
     });
 
-    it("deleteLeadByEmail removes data subjects records cleanly", async () => {
-      mockReturning.mockResolvedValueOnce([{ id: 1 }, { id: 2 }]);
+    it("deleteLeadByEmail removes data subjects records cleanly across FK children before leads in one transaction", async () => {
+      mockRecoveryLockFor.mockResolvedValueOnce([{ leadId: "lead_a" }, { leadId: "lead_b" }]);
+      mockTxDeleteReturning
+        .mockResolvedValueOnce([{ id: "evt_1" }, { id: "evt_2" }])
+        .mockResolvedValueOnce([{ id: 1 }, { id: 2 }])
+        .mockResolvedValueOnce([{ id: 10 }])
+        .mockResolvedValueOnce([{ id: 1 }, { id: 2 }]);
 
       const result = await deleteLeadByEmail("user@example.com");
 
       expect(result.success).toBe(true);
       expect(result.deletedCount).toBe(2);
-      expect(mockDelete).toHaveBeenCalled();
+      expect(mockTxDeletedTables).toEqual([
+        leadConsentEvents,
+        leadSubmissionReceipts,
+        leadSubmissionClaims,
+        leads,
+      ]);
+      expect(result.counts).toEqual({
+        leadConsentEvents: 2,
+        leadSubmissionReceipts: 2,
+        leadSubmissionClaims: 1,
+        leads: 2,
+      });
     });
 
-    it("deleteLeadById deletes specific lead by ID", async () => {
+    it("deleteLeadById deletes one lead and all linked children in one transaction", async () => {
+      mockRecoveryLockFor.mockResolvedValueOnce([{ leadId: "lead_123" }]);
       const result = await deleteLeadById("lead_123");
       expect(result.success).toBe(true);
-      expect(mockDelete).toHaveBeenCalled();
+      expect(result.deletedCount).toBe(1);
+      expect(mockTxDeletedTables).toEqual([
+        leadConsentEvents,
+        leadSubmissionReceipts,
+        leadSubmissionClaims,
+        leads,
+      ]);
     });
 
-    it("purgeLeadsOlderThan deletes records before cutoff date", async () => {
-      mockReturning.mockResolvedValueOnce([{ id: 10 }]);
+    it("purgeLeadsOlderThan deletes eligible records and FK children in one transaction", async () => {
+      mockRecoveryLockFor.mockResolvedValueOnce([{ leadId: "lead_old_1" }]);
       const cutoff = new Date(Date.now() - 24 * 30 * 24 * 60 * 60 * 1000);
 
       const result = await purgeLeadsOlderThan(cutoff);
       expect(result.success).toBe(true);
       expect(result.deletedCount).toBe(1);
+      expect(mockTxDeletedTables).toEqual([
+        leadConsentEvents,
+        leadSubmissionReceipts,
+        leadSubmissionClaims,
+        leads,
+      ]);
     });
   });
 

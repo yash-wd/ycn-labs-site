@@ -1,14 +1,24 @@
 import crypto from "crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { getServerEnv } from "@/lib/env/server";
+import { extractClientIpKeyMaterial } from "@/lib/contact/client-ip";
 import { isStaging } from "@/lib/env/staging";
 
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const PRODUCTION_UPSTASH_TIMEOUT_MS = 3000;
 const RATE_LIMIT_MAX_REQUESTS: Record<"contact" | "newsletter", number> = {
   contact: 5,
   newsletter: 3,
 };
+
+export interface RateLimitCheckResult {
+  success: boolean;
+  limit: number;
+  remaining: number;
+  resetSeconds: number;
+  unavailable?: boolean;
+  errorCategory?: string;
+}
 
 let contactRatelimit: Ratelimit | null = null;
 let contactRatelimitNs: string | null = null;
@@ -37,7 +47,7 @@ export function getUpstashRedis(): { redis: Redis | null; isConfigured: boolean 
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 
   if (!url || !token) {
-    if (!warnedMissingRedis && process.env.NODE_ENV !== "production") {
+    if (!warnedMissingRedis && process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_SITE_ENV !== "production") {
       console.warn(
         "⚠️ [SECURITY WARN] Upstash Redis credentials missing. Falling back to keyed in-memory sliding-window rate limiter."
       );
@@ -46,7 +56,14 @@ export function getUpstashRedis(): { redis: Redis | null; isConfigured: boolean 
     return { redis: null, isConfigured: false };
   }
 
-  getServerEnv();
+  try {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+      return { redis: null, isConfigured: false };
+    }
+  } catch {
+    return { redis: null, isConfigured: false };
+  }
 
   if (!redisClient || redisUrlUsed !== url || redisTokenUsed !== token) {
     redisClient = new Redis({ url, token });
@@ -89,20 +106,24 @@ function getRatelimiter(type: "contact" | "newsletter"): Ratelimit | null {
   }
 }
 
+function isProductionSiteEnv(): boolean {
+  return process.env.NEXT_PUBLIC_SITE_ENV === "production";
+}
+
 export function getRateLimitSecret(): string {
+  const isProdRuntime =
+    process.env.NODE_ENV === "production" || isProductionSiteEnv();
+  const minLength = isProdRuntime ? 32 : 16;
   const secret = process.env.RATE_LIMIT_HASH_SECRET?.trim();
   if (secret) {
-    if (secret.length < 16) {
+    if (secret.length < minLength) {
       throw new Error(
-        "RATE_LIMIT_HASH_SECRET must be at least 16 characters."
+        `RATE_LIMIT_HASH_SECRET must be at least ${minLength} characters.`
       );
     }
     return secret;
   }
-  if (
-    process.env.NODE_ENV === "production" ||
-    process.env.NEXT_PUBLIC_SITE_ENV === "production"
-  ) {
+  if (isProdRuntime) {
     throw new Error(
       "RATE_LIMIT_HASH_SECRET is required in production environment."
     );
@@ -112,16 +133,26 @@ export function getRateLimitSecret(): string {
 }
 
 export function hashClientIp(request: Request, secretOverride?: string): string {
-  const rawIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "127.0.0.1";
+  const isProd = isProductionSiteEnv();
+  const ipResult = extractClientIpKeyMaterial(request, isProd);
+  if (!ipResult.ok) {
+    throw new Error(ipResult.errorCategory);
+  }
 
   const secret = secretOverride?.trim() || getRateLimitSecret();
-  if (secret.length < 16) {
-    throw new Error("RATE_LIMIT_HASH_SECRET must be at least 16 characters.");
+  const minLength =
+    !secretOverride && (process.env.NODE_ENV === "production" || isProd)
+      ? 32
+      : 16;
+  if (secret.length < minLength) {
+    throw new Error(
+      `RATE_LIMIT_HASH_SECRET must be at least ${minLength} characters.`
+    );
   }
-  return crypto.createHmac("sha256", secret).update(rawIp).digest("hex");
+  return crypto
+    .createHmac("sha256", secret)
+    .update(ipResult.rateLimitIp)
+    .digest("hex");
 }
 
 function checkInMemoryRateLimit(
@@ -162,19 +193,119 @@ function checkInMemoryRateLimit(
   };
 }
 
+class UpstashLimitTimeoutError extends Error {
+  constructor() {
+    super("UPSTASH_RATE_LIMIT_TIMEOUT");
+  }
+}
+
+async function callLimiterWithTimeout(
+  limiter: Ratelimit,
+  hashedIp: string,
+  timeoutMs: number
+) {
+  const boundedTimeoutMs = Math.min(Math.max(1, timeoutMs), PRODUCTION_UPSTASH_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      limiter.limit(hashedIp),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new UpstashLimitTimeoutError());
+        }, boundedTimeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+function unavailableResult(errorCategory: string): RateLimitCheckResult {
+  return {
+    success: false,
+    limit: 0,
+    remaining: 0,
+    resetSeconds: 0,
+    unavailable: true,
+    errorCategory,
+  };
+}
+
 export async function checkRateLimit(
   request: Request,
   type: "contact" | "newsletter",
-  options: { now?: number } = {}
-): Promise<{ success: boolean; limit: number; remaining: number; resetSeconds: number }> {
-  // Always key-hash the IP BEFORE selecting Upstash or the in-memory fallback.
-  const hashedIp = hashClientIp(request);
+  options: { now?: number; timeoutMs?: number } = {}
+): Promise<RateLimitCheckResult> {
+  const isProd = isProductionSiteEnv();
+
+  // Step 1: Extract and validate client IP (strict x-nf-client-connection-ip in production)
+  const ipResult = extractClientIpKeyMaterial(request, isProd);
+  if (!ipResult.ok) {
+    return unavailableResult(ipResult.errorCategory);
+  }
+
+  // Step 2: Require strong HMAC secret (>= 32 chars in production)
+  let secret: string;
+  try {
+    secret = getRateLimitSecret();
+  } catch {
+    if (isProd) {
+      return unavailableResult("RATE_LIMIT_SECRET_UNAVAILABLE");
+    }
+    throw new Error("RATE_LIMIT_HASH_SECRET configuration invalid.");
+  }
+
+  const hashedIp = crypto
+    .createHmac("sha256", secret)
+    .update(ipResult.rateLimitIp)
+    .digest("hex");
+
+  // Step 3: Select rate limiter (zero in-memory fallback allowed in production)
   const limiter = getRatelimiter(type);
   if (!limiter) {
+    if (isProd) {
+      return unavailableResult("RATE_LIMIT_BACKEND_MISSING");
+    }
     return checkInMemoryRateLimit(hashedIp, type, options.now ?? Date.now());
   }
 
-  const result = await limiter.limit(hashedIp);
+  // Step 4: Execute Upstash check with explicit bounded timeout (<= 3 s) & fail closed on timeout/error
+  let result: Awaited<ReturnType<Ratelimit["limit"]>>;
+  try {
+    result = await callLimiterWithTimeout(
+      limiter,
+      hashedIp,
+      options.timeoutMs ?? PRODUCTION_UPSTASH_TIMEOUT_MS
+    );
+  } catch (err) {
+    if (err instanceof UpstashLimitTimeoutError) {
+      return unavailableResult("RATE_LIMIT_BACKEND_TIMEOUT");
+    }
+    if (isProd) {
+      return unavailableResult("RATE_LIMIT_BACKEND_ERROR");
+    }
+    throw err;
+  }
+
+  if (result && (result as { reason?: string }).reason === "timeout") {
+    return unavailableResult("RATE_LIMIT_BACKEND_TIMEOUT");
+  }
+
+  if (
+    !result ||
+    typeof result.success !== "boolean" ||
+    typeof result.limit !== "number" ||
+    typeof result.remaining !== "number" ||
+    typeof result.reset !== "number" ||
+    !Number.isFinite(result.reset)
+  ) {
+    if (isProd) {
+      return unavailableResult("RATE_LIMIT_BACKEND_ERROR");
+    }
+    return unavailableResult("RATE_LIMIT_BACKEND_ERROR");
+  }
 
   const resetSeconds = Math.ceil(Math.max(0, result.reset - Date.now()) / 1000);
 

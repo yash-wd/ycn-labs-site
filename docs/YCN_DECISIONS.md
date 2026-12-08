@@ -494,6 +494,17 @@ If the Owner wants to allow a WIP commit/push for that single doc reconciliation
 2. **Route B Amendment to `DECISION-054` (Owner's Own Words, 7 Dec 2026):** *"I choose Route B: launch with the AI-reviewed Privacy Policy and Terms; professional legal review before my first paid project or 13 May 2027, whichever comes first. This amends DECISION-054."* (`/privacy` and `/terms` remain `Draft · Not yet in force` and `noindex` in `01B`; reviewed `v2` approval and Seat #5 live-system claim verification remain mandatory before M14/M15 launch.)
 3. **Production Host Selection (`Netlify Free`):** Owner approves **Netlify Free** as the production host (7 Dec 2026). Provider provisioning, custom domain/DNS cutover, and live credentials remain separately gated at M13/M15. Repository stays public for now and is revisited at M14.
 
+### DECISION-064: M13 Production Infrastructure Architecture, Trusted Client IP, Required Upstash & Deletion Controls (Owner-Delegated, 8 Dec 2026)
+
+**Status: ADOPTED via Owner Delegation to Seat #2 (`D1`–`D3`, `8 Dec 2026`) & `YCN-FULL-V1-M13-CODE-01`**
+
+1. **`D1` — Separate Live Neon Production Database:** Production uses a separate Neon project isolated from staging/preview databases.
+2. **`D2` — Sentry Off at Launch:** Sentry (`SENTRY_DSN`) stays disabled at V1 launch and is revisited post-launch; uptime monitoring covers site availability.
+3. **`D3` — Cloudflare DNS-Only (`Grey Cloud`):** Cloudflare MUST remain in **DNS-only** mode (`grey cloud`); Netlify serves the site directly so Netlify's trusted `x-nf-client-connection-ip` header reflects the client connection.
+4. **Fail-Closed Rate-Limit Safety (`M13 C4` & Outage Policy):** When `NEXT_PUBLIC_SITE_ENV === "production"`, `/api/contact` derives the client IP strictly from `x-nf-client-connection-ip` (single valid IPv4 or IPv6 normalized to `/64` prefix; ignoring `x-forwarded-for`/`x-real-ip`), requires `RATE_LIMIT_HASH_SECRET` >= 32 characters, requires configured Upstash Redis (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`), enforces an explicit Upstash timeout (`<= 3 s`), and fails closed (`HTTP 503`) on any missing/invalid IP, secret, credential, error, or timeout with zero in-memory fallback. Rate-limit service unavailability intentionally disables the form while direct channels (calls `+91 83412 26694`, WhatsApp `+91 85000 98868`, email `hello@ycnlabs.com`) remain available.
+5. **Single-Request Deletion Ready; Automatic Retention Pending:** Complete child-first single-enquiry deletion (`scripts/delete-enquiry.ts` + `lib/db/recovery.ts`, preserving `ON DELETE RESTRICT`) and read-only scope-default check (`scripts/check-notice-scope-default.ts`) are active controls in `docs/RUNBOOK_ENQUIRY_DELETION.md`. Scheduled monthly retention cleanup remains disabled until the Owner locks the final retention period and monthly schedule.
+
+
 
 
 

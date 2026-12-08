@@ -1,6 +1,11 @@
 import { db } from "./db";
-import { leads } from "./schema";
-import { eq, or, sql, lt } from "drizzle-orm";
+import {
+  leads,
+  leadConsentEvents,
+  leadSubmissionReceipts,
+  leadSubmissionClaims,
+} from "./schema";
+import { eq, or, sql, inArray } from "drizzle-orm";
 import { Resend } from "resend";
 import { sanitizeNotificationError } from "../security/sanitize";
 import { formatOperatorLeadNotification } from "../contact/notification";
@@ -145,31 +150,118 @@ export async function retryLeadNotification(leadId: string): Promise<RecoveryRes
   }
 }
 
-/**
- * Data Subject Deletion Capability:
- * Deletes leads associated with a verified email address.
- */
-export async function deleteLeadByEmail(email: string): Promise<{ success: boolean; deletedCount: number }> {
-  const normalized = email.trim().toLowerCase();
-  const deleted = await db.delete(leads).where(eq(leads.email, normalized)).returning({ id: leads.id });
-  return { success: true, deletedCount: deleted.length };
+export interface CompleteDeletionCounts {
+  leadConsentEvents: number;
+  leadSubmissionReceipts: number;
+  leadSubmissionClaims: number;
+  leads: number;
+}
+
+async function deleteLeadsAndChildrenInTx(
+  tx: Pick<typeof db, "delete">,
+  leadIds: string[]
+): Promise<CompleteDeletionCounts> {
+  if (leadIds.length === 0) {
+    return {
+      leadConsentEvents: 0,
+      leadSubmissionReceipts: 0,
+      leadSubmissionClaims: 0,
+      leads: 0,
+    };
+  }
+
+  const deletedConsent = await tx
+    .delete(leadConsentEvents)
+    .where(inArray(leadConsentEvents.leadId, leadIds))
+    .returning({ id: leadConsentEvents.eventId });
+
+  const deletedReceipts = await tx
+    .delete(leadSubmissionReceipts)
+    .where(inArray(leadSubmissionReceipts.leadId, leadIds))
+    .returning({ id: leadSubmissionReceipts.id });
+
+  const deletedClaims = await tx
+    .delete(leadSubmissionClaims)
+    .where(inArray(leadSubmissionClaims.leadId, leadIds))
+    .returning({ id: leadSubmissionClaims.id });
+
+  const deletedLeads = await tx
+    .delete(leads)
+    .where(inArray(leads.leadId, leadIds))
+    .returning({ id: leads.id });
+
+  return {
+    leadConsentEvents: deletedConsent.length,
+    leadSubmissionReceipts: deletedReceipts.length,
+    leadSubmissionClaims: deletedClaims.length,
+    leads: deletedLeads.length,
+  };
 }
 
 /**
  * Data Subject Deletion Capability:
- * Deletes a lead by stable internal ID.
+ * Deletes leads (and all ON DELETE RESTRICT children in one transaction) associated with an email address.
  */
-export async function deleteLeadById(leadId: string): Promise<{ success: boolean }> {
-  await db.delete(leads).where(eq(leads.leadId, leadId));
-  return { success: true };
+export async function deleteLeadByEmail(
+  email: string
+): Promise<{ success: boolean; deletedCount: number; counts: CompleteDeletionCounts }> {
+  const normalized = email.trim().toLowerCase();
+  const counts = await db.transaction(async (tx) => {
+    const locked = await tx
+      .select({ leadId: leads.leadId })
+      .from(leads)
+      .where(eq(leads.email, normalized))
+      .for("update");
+    return deleteLeadsAndChildrenInTx(
+      tx,
+      locked.map((r) => r.leadId)
+    );
+  });
+  return { success: true, deletedCount: counts.leads, counts };
+}
+
+/**
+ * Data Subject Deletion Capability:
+ * Deletes one lead and all linked FK children in one atomic transaction (children first).
+ */
+export async function deleteLeadById(
+  leadId: string
+): Promise<{ success: boolean; deletedCount: number; counts: CompleteDeletionCounts }> {
+  const counts = await db.transaction(async (tx) => {
+    const locked = await tx
+      .select({ leadId: leads.leadId })
+      .from(leads)
+      .where(eq(leads.leadId, leadId))
+      .for("update");
+    return deleteLeadsAndChildrenInTx(
+      tx,
+      locked.map((r) => r.leadId)
+    );
+  });
+  return { success: true, deletedCount: counts.leads, counts };
 }
 
 /**
  * Retention Policy Purge Capability:
- * Removes leads created before a specific historical cutoff date.
+ * Removes leads (and all linked FK children in one transaction) whose effective contact timestamp
+ * (`COALESCE(last_meaningful_contact_at, created_at)`) is older than the given cutoff date.
  * (Not executed automatically; provided for operator-controlled policy enforcement).
  */
-export async function purgeLeadsOlderThan(cutoffDate: Date): Promise<{ success: boolean; deletedCount: number }> {
-  const deleted = await db.delete(leads).where(lt(leads.createdAt, cutoffDate)).returning({ id: leads.id });
-  return { success: true, deletedCount: deleted.length };
+export async function purgeLeadsOlderThan(
+  cutoffDate: Date
+): Promise<{ success: boolean; deletedCount: number; counts: CompleteDeletionCounts }> {
+  const counts = await db.transaction(async (tx) => {
+    const locked = await tx
+      .select({ leadId: leads.leadId })
+      .from(leads)
+      .where(
+        sql`COALESCE(${leads.lastMeaningfulContactAt}, ${leads.createdAt}) < ${cutoffDate}`
+      )
+      .for("update");
+    return deleteLeadsAndChildrenInTx(
+      tx,
+      locked.map((r) => r.leadId)
+    );
+  });
+  return { success: true, deletedCount: counts.leads, counts };
 }
