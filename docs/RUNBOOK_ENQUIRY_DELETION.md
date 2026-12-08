@@ -12,8 +12,9 @@
 
 Before confirming any deletion (`--confirm=<db-host>`):
 1. Check in the database provider dashboard (Neon) that automatic backups / point-in-time recovery are active and a current restore point exists.
-2. Confirm you are targeting the intended database host (`Target database host: ...` printed by the script matches the database you intend to modify).
-3. Always run a **dry run** first (omitting `--confirm=...`) and verify row counts before deleting.
+2. Note for data-subject communications and M13 records: Deleted rows remain in Neon point-in-time backups until the restore window expires: [window to be filled at M13 from the Neon dashboard].
+3. Confirm you are targeting the intended database host (`Target database host: ...` printed by the script matches the database you intend to modify).
+4. Always run a **dry run** first (omitting `--confirm=...`) and verify row counts before deleting.
 
 ---
 
@@ -43,10 +44,10 @@ When a visitor requests deletion of their enquiry via `privacy@ycnlabs.com` (ver
 
 ## 3. Copies Outside the Database (Must Be Handled Separately)
 
-1. **Zoho Mailboxes (`hello@ycnlabs.com`, `privacy@ycnlabs.com`):**
-   - `formatOperatorLeadNotification` delivers the enquiry copy (name, email, company, answers, and `[lead_...]`) into Zoho Mail.
-   - Search Zoho Mail for both the `lead_id` and the visitor's email address.
-   - Delete matching operator notification emails and any reply thread with the visitor, then permanently purge them from Trash / Deleted Items.
+1. **Zoho Mailboxes (`hello@ycnlabs.com`, `privacy@ycnlabs.com`, `leads@ycnlabs.com`):**
+   - `formatOperatorLeadNotification` delivers the enquiry copy (name, email, company, answers, and `[lead_...]`) into Zoho Mail, and bounce/delivery copies may reside in `leads@ycnlabs.com`.
+   - Search Zoho Mail across all three mailboxes (`hello@ycnlabs.com`, `privacy@ycnlabs.com`, `leads@ycnlabs.com`) for both the `lead_id` and the visitor's email address.
+   - Delete matching operator notification emails, bounce notices, and any reply thread with the visitor, then permanently purge them from Trash / Deleted Items.
 2. **Resend Email Logs:**
    - Resend stores message logs/metadata for the provider's configured plan retention period (`VISITOR_ACK_EMAIL` contains zero visitor-typed content; operator notifications include enquiry fields in email content).
    - No local Resend database copy exists; note Resend's log retention window and follow Resend account controls when answering deletion requests or completing M13 retention checks.

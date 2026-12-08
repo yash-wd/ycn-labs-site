@@ -99,6 +99,21 @@ export function normalizeIpForRateLimit(rawIp: string): string | null {
     if (!hextets) {
       return null;
     }
+    // IPv4-mapped IPv6 (::ffff:a.b.c.d and hex ::ffff:xxxx:yyyy) maps to the embedded IPv4 address (R2/L1)
+    if (
+      hextets[0] === 0 &&
+      hextets[1] === 0 &&
+      hextets[2] === 0 &&
+      hextets[3] === 0 &&
+      hextets[4] === 0 &&
+      hextets[5] === 0xffff
+    ) {
+      const a = (hextets[6] >> 8) & 0xff;
+      const b = hextets[6] & 0xff;
+      const c = (hextets[7] >> 8) & 0xff;
+      const d = hextets[7] & 0xff;
+      return `${a}.${b}.${c}.${d}`;
+    }
     const prefix = hextets
       .slice(0, 4)
       .map((h) => h.toString(16).padStart(4, "0"))

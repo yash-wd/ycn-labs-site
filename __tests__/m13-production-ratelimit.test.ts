@@ -57,6 +57,7 @@ vi.mock("@sentry/nextjs", () => ({
 
 import { POST } from "@/app/api/contact/route";
 import * as notices from "@/lib/contact/notices";
+import * as serverEnv from "@/lib/env/server";
 import {
   extractProductionClientIp,
   normalizeIpForRateLimit,
@@ -269,6 +270,70 @@ describe("M13 Production Trusted Client IP, Required Upstash, S1/S2 & M1/M2", ()
     const key3 = mockUpstashLimit.mock.calls[2][0];
     expect(key1).toBe(key2);
     expect(key1).not.toBe(key3);
+  });
+
+  it("R2 / L1: IPv4-mapped IPv6 (dotted ::ffff:a.b.c.d and hex ::ffff:xxxx:yyyy) keys by embedded IPv4 and isolates distinct mapped hosts", async () => {
+    // 198.51.100.77 in hex: c633:644d ; 198.51.100.78 in hex: c633:644e
+    expect(normalizeIpForRateLimit("::ffff:198.51.100.77")).toBe("198.51.100.77");
+    expect(normalizeIpForRateLimit("::ffff:c633:644d")).toBe("198.51.100.77");
+    expect(normalizeIpForRateLimit("0:0:0:0:0:ffff:c633:644d")).toBe("198.51.100.77");
+    expect(normalizeIpForRateLimit("::ffff:198.51.100.78")).toBe("198.51.100.78");
+    expect(normalizeIpForRateLimit("::ffff:c633:644e")).toBe("198.51.100.78");
+
+    await POST(makeContactRequest({ "x-nf-client-connection-ip": "198.51.100.77" }));
+    await POST(makeContactRequest({ "x-nf-client-connection-ip": "::ffff:198.51.100.77" }));
+    await POST(makeContactRequest({ "x-nf-client-connection-ip": "::ffff:c633:644d" }));
+    await POST(makeContactRequest({ "x-nf-client-connection-ip": "::ffff:198.51.100.78" }));
+    await POST(makeContactRequest({ "x-nf-client-connection-ip": "::ffff:c633:644e" }));
+
+    expect(mockUpstashLimit).toHaveBeenCalledTimes(5);
+    const keyIpv4 = mockUpstashLimit.mock.calls[0][0];
+    const keyMappedDottedA = mockUpstashLimit.mock.calls[1][0];
+    const keyMappedHexA = mockUpstashLimit.mock.calls[2][0];
+    const keyMappedDottedB = mockUpstashLimit.mock.calls[3][0];
+    const keyMappedHexB = mockUpstashLimit.mock.calls[4][0];
+
+    expect(keyMappedDottedA).toBe(keyIpv4);
+    expect(keyMappedHexA).toBe(keyIpv4);
+    expect(keyMappedDottedB).toBe(keyMappedHexB);
+    expect(keyMappedDottedA).not.toBe(keyMappedDottedB);
+  });
+
+  it("R1: production getServerEnv() failure in getUpstashRedis fails closed with 503 RATE_LIMIT_CONFIG_INVALID without crashing", async () => {
+    const getEnvSpy = vi
+      .spyOn(serverEnv, "getServerEnv")
+      .mockImplementationOnce(() => {
+        throw new Error("Missing required production env var");
+      });
+
+    const res = await POST(
+      makeContactRequest({ "x-nf-client-connection-ip": "198.51.100.77" })
+    );
+    const body = await res.json();
+
+    expect(getEnvSpy).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(503);
+    expect(body.error.code).toBe("SERVICE_UNAVAILABLE");
+    expect(body.error.message).toContain("We couldn't confirm your request");
+    expect(mockUpstashLimit).not.toHaveBeenCalled();
+    expect(mockAcceptEnquiry).not.toHaveBeenCalled();
+    expect(getAuditCategories().at(-1)?.errorCategory).toBe("RATE_LIMIT_CONFIG_INVALID");
+  });
+
+  it("L2: production rejects non-https UPSTASH_REDIS_REST_URL (http://) with 503 RATE_LIMIT_BACKEND_MISSING", async () => {
+    process.env.UPSTASH_REDIS_REST_URL = "http://insecure-redis.upstash.io";
+
+    const res = await POST(
+      makeContactRequest({ "x-nf-client-connection-ip": "198.51.100.77" })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(503);
+    expect(body.error.code).toBe("SERVICE_UNAVAILABLE");
+    expect(body.error.message).toContain("We couldn't confirm your request");
+    expect(mockUpstashLimit).not.toHaveBeenCalled();
+    expect(mockAcceptEnquiry).not.toHaveBeenCalled();
+    expect(getAuditCategories().at(-1)?.errorCategory).toBe("RATE_LIMIT_BACKEND_MISSING");
   });
 
   it("S2: production requires RATE_LIMIT_HASH_SECRET of at least 32 characters, otherwise 503", async () => {

@@ -615,9 +615,8 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
 
     it("purgeLeadsOlderThan deletes eligible records and FK children in one transaction", async () => {
       mockRecoveryLockFor.mockResolvedValueOnce([{ leadId: "lead_old_1" }]);
-      const cutoff = new Date(Date.now() - 24 * 30 * 24 * 60 * 60 * 1000);
 
-      const result = await purgeLeadsOlderThan(cutoff);
+      const result = await purgeLeadsOlderThan(24);
       expect(result.success).toBe(true);
       expect(result.deletedCount).toBe(1);
       expect(mockTxDeletedTables).toEqual([

@@ -213,12 +213,7 @@ export async function runDeleteEnquiry(
           SELECT lead_id FROM leads WHERE lead_id = ${targetLeadId} FOR UPDATE
         `;
         if (locked.length === 0) {
-          return {
-            leads: 0,
-            lead_consent_events: 0,
-            lead_submission_receipts: 0,
-            lead_submission_claims: 0,
-          };
+          throw new Error("lead not found");
         }
 
         const deletedConsent = await tx`

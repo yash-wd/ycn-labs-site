@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { extractClientIpKeyMaterial } from "@/lib/contact/client-ip";
+import * as serverEnv from "@/lib/env/server";
 import { isStaging } from "@/lib/env/staging";
 
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
@@ -42,12 +43,17 @@ function getNamespacePrefix(): string {
   return isStaging() ? "staging" : "prod";
 }
 
-export function getUpstashRedis(): { redis: Redis | null; isConfigured: boolean } {
+export function getUpstashRedis(): {
+  redis: Redis | null;
+  isConfigured: boolean;
+  configInvalid?: boolean;
+} {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const isProd = isProductionSiteEnv();
 
   if (!url || !token) {
-    if (!warnedMissingRedis && process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_SITE_ENV !== "production") {
+    if (!warnedMissingRedis && process.env.NODE_ENV !== "production" && !isProd) {
       console.warn(
         "⚠️ [SECURITY WARN] Upstash Redis credentials missing. Falling back to keyed in-memory sliding-window rate limiter."
       );
@@ -58,11 +64,24 @@ export function getUpstashRedis(): { redis: Redis | null; isConfigured: boolean 
 
   try {
     const parsedUrl = new URL(url);
-    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+    if (isProd) {
+      if (parsedUrl.protocol !== "https:") {
+        return { redis: null, isConfigured: false };
+      }
+    } else if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
       return { redis: null, isConfigured: false };
     }
   } catch {
     return { redis: null, isConfigured: false };
+  }
+
+  try {
+    serverEnv.getServerEnv();
+  } catch (err) {
+    if (isProd) {
+      return { redis: null, isConfigured: false, configInvalid: true };
+    }
+    throw err;
   }
 
   if (!redisClient || redisUrlUsed !== url || redisTokenUsed !== token) {
@@ -76,9 +95,17 @@ export function getUpstashRedis(): { redis: Redis | null; isConfigured: boolean 
   return { redis: redisClient, isConfigured: true };
 }
 
-function getRatelimiter(type: "contact" | "newsletter"): Ratelimit | null {
-  const { redis, isConfigured } = getUpstashRedis();
-  if (!isConfigured || !redis) return null;
+function getRatelimiter(type: "contact" | "newsletter"): {
+  limiter: Ratelimit | null;
+  configInvalid?: boolean;
+} {
+  const { redis, isConfigured, configInvalid } = getUpstashRedis();
+  if (configInvalid) {
+    return { limiter: null, configInvalid: true };
+  }
+  if (!isConfigured || !redis) {
+    return { limiter: null };
+  }
 
   const ns = getNamespacePrefix();
   if (type === "contact") {
@@ -91,7 +118,7 @@ function getRatelimiter(type: "contact" | "newsletter"): Ratelimit | null {
       });
       contactRatelimitNs = ns;
     }
-    return contactRatelimit;
+    return { limiter: contactRatelimit };
   } else {
     if (!newsletterRatelimit || newsletterRatelimitNs !== ns) {
       newsletterRatelimit = new Ratelimit({
@@ -102,7 +129,7 @@ function getRatelimiter(type: "contact" | "newsletter"): Ratelimit | null {
       });
       newsletterRatelimitNs = ns;
     }
-    return newsletterRatelimit;
+    return { limiter: newsletterRatelimit };
   }
 }
 
@@ -263,7 +290,10 @@ export async function checkRateLimit(
     .digest("hex");
 
   // Step 3: Select rate limiter (zero in-memory fallback allowed in production)
-  const limiter = getRatelimiter(type);
+  const { limiter, configInvalid } = getRatelimiter(type);
+  if (configInvalid) {
+    return unavailableResult("RATE_LIMIT_CONFIG_INVALID");
+  }
   if (!limiter) {
     if (isProd) {
       return unavailableResult("RATE_LIMIT_BACKEND_MISSING");
@@ -301,9 +331,6 @@ export async function checkRateLimit(
     typeof result.reset !== "number" ||
     !Number.isFinite(result.reset)
   ) {
-    if (isProd) {
-      return unavailableResult("RATE_LIMIT_BACKEND_ERROR");
-    }
     return unavailableResult("RATE_LIMIT_BACKEND_ERROR");
   }
 

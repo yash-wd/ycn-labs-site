@@ -85,6 +85,10 @@ describe("M13 Deletion & Notice Scope Verification Unit Contracts", () => {
       path.join(process.cwd(), "scripts", "check-notice-scope-default.ts"),
       "utf8"
     );
+    const recoverySrc = fs.readFileSync(
+      path.join(process.cwd(), "lib", "db", "recovery.ts"),
+      "utf8"
+    );
     const migration0003 = fs.readFileSync(
       path.join(process.cwd(), "lib", "db", "migrations", "0003_enquiry_privacy_evidence.sql"),
       "utf8"
@@ -93,11 +97,12 @@ describe("M13 Deletion & Notice Scope Verification Unit Contracts", () => {
     // ON DELETE RESTRICT preserved
     expect(migration0003.match(/ON DELETE RESTRICT/g)?.length).toBeGreaterThanOrEqual(7);
 
-    // Child-first deletes & SQL retention interval & row locks present
+    // Child-first deletes & SQL retention interval & row locks & non-zero unknown delete (L4) present
     expect(deleteSrc).toContain("FOR UPDATE");
     expect(deleteSrc).toContain(
       "COALESCE(last_meaningful_contact_at, created_at) < now() - make_interval(months =>"
     );
+    expect(deleteSrc).toContain('throw new Error("lead not found")');
     expect(deleteSrc.indexOf("DELETE FROM lead_consent_events")).toBeLessThan(
       deleteSrc.indexOf("DELETE FROM leads")
     );
@@ -107,6 +112,10 @@ describe("M13 Deletion & Notice Scope Verification Unit Contracts", () => {
     expect(deleteSrc.indexOf("DELETE FROM lead_submission_claims")).toBeLessThan(
       deleteSrc.indexOf("DELETE FROM leads")
     );
+
+    // R3: purgeLeadsOlderThan computes retention cutoff in SQL (now() - make_interval) taking months
+    expect(recoverySrc).toContain("purgeLeadsOlderThan(\n  months: number");
+    expect(recoverySrc).toContain("now() - make_interval(months =>");
 
     // READ ONLY transaction + CHECK constraint audit present
     expect(scopeSrc).toContain('sql.begin("read only"');

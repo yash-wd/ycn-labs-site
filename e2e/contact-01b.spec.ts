@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import postgres from "postgres";
 import { test, expect, type Page } from "@playwright/test";
+import { parseLocalDatabaseUrl } from "../lib/contact/notices";
 
 const SITE_ENV = process.env.NEXT_PUBLIC_SITE_ENV;
 const SAVE_PROOFS = process.env.PW_SAVE_PROOFS === "1";
@@ -471,6 +472,8 @@ if (SITE_ENV === "production") {
       browser,
       request,
     }) => {
+      expect(parseLocalDatabaseUrl(process.env.DATABASE_URL).allowed).toBe(true);
+
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await ctx.newPage();
 
@@ -553,6 +556,8 @@ if (SITE_ENV === "production") {
     test("M13 @realdb: disposable PostgreSQL verifies complete child-first deletion, RESTRICT preservation, SQL retention cutoff, and READ ONLY scope-default check", async ({
       request,
     }) => {
+      expect(parseLocalDatabaseUrl(process.env.DATABASE_URL).allowed).toBe(true);
+
       const databaseUrl = process.env.DATABASE_URL;
       expect(databaseUrl).toBeTruthy();
       const parsedUrl = new URL(databaseUrl!);
@@ -629,6 +634,18 @@ if (SITE_ENV === "production") {
       const [rRem] = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM lead_submission_receipts WHERE lead_id = ${targetLeadId}`;
       const [cRem] = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM lead_submission_claims WHERE lead_id = ${targetLeadId}`;
       expect(lRem.c + eRem.c + rRem.c + cRem.c).toBe(0);
+
+      // 5b. L4: --confirm with unknown lead ID prints "lead not found", exits non-zero, zero writes
+      const beforeUnknownCount = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM leads`;
+      const unknownRes = spawnSync(
+        process.execPath,
+        ["scripts/delete-enquiry.ts", `--lead-id=lead_unknown_${uniqueTag}`, `--confirm=${dbHost}`],
+        { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: "utf8" }
+      );
+      expect(unknownRes.status).not.toBe(0);
+      expect(`${unknownRes.stdout}\n${unknownRes.stderr}`).toContain("lead not found");
+      const afterUnknownCount = await sql<{ c: number }[]>`SELECT COUNT(*)::int AS c FROM leads`;
+      expect(afterUnknownCount[0].c).toBe(beforeUnknownCount[0].c);
 
       // 6. Retention SQL cutoff check: 2 eligible (> 12m) vs 1 retained (old created_at, recent last_meaningful_contact_at)
       const oldContactId = `lead_ret_old1_${uniqueTag}`;

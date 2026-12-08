@@ -244,18 +244,22 @@ export async function deleteLeadById(
 /**
  * Retention Policy Purge Capability:
  * Removes leads (and all linked FK children in one transaction) whose effective contact timestamp
- * (`COALESCE(last_meaningful_contact_at, created_at)`) is older than the given cutoff date.
- * (Not executed automatically; provided for operator-controlled policy enforcement).
+ * (`COALESCE(last_meaningful_contact_at, created_at)`) is older than `months` computed in SQL
+ * (`now() - make_interval(months => N)`). Operator deletions use `scripts/delete-enquiry.ts --retention`.
  */
 export async function purgeLeadsOlderThan(
-  cutoffDate: Date
+  months: number
 ): Promise<{ success: boolean; deletedCount: number; counts: CompleteDeletionCounts }> {
+  if (!Number.isInteger(months) || months < 1) {
+    throw new Error("Retention purge requires a positive integer number of months.");
+  }
+
   const counts = await db.transaction(async (tx) => {
     const locked = await tx
       .select({ leadId: leads.leadId })
       .from(leads)
       .where(
-        sql`COALESCE(${leads.lastMeaningfulContactAt}, ${leads.createdAt}) < ${cutoffDate}`
+        sql`COALESCE(${leads.lastMeaningfulContactAt}, ${leads.createdAt}) < now() - make_interval(months => ${months})`
       )
       .for("update");
     return deleteLeadsAndChildrenInTx(
