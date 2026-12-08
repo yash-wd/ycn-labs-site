@@ -39,7 +39,7 @@
 - [ ] **[OWNER-GATE]** `CHK-010`: Historical live-claims hotfix promotion decision (HOLD by default; `ycnlabs:main` remains at `ed42684f`; promotion/retirement ruling tracked alongside `CHK-123`).
 - [x] **[VERIFIED]** `CHK-011`: ChaiUI component skill installed locally to `~/.agents/skills/chaiui` and audited clean.
 - [x] **[VERIFIED]** `CHK-012`: ChaiUI review skill installed locally to `~/.agents/skills/chaiui-review` and registered in `AGENTS.md`.
-- [x] **[VERIFIED]** `CHK-013`: Task 07 technical implementation merged via PR #6 (`cf3b26a`, `wip/YCN-NAV-07`) and remediated for mobile keyboard/focus in M06 PR #44 (`d47fe73`).
+- [x] **[VERIFIED]** `CHK-013`: Task 07 technical implementation merged via PR #6 (`cf3b26a`, `wip/YCN-NAV-07`) and remediated for mobile keyboard/focus in M06 PR #44 (`d47fe73`). *(Follow-on `YCN-FULL-V1-NAV-07-FIX-01` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-NAV-07-FIX-01` against `29cf991e`: closed intermittent desktop-menu `e2e/site.spec.ts:321` stale-timeline watchpoint in `components/Header.tsx`.)*
 - [x] **[VERIFIED]** `CHK-014`: Task 07 governance word ruling resolved by Owner merge of PR #6 (`cf3b26a`) and M06 PR #44 (`d47fe73`).
 - [x] **[VERIFIED]** `CHK-015`: Local development server port 3005 verified terminated and port free (verified 17 Oct and re-verified 6 Dec after PR #58 dev checks).
 
@@ -212,7 +212,7 @@
 
 - [ ] **[PARTIAL]** `CHK-137`: Foundation tasks `00` (`df13f17`), `01` (`b3a1884`), `02`, `04` (investigation), `05` (folded), `06` (CI green), and Gate E (`134b0ec`) published on `main`; Phase 0 open only for Task 03 off-device vault backup (`CHK-138`).
 - [ ] **[OWNER-GATE]** `CHK-138`: Task 03 (`YCN-VAULT-BACKUP-01`): offline encrypted vault backup (local SSD archives verified through 5 Nov; blocked on Owner off-device destination `CHK-129`).
-- [x] **[VERIFIED]** `CHK-139`: Task 07 (`YCN-NAV-ORIGINAL-STYLE-01`): Navigation Menu motion pilot merged (`PR #6` `cf3b26a`, M06 accessibility remediated in `PR #44` `d47fe73`).
+- [x] **[VERIFIED]** `CHK-139`: Task 07 (`YCN-NAV-ORIGINAL-STYLE-01`): Navigation Menu motion pilot merged (`PR #6` `cf3b26a`, M06 accessibility remediated in `PR #44` `d47fe73`; desktop-menu reopen stale-timeline watchpoint closed `[LOCAL-WIP]` in `YCN-FULL-V1-NAV-07-FIX-01` against `29cf991e`).
 - [x] **[VERIFIED]** `CHK-140`: Task 08 (`HOME-02-CAP-03-1024`): merged in `PR #4` (`4d930ce`) and superseded cleanly by M08/M09-B/M09-C showroom homepage.
 - [ ] **[PARTIAL]** `CHK-141`: Task 09 (`YCN-HOME-FINAL-01`): live homepage rebuilt & Owner-accepted across V3/M07/M08/M09 (`PR #33`, `#45–#52`); minor non-blocking `globals.css` `#182337`/`#FFFFFF` drift deferrable.
 - [ ] **[PARTIAL]** `CHK-142`: Tasks 10–12: `M02`/`10a/b`/`M10-A/B` content/SEO, `01A` (`PR #55` `c86fbe2` + PG16 proof), and V2 Task 12 staging (`3804259`, `PR #42`) landed; `01B` wired locally on `wip/YCN-FULL-V1-ENQUIRY-01B` (`[LOCAL-WIP]` with draft notice `v1` & fail-closed production); remaining: `M11` business intake (`O-01..O-06`), Task 11 logo/media (`O-07`), approved `v2` notice & live M13 staging re-acceptance.

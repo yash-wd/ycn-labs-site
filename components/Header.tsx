@@ -49,6 +49,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
   const desktopRailRef = useRef<HTMLDivElement>(null);
   const desktopShellRef = useRef<HTMLDivElement>(null);
   const shellViewportRef = useRef<HTMLDivElement>(null);
+  const desktopTimelineRef = useRef<gsap.core.Timeline | null>(null);
   const hasDesktopOpenedRef = useRef(false);
   const isNavigatingFromMenuRef = useRef(false);
 
@@ -297,6 +298,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
     const trigger = desktopMenuTriggerRef.current;
     const rail = desktopRailRef.current;
     if (!shell || !trigger || !rail) return;
+    desktopTimelineRef.current?.kill();
+    desktopTimelineRef.current = null;
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -332,6 +335,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
       gsap.set(items, { opacity: 0, x: -8 });
 
       const tl = gsap.timeline();
+      desktopTimelineRef.current = tl;
       // 0–80ms: Trigger glyph/button begins transforming out
       tl.to(
         trigger,
@@ -375,12 +379,15 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
 
       const tl = gsap.timeline({
         onComplete: () => {
+          if (desktopTimelineRef.current !== tl) return;
+          desktopTimelineRef.current = null;
           setIsRailVisible(false);
           if (shellViewportRef.current) shellViewportRef.current.scrollLeft = 0;
           gsap.set(rail, { opacity: 0, pointerEvents: "none" });
           gsap.set(shell, { width: collapsedWidth });
         },
       });
+      desktopTimelineRef.current = tl;
 
       // A. Links leave first, reverse stagger
       tl.to(
@@ -421,6 +428,11 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         0.36
       );
     }
+
+    return () => {
+      desktopTimelineRef.current?.kill();
+      desktopTimelineRef.current = null;
+    };
   }, [isDesktopExpanded]);
 
   // Mobile Sheet Motion (POLISH-NAV-05: vertical panel 520ms power3.out, items delayed 80ms w/ 45ms stagger; reverse close 420ms power2.inOut)
@@ -649,7 +661,9 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                     aria-label="Expanded Navigation"
                     aria-hidden={!isDesktopExpanded ? true : undefined}
                     inert={!isDesktopExpanded ? true : undefined}
-                    className="hidden lg:flex items-center gap-1.5 px-3 py-1 whitespace-nowrap min-w-max absolute left-0 top-0 bottom-0 pointer-events-none"
+                    className={`hidden lg:flex items-center gap-1.5 px-3 py-1 whitespace-nowrap min-w-max absolute left-0 top-0 bottom-0 ${
+                      isDesktopExpanded ? "pointer-events-auto" : "pointer-events-none"
+                    }`}
                     style={{
                       opacity: 0,
                     }}

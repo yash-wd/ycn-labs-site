@@ -13,6 +13,13 @@
 
 ---
 
+## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-NAV-07-FIX-01` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-NAV-07-FIX-01`)
+
+- **Latest Verified Baseline (`origin/main`):** `29cf991e7a51f72d81e862f91fd1b620847c8819` (PR #60 `YCN-FULL-V1-ENQUIRY-01B` rev 8 merged; reviewed tree `3085c3a4a41cb171c1f1713bbcc9f3655af1dc10`; post-merge Gitleaks `47871919183` & CI `47871919004` `quality` + `dev-preview-chromium` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-07_PR60_FINAL.md`).
+- **M14 Intermittent `NAV-07` Desktop-Menu Watchpoint Closed (`[LOCAL-WIP]`):** Fixed `components/Header.tsx` (`desktopTimelineRef` tracking + `tl.kill()` in `useEffect([isDesktopExpanded])` cleanup + reactive `pointer-events-auto`/`pointer-events-none` on `#desktop-nav-expanded`) so killing child tweens on rapid `Escape` → reopen can no longer fire a stale closing `onComplete` (`gsap.set(rail, { opacity: 0, pointerEvents: "none" })`) over an active open state. Before fix under `6x` CPU throttling: `2/10` pass (`8/10` blocked by `shellViewportRef`); after fix: `20/20` pass (`6x` throttled) and `50/50` pass (`--repeat-each=50`). Pending Draft PR review & merge.
+
+---
+
 ## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-ENQUIRY-01B` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-ENQUIRY-01B`)
 
 - **Branch / Base:** `wip/YCN-FULL-V1-ENQUIRY-01B` branched from `origin/main@26fe127fe24ebfcc311a4c31f058b50cecc77a58`.
