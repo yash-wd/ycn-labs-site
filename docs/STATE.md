@@ -13,27 +13,38 @@
 
 ---
 
-## CURRENT STATUS — 8 December 2026 (`YCN-FULL-V1-CONTENT-CORRECTIONS-01` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-CONTENT-CORRECTIONS-01`)
+## CURRENT STATUS — 8 December 2026 (Post-PR #60–#62 Reconciliation on `main` `d86110998e7e4245048aaae5a3bd839478d0f02e`)
 
-- **Latest Verified Baseline (`origin/main`):** `63802a0e01f1d974687d0383ffcb0e2853ac408c` (PR #61 `YCN-FULL-V1-NAV-07-FIX-01` merged; tree `8a9caa53120a997536615c4b362021e5da8b7117`; post-merge CI `47996362303` and Gitleaks `47996362369` green; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-08_PR61_FINAL.md`).
-- **What `YCN-FULL-V1-CONTENT-CORRECTIONS-01` Implemented (`[LOCAL-WIP]`):**
+- **Latest Verified Baseline (`origin/main`):** `d86110998e7e4245048aaae5a3bd839478d0f02e` (tree `c41dbb34bbf8f1dc5c29f00641ff565d524efc1f`, parents `63802a0e01f1d974687d0383ffcb0e2853ac408c` + `d289c37cbc96b1d0d9bdf4b2fcb359775ccc278b`).
+- **PR #60–#62 Merged & Verified on `main`:**
+  - **PR #60 (`YCN-FULL-V1-ENQUIRY-01B` rev 8):** Merged at `29cf991e7a51f72d81e862f91fd1b620847c8819` (reviewed head `34746d309146043efea7b1df0cf99c66b7c3f5a3`, tree `3085c3a4a41cb171c1f1713bbcc9f3655af1dc10`); post-merge Gitleaks run `47871919183` PASS, post-merge CI run `47871919004` (`dev-preview-chromium` PASS, `quality` PASS on re-run); Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-07_PR60_FINAL.md`.
+  - **PR #61 (`YCN-FULL-V1-NAV-07-FIX-01`):** Merged at `63802a0e01f1d974687d0383ffcb0e2853ac408c` (reviewed head `39d4416ee5a76f6b3371c8792d8e7eb34df79be6`, tree `8a9caa53120a997536615c4b362021e5da8b7117`); post-merge CI run `47996362303` (`quality` + `dev-preview-chromium`) PASS & Gitleaks run `47996362369` PASS; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-08_PR61_FINAL.md`.
+  - **PR #62 (`YCN-FULL-V1-CONTENT-CORRECTIONS-01` rev 2):** Merged at `d86110998e7e4245048aaae5a3bd839478d0f02e` (reviewed head `d289c37cbc96b1d0d9bdf4b2fcb359775ccc278b`, tree `c41dbb34bbf8f1dc5c29f00641ff565d524efc1f`); post-merge CI run `48018049187` (`quality`, `dev-preview-chromium`, `contact-test-mode-chromium`) PASS & Gitleaks run `48018049215` PASS; `contact-test-mode-chromium` added as required check on `"Protect main"` (Owner-confirmed 8 Dec); Owner confirmed gallery videos are being prepared for after launch; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-08_PR62_FINAL.md`.
+- **Progress (after PR #60–#62):** Major Milestones `10 / 15` (`66.7%`); Readiness Checklist `83 / 143` (`58.0%`). Next: M13 live infrastructure plan.
+
+---
+
+## CURRENT STATUS — 8 December 2026 (`YCN-FULL-V1-CONTENT-CORRECTIONS-01` `[VERIFIED]` — Merged PR #62 at `d86110998e7e4245048aaae5a3bd839478d0f02e`)
+
+- **Merge & CI Record:** Merged PR #62 (`wip/YCN-FULL-V1-CONTENT-CORRECTIONS-01` head `d289c37cbc96b1d0d9bdf4b2fcb359775ccc278b`) into `main` at `d86110998e7e4245048aaae5a3bd839478d0f02e` (tree `c41dbb34bbf8f1dc5c29f00641ff565d524efc1f`, prior `main` `63802a0e01f1d974687d0383ffcb0e2853ac408c`). Post-merge CI run `48018049187` (`quality`, `dev-preview-chromium`, `contact-test-mode-chromium`) & Gitleaks run `48018049215` passed; `contact-test-mode-chromium` added to `"Protect main"` required checks (Owner-confirmed 8 Dec).
+- **What `YCN-FULL-V1-CONTENT-CORRECTIONS-01` Delivered (`[VERIFIED]`):**
   - **Contact UX & Wording (`ContactForm.tsx`, `app/contact/page.tsx`, `app/api/contact/route.ts`, `lib/validation/contact.ts`, `docs/YCN_CONTENT_SPEC.md` §9):** Scrolled every response banner (`tabIndex={-1}` focus) and invalid submit first-error field cleanly below the `64px` fixed navbar (`#navbar-root`), scrolled & focused the `"We received your enquiry."` heading (`tabIndex={-1}`) below the menu bar, applied exact approved titles/messages/labels/sending copy, removed the two left-card sentences on `/contact`, and hid the `"What happens after I send this?"` card in `production_unavailable` fail-closed mode.
-  - **Email (`app/api/contact/route.ts`):** Passed `replyTo: "hello@ycnlabs.com"` (Resend `6.17.2` SDK field) on `VISITOR_ACK_EMAIL`.
+  - **Email (`app/api/contact/route.ts`):** Passed `replyTo: "hello@ycnlabs.com"` (Resend `6.28.1` SDK field) on `VISITOR_ACK_EMAIL`.
   - **#5 Conditions (`C1`–`C3`, `C5`, `A1`–`A2`):** Added CI job `contact-test-mode-chromium` in `.github/workflows/ci.yml` (`NEXT_PUBLIC_SITE_ENV=test`, mocked `/api/contact` with `@realdb` tagged/excluded from `B11`, non-vacuous spec verification for `no-JavaScript`, `B10`, `B04`, `B13`); hardened `parseLocalDatabaseUrl` (`lib/contact/notices.ts`) to reject query-string `host`/`hostaddr` overrides (any case); changed `environment_scope` default to `'nonproduction'` in `0004_notice_scope.sql`, `STAGING_BOOTSTRAP_ALL.sql`, and `lib/db/schema.ts` (`0004` has only ever run on disposable containers); corrected `DECISION-062` §5 & `CHK-133` so analytics is deferred until after V1 launch.
-  - **Site Facts & `/terms`/`/privacy` Mobile Heading:** Updated WhatsApp links (`app/contact/page.tsx`, `components/r2/HomepageR2.tsx`, `components/v3/HomeV3.tsx`) to `https://wa.me/918500098868` while keeping calls on `+91 83412 26694`; replaced `/gallery` body (`Learning gallery`, exact guide link, `noindex`, zero `"verified"` claims); added `pt-24` mobile top clearance to `/terms` & `/privacy` headings (`P3`); confirmed zero office photos remain on site (`7904460`, `app/credits/page.tsx`, `app/about/page.tsx`, `P2`); updated `README.md` `Deployment Platform: Netlify`. Pending Draft PR review & merge.
+  - **Site Facts & `/terms`/`/privacy` Mobile Heading:** Updated WhatsApp links (`app/contact/page.tsx`, `components/r2/HomepageR2.tsx`, `components/v3/HomeV3.tsx`) to `https://wa.me/918500098868` while keeping calls on `+91 83412 26694`; replaced `/gallery` body (`Learning gallery`, exact guide link, `noindex`, zero `"verified"` claims); added `pt-24` mobile top clearance to `/terms` & `/privacy` headings (`P3`); confirmed zero office photos remain on site (`7904460`, `app/credits/page.tsx`, `app/about/page.tsx`, `P2`); updated `README.md` `Deployment Platform: Netlify`.
 
 ---
 
-## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-NAV-07-FIX-01` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-NAV-07-FIX-01`)
+## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-NAV-07-FIX-01` `[VERIFIED]` — Merged PR #61 at `63802a0e01f1d974687d0383ffcb0e2853ac408c`)
 
-- **Latest Verified Baseline (`origin/main`):** `29cf991e7a51f72d81e862f91fd1b620847c8819` (PR #60 `YCN-FULL-V1-ENQUIRY-01B` rev 8 merged; reviewed tree `3085c3a4a41cb171c1f1713bbcc9f3655af1dc10`; post-merge Gitleaks `47871919183` & CI `47871919004` `quality` + `dev-preview-chromium` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-07_PR60_FINAL.md`).
-- **M14 Intermittent `NAV-07` Desktop-Menu Watchpoint Closed (`[LOCAL-WIP]`):** Fixed `components/Header.tsx` (`desktopTimelineRef` tracking + `tl.kill()` in `useEffect([isDesktopExpanded])` cleanup + reactive `pointer-events-auto`/`pointer-events-none` on `#desktop-nav-expanded`) so killing child tweens on rapid `Escape` → reopen can no longer fire a stale closing `onComplete` (`gsap.set(rail, { opacity: 0, pointerEvents: "none" })`) over an active open state. Before fix under `6x` CPU throttling: `2/10` pass (`8/10` blocked by `shellViewportRef`); after fix: `20/20` pass (`6x` throttled) and `50/50` pass (`--repeat-each=50`). Pending Draft PR review & merge.
+- **Merge & CI Record:** Merged PR #61 (`wip/YCN-FULL-V1-NAV-07-FIX-01` head `39d4416ee5a76f6b3371c8792d8e7eb34df79be6`) into `main` at `63802a0e01f1d974687d0383ffcb0e2853ac408c` (tree `8a9caa53120a997536615c4b362021e5da8b7117`, prior `main` `29cf991e7a51f72d81e862f91fd1b620847c8819`); post-merge CI run `47996362303` (`quality` + `dev-preview-chromium`) & Gitleaks run `47996362369` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-08_PR61_FINAL.md`.
+- **M14 Intermittent `NAV-07` Desktop-Menu Watchpoint Closed (`[VERIFIED]`):** Fixed `components/Header.tsx` (`desktopTimelineRef` tracking + `tl.kill()` in `useEffect([isDesktopExpanded])` cleanup + reactive `pointer-events-auto`/`pointer-events-none` on `#desktop-nav-expanded`) so killing child tweens on rapid `Escape` → reopen can no longer fire a stale closing `onComplete` (`gsap.set(rail, { opacity: 0, pointerEvents: "none" })`) over an active open state. Before fix under `6x` CPU throttling: `2/10` pass (`8/10` blocked by `shellViewportRef`); after fix: `20/20` pass (`6x` throttled) and `50/50` pass (`--repeat-each=50`).
 
 ---
 
-## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-ENQUIRY-01B` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-ENQUIRY-01B`)
+## CURRENT STATUS — 7 December 2026 (`YCN-FULL-V1-ENQUIRY-01B` `[VERIFIED]` — Merged PR #60 at `29cf991e7a51f72d81e862f91fd1b620847c8819`)
 
-- **Branch / Base:** `wip/YCN-FULL-V1-ENQUIRY-01B` branched from `origin/main@26fe127fe24ebfcc311a4c31f058b50cecc77a58`.
+- **Merge & CI Record:** Merged PR #60 (`wip/YCN-FULL-V1-ENQUIRY-01B` Revision 8 head `34746d309146043efea7b1df0cf99c66b7c3f5a3`) into `main` at `29cf991e7a51f72d81e862f91fd1b620847c8819` (tree `3085c3a4a41cb171c1f1713bbcc9f3655af1dc10`, prior `main` `26fe127fe24ebfcc311a4c31f058b50cecc77a58`); post-merge Gitleaks run `47871919183` & CI run `47871919004` passed (`quality` PASS on re-run); Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-07_PR60_FINAL.md`.
 - **What `01B` Wired (Revision 8):**
   - Connected `components/ContactForm.tsx`, `app/contact/page.tsx`, `app/api/contact/route.ts`, `lib/contact/notices.ts`, `lib/contact/notification.ts`, `lib/db/recovery.ts`, and `scripts/recover-leads.ts` end-to-end to `lib/contact/acceptance.ts` (`acceptEnquiryInTransaction`), preserving split answers (`whatHappensToday`, `whatToChange`) and legacy `message` fallback.
   - Added `0004_notice_scope.sql` (`environment_scope` `'nonproduction'|'production'`) and updated `STAGING_BOOTSTRAP_ALL.sql` + `lib/db/schema.ts`. **`0003_enquiry_privacy_evidence.sql` AND `0004_notice_scope.sql` must be applied schema-first before any `01B` runtime is ever deployed.**
@@ -45,7 +56,7 @@
   - **M13:** Apply `0003` + `0004` on Neon before runtime deploy; implement and test full cascade/linked-row data-subject deletion across `leads`, `lead_consent_events`, `lead_submission_receipts`, and `lead_submission_claims` (`ON DELETE RESTRICT`); configure Resend daily-quota alert (Owner notification takes priority over visitor acknowledgement), `Reply-To` parity, Sentry `SENTRY_DSN`, Upstash Redis + secret rotation plan, off-device encrypted vault backup, and 7-account 2FA audit.
   - **M14:** Move active-form `e2e/contact-01b.spec.ts` browser tests into GitHub CI once a production-scope notice exists (alongside `#5` CI-job guardrails on the content-correction packet); Seat #5 verifies every data statement in the legal pages against the live system; physical iPhone/Safari WebKit check + 5-person pilot; revisit GitHub repo visibility.
   - **M15:** Live smoke check must confirm `/contact` does NOT display `"Preview only..."` and live `NEXT_PUBLIC_SITE_ENV === "production"`.
-- **Progress (unchanged until merge & legal `v2`):** Major Milestones `10 / 15` (`66.7%`); Readiness Checklist `83 / 143` (`58.0%`).
+- **Progress (after PR #60; M12 stays open until approved notice `v2` & legal `v2`):** Major Milestones `10 / 15` (`66.7%`); Readiness Checklist `83 / 143` (`58.0%`).
 
 ---
 
