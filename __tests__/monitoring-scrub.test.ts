@@ -5,7 +5,7 @@ import { allowListEvent, projectFile } from "@/lib/monitoring/scrub";
 const NAME = "Sample Visitor";
 const NAME1 = "SampleVisitor";
 const TEXT = "Please rebuild my clinic website";
-const EMAIL = "sample.visitor@example.in";
+const EMAIL = "sample.visitor@example.com";
 const PHONE = "9876543210";
 const REQ = "3f2a9c1e-7b4d-4e8a-9f10-2c3d4e5f6a7b";
 const SECRETS = [NAME, NAME1, "Sample", TEXT, "clinic", EMAIL, PHONE, "98765", "1.2.3.4", "a=b"];
@@ -131,9 +131,26 @@ describe("instrumentation", () => {
     expect(init).not.toHaveBeenCalled();
   });
 
-  it("with SENTRY_DSN: no PII, no tracing, no breadcrumbs, every event through the allow-list", async () => {
+  it("S1: never starts Sentry outside production even when SENTRY_DSN is set", async () => {
     const init = vi.fn();
     vi.doMock("@sentry/nextjs", () => ({ init }));
+    vi.stubEnv("SENTRY_DSN", "https://public@example.ingest.sentry.io/1");
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+
+    for (const nonProdEnv of ["", "test", "staging", "development"]) {
+      if (nonProdEnv) vi.stubEnv("NEXT_PUBLIC_SITE_ENV", nonProdEnv);
+      else delete process.env.NEXT_PUBLIC_SITE_ENV;
+      vi.resetModules();
+      const { register } = await import("@/instrumentation");
+      await register();
+      expect(init).not.toHaveBeenCalled();
+    }
+  });
+
+  it("with SENTRY_DSN in production: no PII, no tracing, no breadcrumbs, every event through the allow-list", async () => {
+    const init = vi.fn();
+    vi.doMock("@sentry/nextjs", () => ({ init }));
+    vi.stubEnv("NEXT_PUBLIC_SITE_ENV", "production");
     vi.stubEnv("SENTRY_DSN", "https://public@example.ingest.sentry.io/1");
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     const { register } = await import("@/instrumentation");

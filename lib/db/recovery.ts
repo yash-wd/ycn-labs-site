@@ -24,7 +24,7 @@ export interface RecoveryResult {
  */
 export async function updateLeadNotificationStatus(
   leadId: string,
-  status: "sent" | "failed",
+  status: "sent" | "failed" | "skipped",
   errorMessage?: string
 ): Promise<void> {
   const now = new Date();
@@ -37,6 +37,14 @@ export async function updateLeadNotificationStatus(
         notifiedAt: now,
         lastNotificationError: null,
         notificationAttempts: sql`${leads.notificationAttempts} + 1`,
+        updatedAt: now,
+      })
+      .where(eq(leads.leadId, leadId));
+  } else if (status === "skipped") {
+    await db
+      .update(leads)
+      .set({
+        notificationStatus: "skipped",
         updatedAt: now,
       })
       .where(eq(leads.leadId, leadId));
@@ -90,6 +98,15 @@ export async function getPendingOrFailedLeads(limit = 50) {
  * Does NOT duplicate the lead record.
  */
 export async function retryLeadNotification(leadId: string): Promise<RecoveryResult> {
+  if (process.env.NEXT_PUBLIC_SITE_ENV !== "production") {
+    return {
+      success: false,
+      leadId,
+      reason: "NON_PRODUCTION_EMAIL_SKIPPED",
+      error: "Email delivery is disabled outside production",
+    };
+  }
+
   const rows = await db.select().from(leads).where(eq(leads.leadId, leadId)).limit(1);
 
   if (!rows || rows.length === 0) {

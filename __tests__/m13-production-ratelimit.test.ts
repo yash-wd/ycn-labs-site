@@ -86,7 +86,7 @@ const VALID_PROD_NOTICE: notices.EnquiryNoticeRecordSpec = {
 function makePayload() {
   return {
     name: "Asha Rao",
-    email: "asha@example.in",
+    email: "asha@example.invalid",
     company: "Rao Traders",
     projectType: "Help customers find my business (Websites & presence)",
     budget: "Not sure yet",
@@ -430,5 +430,22 @@ describe("M13 Production Trusted Client IP, Required Upstash, S1/S2 & M1/M2", ()
     expect(res.unavailable).toBeUndefined();
     expect(res.success).toBe(true);
     expect(extractProductionClientIp(new Request("https://x", {})).ok).toBe(false);
+  });
+
+  it("S1: outside production, never calls Upstash even when stray UPSTASH_REDIS_* env vars are set", async () => {
+    process.env.UPSTASH_REDIS_REST_URL = "https://stray-upstash.upstash.io";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "stray_upstash_token";
+
+    for (const nonProdEnv of ["test", "staging", "development"]) {
+      process.env.NEXT_PUBLIC_SITE_ENV = nonProdEnv;
+      resetInMemoryRateLimitForTests();
+      const req = new Request("http://127.0.0.1:3005/api/contact", {
+        headers: { "x-forwarded-for": "198.51.100.88" },
+      });
+      const res = await checkRateLimit(req, "contact");
+      expect(res.success).toBe(true);
+      expect(res.unavailable).toBeUndefined();
+    }
+    expect(mockUpstashLimit).not.toHaveBeenCalled();
   });
 });

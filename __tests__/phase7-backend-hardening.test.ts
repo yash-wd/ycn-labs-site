@@ -1,4 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import * as noticeRegistry from "@/lib/contact/notices";
 import {
   FORM_NOTICE_V1,
   FORM_NOTICE_V1_TEXT,
@@ -212,6 +216,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     if (prevSiteEnv !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prevSiteEnv;
     else delete process.env.NEXT_PUBLIC_SITE_ENV;
     if (prevDbUrl !== undefined) process.env.DATABASE_URL = prevDbUrl;
@@ -222,9 +227,41 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
     else delete process.env.LEAD_DESTINATION_EMAIL;
   });
 
+  function enableProductionNoticeStub() {
+    const prodVersionId = "ycn-enquiry-notice-v2-prod-stub";
+    process.env.NEXT_PUBLIC_SITE_ENV = "production";
+    vi.spyOn(noticeRegistry, "getActiveEnquiryNotice").mockImplementation((env) =>
+      env === "production"
+        ? {
+            versionId: prodVersionId,
+            noticeType: "enquiry",
+            scope: "production",
+            locale: "en-IN",
+            jurisdictionScope: "IN",
+            defaultEnquiryBasisCode: "voluntary_provision",
+            documentUrl: "/privacy",
+            draftLabel: "Version 2 · Production (unit stub)",
+            text: FORM_NOTICE_V1_TEXT,
+            sha256: crypto.createHash("sha256").update(FORM_NOTICE_V1_TEXT, "utf8").digest("hex"),
+          }
+        : null
+    );
+    mockNoticeLookupFor.mockResolvedValue([
+      {
+        ...validSeededNotice,
+        noticeVersionId: prodVersionId,
+        environmentScope: "production",
+      },
+    ]);
+    return {
+      ...validEnquiry,
+      privacyNoticeVersion: prodVersionId,
+    };
+  }
+
   const validEnquiry = {
     name: "Sarah Jenkins",
-    email: "sarah@acme-logistics.co.uk",
+    email: "sarah@acme-logistics.invalid",
     company: "Acme Logistics",
     projectType: "Reduce repetitive work (Business systems & automation)",
     budget: "Not sure yet",
@@ -406,13 +443,42 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
   });
 
   describe("3. Notification Failure & Recovery Isolation", () => {
-    it("preserves accepted lead in DB and returns 200 when Resend email throws", async () => {
-      mockSendEmail.mockRejectedValueOnce(new Error("Resend rate limit exceeded"));
+    it("R1 / D: non-production ('test') with RESEND_API_KEY set skips Resend, records notificationStatus skipped, and keeps lead accepted", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "test";
+      process.env.RESEND_API_KEY = "re_stray_phase7_key";
 
-      const req = new Request("http://localhost:3000/api/contact", {
+      const req = new Request("http://127.0.0.1:3005/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(validEnquiry),
+      });
+
+      const res = await POST(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.data.accepted).toBe(true);
+      expect(json.data.acknowledgementSent).toBe(false);
+      expect(mockSendEmail).not.toHaveBeenCalled();
+      expect(mockSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          notificationStatus: "skipped",
+        })
+      );
+    });
+
+    it("preserves accepted lead in DB and returns 200 when Resend email throws (production)", async () => {
+      const prodEnquiry = enableProductionNoticeStub();
+      mockSendEmail.mockRejectedValueOnce(new Error("Resend rate limit exceeded"));
+
+      const req = new Request("https://ycnlabs.com/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-nf-client-connection-ip": "198.51.100.12",
+        },
+        body: JSON.stringify(prodEnquiry),
       });
 
       const res = await POST(req);
@@ -426,16 +492,20 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockUpdate).toHaveBeenCalled();
     });
 
-    it("preserves accepted lead in DB and records failure when Resend returns error object", async () => {
+    it("preserves accepted lead in DB and records failure when Resend returns error object (production)", async () => {
+      const prodEnquiry = enableProductionNoticeStub();
       mockSendEmail.mockResolvedValueOnce({
         data: null,
         error: { message: "Domain unverified" },
       });
 
-      const req = new Request("http://localhost:3000/api/contact", {
+      const req = new Request("https://ycnlabs.com/api/contact", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validEnquiry),
+        headers: {
+          "Content-Type": "application/json",
+          "x-nf-client-connection-ip": "198.51.100.12",
+        },
+        body: JSON.stringify(prodEnquiry),
       });
 
       const res = await POST(req);
@@ -447,16 +517,20 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockUpdate).toHaveBeenCalled();
     });
 
-    it("sanitizes raw provider errors to bounded non-PII error categories", async () => {
+    it("sanitizes raw provider errors to bounded non-PII error categories (production)", async () => {
+      const prodEnquiry = enableProductionNoticeStub();
       mockSendEmail.mockResolvedValueOnce({
         data: null,
-        error: { message: "Failed to send to user@confidential.com with token tok_secret_999: domain unverified" },
+        error: { message: "Failed to send to user@example.invalid with token tok_secret_999: domain unverified" },
       });
 
-      const req = new Request("http://localhost:3000/api/contact", {
+      const req = new Request("https://ycnlabs.com/api/contact", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validEnquiry),
+        headers: {
+          "Content-Type": "application/json",
+          "x-nf-client-connection-ip": "198.51.100.12",
+        },
+        body: JSON.stringify(prodEnquiry),
       });
 
       const res = await POST(req);
@@ -480,12 +554,27 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
   });
 
   describe("4. Recovery Functions & Data Operations", () => {
-    it("retryLeadNotification delivers split answers via formatOperatorLeadNotification and updates status to sent", async () => {
+    it("R1: retryLeadNotification refuses outside production and never records sent even with RESEND_API_KEY set", async () => {
+      process.env.RESEND_API_KEY = "re_stray_retry_key";
+      for (const nonProdEnv of ["test", "staging", "development", ""]) {
+        if (nonProdEnv) process.env.NEXT_PUBLIC_SITE_ENV = nonProdEnv;
+        else delete process.env.NEXT_PUBLIC_SITE_ENV;
+
+        const result = await retryLeadNotification("lead_nonprod_retry");
+        expect(result.success).toBe(false);
+        expect(result.reason).toBe("NON_PRODUCTION_EMAIL_SKIPPED");
+      }
+      expect(mockSendEmail).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it("retryLeadNotification delivers split answers via formatOperatorLeadNotification and updates status to sent (production)", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
       const testLead = {
         id: 42,
         leadId: "lead_test_retry_1",
         name: "Marcus Aurelius",
-        email: "marcus@rome.com",
+        email: "marcus@rome.invalid",
         company: "Empire",
         projectType: "Custom software",
         budget: "Flexible",
@@ -515,12 +604,13 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockUpdate).toHaveBeenCalled();
     });
 
-    it("retryLeadNotification preserves legacy message fallback when split fields are absent", async () => {
+    it("retryLeadNotification preserves legacy message fallback when split fields are absent (production)", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
       const legacyLead = {
         id: 44,
         leadId: "lead_legacy_retry",
         name: "Legacy Owner",
-        email: "legacy@example.com",
+        email: "legacy@example.invalid",
         company: null,
         projectType: "Build a software product (web application)",
         budget: null,
@@ -544,13 +634,14 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockSendEmail.mock.calls[0][0].text).toContain("Legacy enquiry message preserved intact.");
     });
 
-    it("retryLeadNotification avoids resending if lead was already sent", async () => {
+    it("retryLeadNotification avoids resending if lead was already sent (production)", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
       const testLead = {
         id: 43,
         leadId: "lead_already_sent",
         notificationStatus: "sent",
         name: "Test",
-        email: "test@example.com",
+        email: "test@example.invalid",
         notificationAttempts: 1,
       };
 
@@ -563,7 +654,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
-    it("getPendingOrFailedLeads queries undelivered leads", async () => {
+    it("getPendingOrFailedLeads queries undelivered leads and never treats skipped as pending or failed", async () => {
       mockLimit.mockResolvedValueOnce([
         { leadId: "lead_fail_1", notificationStatus: "failed" },
         { leadId: "lead_pend_2", notificationStatus: "pending" },
@@ -572,6 +663,18 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       const list = await getPendingOrFailedLeads(10);
       expect(list.length).toBe(2);
       expect(list[0].leadId).toBe("lead_fail_1");
+
+      const recoverySrc = fs.readFileSync(
+        path.join(process.cwd(), "lib", "db", "recovery.ts"),
+        "utf8"
+      );
+      const recoverCliSrc = fs.readFileSync(
+        path.join(process.cwd(), "scripts", "recover-leads.ts"),
+        "utf8"
+      );
+      expect(recoverySrc).toContain('eq(leads.notificationStatus, "pending"), eq(leads.notificationStatus, "failed")');
+      expect(recoverySrc).not.toContain('eq(leads.notificationStatus, "skipped")');
+      expect(recoverCliSrc).toContain("getPendingOrFailedLeads");
     });
 
     it("deleteLeadByEmail removes data subjects records cleanly across FK children before leads in one transaction", async () => {

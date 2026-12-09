@@ -310,10 +310,14 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       expect(json.success).toBe(true);
       expect(json.data.accepted).toBe(true);
       expect(json.data.leadId).toBe("lead_test_01");
+      expect(json.data.acknowledgementSent).toBe(false);
 
       expect(mockCheckRateLimit).toHaveBeenCalledTimes(1);
       expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
-      expect(mockSendEmail).toHaveBeenCalledTimes(2);
+      expect(mockSendEmail).not.toHaveBeenCalled();
+      expect(mockSet).toHaveBeenCalledWith(
+        expect.objectContaining({ notificationStatus: "skipped" })
+      );
     });
 
     it("test + unset DATABASE_URL refuses with 503, stores nothing, sends nothing", async () => {

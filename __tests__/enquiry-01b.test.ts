@@ -5,13 +5,40 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const { mockSendEmail, mockTransaction, mockUpdateSet, mockUpdateWhere, mockSelectLimit } = vi.hoisted(() => ({
+const {
+  mockSendEmail,
+  mockTransaction,
+  mockUpdateSet,
+  mockUpdateWhere,
+  mockSelectLimit,
+  mockUpstashLimit,
+} = vi.hoisted(() => ({
   mockSendEmail: vi.fn(),
   mockTransaction: vi.fn(),
   mockUpdateSet: vi.fn(),
   mockUpdateWhere: vi.fn(),
   mockSelectLimit: vi.fn(),
+  mockUpstashLimit: vi.fn(),
 }));
+
+vi.mock("@upstash/redis", () => ({
+  Redis: class MockRedis {
+    url: string;
+    token: string;
+    constructor(opts: { url: string; token: string }) {
+      this.url = opts.url;
+      this.token = opts.token;
+    }
+  },
+}));
+
+vi.mock("@upstash/ratelimit", () => {
+  class MockRatelimit {
+    static slidingWindow = vi.fn(() => "sliding-window-stub");
+    limit = (...args: unknown[]) => mockUpstashLimit(...args);
+  }
+  return { Ratelimit: MockRatelimit };
+});
 
 vi.mock("resend", () => ({
   Resend: class {
@@ -47,6 +74,7 @@ import {
   computeNoticeContentSha256,
   verifyImmutableNoticeRecord,
 } from "@/lib/contact/acceptance";
+import * as noticeRegistry from "@/lib/contact/notices";
 import {
   FORM_NOTICE_V1,
   FORM_NOTICE_V1_TEXT,
@@ -236,9 +264,16 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     mockUpdateWhere.mockResolvedValue({ rowCount: 1 });
     mockSelectLimit.mockResolvedValue([]);
     mockSendEmail.mockResolvedValue({ data: { id: "email_ok" }, error: null });
+    mockUpstashLimit.mockResolvedValue({
+      success: true,
+      limit: 5,
+      remaining: 4,
+      reset: Date.now() + 3600_000,
+    });
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const k of Object.keys(process.env)) {
       if (!(k in savedEnv)) delete process.env[k];
     }
@@ -362,7 +397,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
 
     const basePayload = {
       name: "Asha Rao",
-      email: "asha@example.in",
+      email: "asha@example.invalid",
       projectType: "Not sure yet — need guidance on the right digital format",
       whatHappensToday: "WhatsApp enquiries get lost.",
       whatToChange: "Track every enquiry cleanly.",
@@ -501,7 +536,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
 
     const base = {
       name: "Asha Rao",
-      email: "asha@example.in",
+      email: "asha@example.invalid",
       projectType: IMPROVEMENT_GOALS[5].value,
       whatToChange: "1234567890", // exactly 10 chars (valid)
       privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
@@ -513,7 +548,19 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(enquirySubmissionSchema.safeParse({ ...base, whatHappensToday: "b".repeat(2501) }).success).toBe(false);
   });
 
-  it("B01 & Amendment 8 §3: visitor acknowledgement contains zero visitor text, sends once, and never fails accepted enquiry", async () => {
+  it("B01 & Amendment 8 §3 (R2 production send verification): visitor acknowledgement contains zero visitor text, sends once, and never fails accepted enquiry", async () => {
+    process.env.NEXT_PUBLIC_SITE_ENV = "production";
+    process.env.UPSTASH_REDIS_REST_URL = "https://example-upstash.upstash.io";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "upstash_test_token_value";
+    vi.spyOn(noticeRegistry, "getActiveEnquiryNotice").mockImplementation((env) =>
+      env === "production"
+        ? {
+            ...FORM_NOTICE_V1,
+            scope: "production",
+          }
+        : null
+    );
+
     expect(VISITOR_ACK_EMAIL.subject).toBe("We received your enquiry — YCN Labs");
     expect(VISITOR_ACK_EMAIL.text).toBe(
       "Hello,\n\nThank you for contacting YCN Labs. We have received your enquiry.\n\nIf you did not send it, you can ignore this email.\n\nYaseen\nYCN Labs"
@@ -537,7 +584,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
                       {
                         noticeVersionId: FORM_NOTICE_V1_VERSION_ID,
                         noticeType: "enquiry",
-                        environmentScope: "nonproduction",
+                        environmentScope: "production",
                         status: "published_immutable",
                         defaultEnquiryBasisCode: "voluntary_provision",
                         coversEnquiryProcessing: true,
@@ -583,12 +630,15 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
       .mockRejectedValueOnce(new Error("Ack email failed"));
 
     const res = await POST(
-      new Request("http://127.0.0.1:3005/api/contact", {
+      new Request("https://ycnlabs.com/api/contact", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-nf-client-connection-ip": "203.0.113.55",
+        },
         body: JSON.stringify({
           name: sentinelName,
-          email: "visitor@example.in",
+          email: "visitor@example.invalid",
           company: sentinelCompany,
           projectType: IMPROVEMENT_GOALS[5].value,
           budget: "UNIQUE_BUDGET_SENTINEL",
@@ -625,7 +675,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     const formatted = formatOperatorLeadNotification({
       leadId: "lead_1",
       name: "Asha",
-      email: "asha@example.in",
+      email: "asha@example.invalid",
       whatHappensToday: "Orders via chat",
       whatToChange: "One inbox",
     });
@@ -637,7 +687,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
       {
         leadId: "lead_retry_split",
         name: "Asha",
-        email: "asha@example.in",
+        email: "asha@example.invalid",
         company: null,
         projectType: IMPROVEMENT_GOALS[0].value,
         budget: null,
@@ -655,6 +705,93 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(retryRes.success).toBe(true);
     expect(mockSendEmail.mock.calls[2][0].text).toContain("Manual register");
     expect(mockSendEmail.mock.calls[2][0].text).toContain("Shared sheet replacement");
+  });
+
+  it("M13-CODE-02 R1/R2: non-production skips Resend cleanly even with RESEND_API_KEY set and records 'skipped'", async () => {
+    process.env.NEXT_PUBLIC_SITE_ENV = "test";
+    process.env.RESEND_API_KEY = "re_test_key";
+    process.env.LEAD_DESTINATION_EMAIL = "hello@ycnlabs.com";
+
+    mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({
+        execute: vi.fn().mockResolvedValue([]),
+        select: () => ({
+          from: (table: unknown) => ({
+            where: () => {
+              if (table === privacyNoticeVersions) {
+                return {
+                  limit: () => ({
+                    for: async () => [
+                      {
+                        noticeVersionId: FORM_NOTICE_V1_VERSION_ID,
+                        noticeType: "enquiry",
+                        environmentScope: "nonproduction",
+                        status: "published_immutable",
+                        defaultEnquiryBasisCode: "voluntary_provision",
+                        coversEnquiryProcessing: true,
+                        coversProductUpdatesEmail: false,
+                        contentSnapshot: FORM_NOTICE_V1_TEXT,
+                        contentSha256: FORM_NOTICE_V1.sha256,
+                        publishedAt: new Date("2026-12-07T00:00:00Z"),
+                        effectiveAt: new Date("2026-12-07T00:00:00Z"),
+                        supersededAt: null,
+                        ownerApprovedBy: "Owner",
+                        ownerApprovedAt: new Date("2026-12-07T00:00:00Z"),
+                      },
+                    ],
+                  }),
+                };
+              }
+              return { limit: async () => [] };
+            },
+          }),
+        }),
+        insert: (table: unknown) => ({
+          values: () => {
+            if (table === leads) {
+              return { onConflictDoNothing: () => ({ returning: async () => [{ leadId: "lead_nonprod_skip" }] }) };
+            }
+            if (table === leadSubmissionClaims) {
+              return { onConflictDoUpdate: () => ({ returning: async () => [{ id: 1, leadId: "lead_nonprod_skip" }] }) };
+            }
+            return Promise.resolve([]);
+          },
+        }),
+      })
+    );
+
+    const res = await POST(
+      new Request("http://127.0.0.1:3005/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Asha Rao",
+          email: "asha@example.invalid",
+          projectType: IMPROVEMENT_GOALS[5].value,
+          whatHappensToday: "Orders via chat.",
+          whatToChange: "One inbox cleanly.",
+          privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
+          idempotencyKey: "77777777-7777-4777-8777-777777777777",
+        }),
+      })
+    );
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.data.accepted).toBe(true);
+    expect(json.data.acknowledgementSent).toBe(false);
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateSet).toHaveBeenCalledWith(
+      expect.objectContaining({ notificationStatus: "skipped" })
+    );
+
+    const retryRes = await retryLeadNotification("lead_nonprod_skip");
+    expect(retryRes).toEqual({
+      success: false,
+      leadId: "lead_nonprod_skip",
+      reason: "NON_PRODUCTION_EMAIL_SKIPPED",
+      error: "Email delivery is disabled outside production",
+    });
+    expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
   it("B09: seed-test-notice guard requires exact env 'test' AND local database host", () => {

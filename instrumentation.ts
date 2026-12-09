@@ -8,6 +8,8 @@
 import { allowListEvent } from "@/lib/monitoring/scrub";
 
 export async function register() {
+  // S1: Never initialize Sentry outside production even if SENTRY_DSN is set.
+  if (process.env.NEXT_PUBLIC_SITE_ENV !== "production") return;
   const dsn = process.env.SENTRY_DSN;
   if (!dsn || process.env.NEXT_RUNTIME !== "nodejs") return;
   const Sentry = await import("@sentry/nextjs");

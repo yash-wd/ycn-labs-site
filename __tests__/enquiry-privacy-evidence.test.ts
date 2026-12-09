@@ -247,7 +247,7 @@ class TransactionalPostgresSimulator {
             leadId: external.leadId,
             idempotencyKey: external.idempotencyKey,
             name: "Concurrent Winner",
-            email: "winner@example.in",
+            email: "winner@example.invalid",
             company: null,
             projectType: "Website",
             budget: null,
@@ -717,7 +717,7 @@ function makeUpdatesNotice(overrides: Partial<StoredNotice> = {}): StoredNotice 
 function makeValidPayload(overrides: Record<string, unknown> = {}) {
   return {
     name: "Asha Rao",
-    email: "  Asha@ExampleShop.in ",
+    email: "  Asha@ExampleShop.invalid ",
     company: "Rao Electricals",
     projectType: "Make enquiries, bookings or orders easier (Customer journeys)",
     budget: "Not sure yet",
@@ -736,7 +736,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
   it("A01: validates split problem fields & separate updates notice contract, keeps legacy contactSchema intact, and blocks forged fields", () => {
     const legacyParsed = contactSchema.safeParse({
       name: "Ravi Kumar",
-      email: "ravi@example.in",
+      email: "ravi@example.invalid",
       projectType: "Web application or workflow tool",
       message: "Legacy combined message still accepted until 01B",
     });
@@ -810,7 +810,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     const splitFormatted = formatOperatorLeadNotification({
       leadId: "lead_split_1",
       name: "Asha <Owner>",
-      email: "asha@example.in",
+      email: "asha@example.invalid",
       company: "Rao & Sons",
       preferredContactMethod: "Email",
       projectType: "Website",
@@ -837,7 +837,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
       {
         leadId: "lead_legacy_1",
         name: "Legacy Lead",
-        email: "legacy@example.in",
+        email: "legacy@example.invalid",
         message: "Old single message before split",
         notificationAttempts: 1,
       },
@@ -1055,7 +1055,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
         sim.asDrizzle(),
         makeValidPayload({
           idempotencyKey: keyRaceConflict,
-          email: "race-winner@example.in",
+          email: "race-winner@example.invalid",
         }),
         { now: new Date("2026-12-05T12:01:00Z") }
       ),
@@ -1063,7 +1063,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
         sim.asDrizzle(),
         makeValidPayload({
           idempotencyKey: keyRaceConflict,
-          email: "race-winner@example.in",
+          email: "race-winner@example.invalid",
           whatToChange: "Completely different change scope on same key!",
         }),
         { now: new Date("2026-12-05T12:01:00Z") }
@@ -1392,7 +1392,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     const notOffered = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
       makeValidPayload({
-        email: "no-marketing-control@example.in",
+        email: "no-marketing-control@example.invalid",
         productUpdatesOffered: false,
         productUpdatesOptIn: false,
       }),
@@ -1418,7 +1418,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     const declined = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
       makeValidPayload({
-        email: "explicit-decline@example.in",
+        email: "explicit-decline@example.invalid",
         productUpdatesOffered: true,
         productUpdatesOptIn: false,
         productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
@@ -1441,7 +1441,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     const granted = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
       makeValidPayload({
-        email: "explicit-optin@example.in",
+        email: "explicit-optin@example.invalid",
         privacyNoticeVersion: "synthetic-bundled-notice-v1",
         productUpdatesOffered: true,
         productUpdatesOptIn: true,
@@ -1477,7 +1477,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     const grantedRes = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
       makeValidPayload({
-        email: "withdraw-user@example.in",
+        email: "withdraw-user@example.invalid",
         productUpdatesOffered: true,
         productUpdatesOptIn: true,
         productUpdatesNoticeVersion: "synthetic-updates-notice-v1",
@@ -1489,7 +1489,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
 
     const unofferedRes = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
-      makeValidPayload({ email: "never-granted@example.in" }),
+      makeValidPayload({ email: "never-granted@example.invalid" }),
       { now: new Date("2026-12-05T17:01:00Z") }
     );
     expect(unofferedRes.accepted && !unofferedRes.duplicate).toBe(true);
@@ -1555,14 +1555,14 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
       leadId: "lead_pre_0003",
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
       name: "Historical Client",
-      email: "history@example.in",
+      email: "history@example.invalid",
       message: "Original pre-0003 prose message",
     });
 
     const legacyConflict = await acceptEnquiryInTransaction(
       sim.asDrizzle(),
       makeValidPayload({
-        email: "history@example.in",
+        email: "history@example.invalid",
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
       }),
       { now: new Date("2026-12-05T18:00:00Z") }
@@ -1734,7 +1734,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     const raceKey = crypto.randomUUID();
     const racePayload = makeValidPayload({
       idempotencyKey: raceKey,
-      email: "race23505@example.in",
+      email: "race23505@example.invalid",
       privacyNoticeVersion: "z-enquiry-notice-v1",
     });
     const probeSim = new TransactionalPostgresSimulator();
