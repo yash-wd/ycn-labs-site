@@ -13,7 +13,26 @@
 
 ---
 
-## CURRENT STATUS — 9 December 2026 (`main` `7b15042b52c234395c0152a5efbdc0d896b014e1`; `YCN-FULL-V1-M13-CODE-02` `[LOCAL-WIP]` on `wip/YCN-FULL-V1-M13-CODE-02`)
+## CURRENT STATUS — 9 December 2026 (`main` `f5fc473e759c27a4581448583761a7d1fb46cba8`; `YCN-FULL-V1-M14-NOTICE-01` `[LOCAL-WIP]` on `m14-notice-01`)
+
+- **Latest Verified Baseline (`origin/main`):** `f5fc473e759c27a4581448583761a7d1fb46cba8` (PR #65 `YCN-FULL-V1-M13-CODE-02` Rev 3 merged; reviewed head `5d15e3615c5b1fe1fa905a28a4c80f41e596c93e`; tree `14469fa673476e33e152d184629f53137194b2e2`; post-merge CI run `48253368066` & Gitleaks run `48253367838` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-09_PR65_FINAL.md`; `env.local.retired` and 20 leftover key files shredded & verified `ABSENT`).
+- **What `YCN-FULL-V1-M14-NOTICE-01` Implemented (`[LOCAL-WIP]`):**
+  - **Privacy Policy v2 (`app/privacy/page.tsx`):** Updated sections `1`–`11` verbatim from `PRIVACY_POLICY_V2_FINAL_DRAFT_2026-12-09.txt` (label `"Version 2 · Final draft · Not yet in force"`, `robots: { index: false, follow: true }`).
+  - **Production Enquiry Notice `FORM_NOTICE_V2` & Fail-Closed Guard (`lib/contact/notices.ts`, `lib/contact/acceptance.ts`, `app/api/contact/route.ts`, `db/production/insert-notice-v2.sql`):** Added `FORM_NOTICE_V2` (`ycn-enquiry-notice-v2`, `scope: "production"`, `documentUrl: "/privacy"`, SHA-256 `3d02d08e2dafe51b05491bf675b87b7467c4e4b8ca77b533dc406799f12c2920`), created one-time launch SQL script `db/production/insert-notice-v2.sql` (unrun until launch), and enforced fail-closed `503` (`PRODUCTION_FORM_UNAVAILABLE_MESSAGE`, zero DB writes, zero emails) in `production` if the DB row is missing or its `content_sha256` differs.
+- **Decisions Recorded (`DECISION-065`–`DECISION-069`, 9 Dec 2026):**
+  - **`DECISION-065`:** Neon backup plan A (free tier: weekly manual snapshot + Monday undelivered-enquiries check after launch).
+  - **`DECISION-066`:** Resend free plan plus weekly check.
+  - **`DECISION-067`:** Netlify function region **Singapore** (set at launch; Privacy Policy v2 section 5 depends on it).
+  - **`DECISION-068`:** Design, fonts, new features, and GSAP motion work deferred **after launch** as milestone **M16** (Owner decision, 9 Dec 2026).
+  - **`DECISION-069`:** Encrypted vault backup to Owner's personal Google Drive (Jio offer ends about early May 2027; reminder mid-April 2027).
+- **Ordered Launch Steps:**
+  1. Insert the `ycn-enquiry-notice-v2` row (`db/production/insert-notice-v2.sql`) once in the production Neon SQL Editor.
+  2. Set the Netlify function region to **Singapore**.
+  3. Deploy the site.
+
+---
+
+## CURRENT STATUS — 9 December 2026 (`PR #65` `[VERIFIED]` — `main` `f5fc473e759c27a4581448583761a7d1fb46cba8`; `YCN-FULL-V1-M13-CODE-02` merged)
 
 - **Latest Verified Baseline (`origin/main`):** `7b15042b52c234395c0152a5efbdc0d896b014e1` (PR #64 `YCN-FULL-V1-M13-CODE-01` Rev 3 merged; reviewed head `558502d99474e7f1fafe4f6e4799d523f54528ce`; tree `cb76fe3381771dcae6ead0e86b9cad0d5461d712`; post-merge CI run `48103947913` and Gitleaks run `48103948283` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-08_PR64_FINAL.md`; `.env.local` retired 8 Dec 2026 to `YCN_LABS_MASTER/private/RETIRED_ENV_2026-12-08/env.local.retired`).
 - **Incident Record & Historical Isolation Correction (`INCIDENT-001` — verbatim):**

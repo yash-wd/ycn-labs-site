@@ -79,9 +79,10 @@ import {
   FORM_NOTICE_V1,
   FORM_NOTICE_V1_TEXT,
   FORM_NOTICE_V1_VERSION_ID,
+  FORM_NOTICE_V2_TEXT,
+  FORM_NOTICE_V2_VERSION_ID,
   NONPRODUCTION_NOTICE_ALLOWLIST,
   PREVIEW_ONLY_FORM_MESSAGE,
-  PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   getActiveEnquiryNotice,
   isAllowedNoticeEnvironmentScope,
   parseLocalDatabaseUrl,
@@ -107,76 +108,6 @@ import {
   leadSubmissionReceipts,
   leadSubmissionClaims,
 } from "@/lib/db/schema";
-
-const APPENDIX_A_EXPECTED_TEXT = `Privacy Policy
-Version 1 · Draft · Not yet in force
-
-1. Who we are
-YCN Labs is the trading name of Yaseen Sayyad, a sole proprietor based in Hyderabad, India. This policy explains how we handle personal information you share with us through this website or when you contact us directly.
-Questions about your information: privacy@ycnlabs.com.
-
-2. What we collect
-When you send an enquiry through our form, we collect:
-- your name and email address;
-- your business name, if you give it;
-- what happens in your business today, and what you would like to change;
-- the type of project and, if you choose to give them, an approximate budget and timeline.
-With each enquiry we also record a reference number, its status, whether our notification email was sent, when it was received and updated, and which version of this policy was shown to you.
-If you contact us directly by email, WhatsApp or phone, we receive what you send through that service.
-Like most websites, our hosting provider automatically records basic technical details of each visit, such as IP address, browser type and time, to run and secure the site.
-Our own code sets no cookies. Your browser stores your light or dark theme choice on your device.
-We do not ask for passwords, payment details or other sensitive information. Please don't include them.
-
-3. Why we use it
-We use your enquiry only to:
-- read and reply to it;
-- prepare a quote or proposal if you ask for one;
-- protect the form from spam and abuse;
-- keep a record of what you sent and which notice you saw, so we can show how we handled your information.
-We do not sell or rent your information. We do not send you marketing messages because you sent an enquiry. If we ever offer updates, we will ask you separately, and saying no will not affect your enquiry.
-
-4. Protecting the form from abuse
-To limit repeated submissions, we turn your IP address into a one-way code using a secret key, and send only that code to our rate-limiting provider, which uses it to count submissions over one hour. We do not store your IP address with your enquiry.
-We also keep a one-way fingerprint of each submission so that an accidental repeat does not create a second enquiry. It is kept with your enquiry and deleted with it.
-
-5. Who receives it
-We use these service providers. Each receives only what it needs:
-- Neon: our database, which stores your enquiry.
-- Resend: sends us a notification of your enquiry and tries to send you a short confirmation. If that email fails, your enquiry is still saved.
-- Zoho: our business mailbox, where notifications and your direct emails arrive.
-- Upstash: rate limiting. It receives only one-way codes, never the content of your enquiry.
-- Netlify: hosts this website and keeps standard request logs.
-- WhatsApp (Meta): only if you choose to contact us on WhatsApp.
-Some of these providers may store data outside India. We do not share your information with anyone else unless the law requires it.
-
-6. How long we keep it
-- Enquiries that do not become projects: we review stored enquiries every month and delete those with no meaningful contact for 12 months.
-- If you become a client, the records needed for the project, the agreement and tax are kept separately, for as long as the law requires.
-- The record of which policy version you saw, and the technical records that link your submission to your enquiry, are kept with your enquiry and deleted with it, unless the law requires us to keep them longer.
-- Security and access logs are kept for the period the law requires.
-- Your theme choice stays in your browser until you clear it.
-
-7. How we protect it
-Only YCN Labs and the service providers listed above can access enquiries. Information sent through this website travels over an encrypted connection (HTTPS). If a security breach affects your information, we will tell you and the authorities as the law requires.
-
-8. Your rights
-You can ask us to:
-- tell you what information we hold about you and who we shared it with;
-- correct, complete or update it;
-- delete it, unless the law requires us to keep it;
-- stop using it. You can withdraw your agreement as easily as you gave it, by email.
-You can also name someone to act for you if you die or cannot act yourself.
-Email privacy@ycnlabs.com from the address you used in your enquiry. We may ask you to confirm the request from that address. We reply within the time limits set by law.
-
-9. Grievance Officer and complaints
-Grievance Officer: Yaseen Sayyad, privacy@ycnlabs.com. We resolve complaints about how we handle your information within the time limits set by law.
-If you are not satisfied with our response, you can complain to the Data Protection Board of India once the Digital Personal Data Protection Act, 2023 gives it that role (from 13 May 2027).
-
-10. Children
-YCN Labs works with businesses. Our services are not directed at people under 18. If you are under 18, please do not send us an enquiry.
-
-11. The law and changes to this policy
-We handle personal information under India's Information Technology Act, 2000 and its rules and, as its provisions come into force, the Digital Personal Data Protection Act, 2023 and its rules. When this policy changes, we publish a new version with a new number and date, and keep a copy of earlier versions.`;
 
 const APPENDIX_B_NORMALIZED_EXPECTED_TEXT = `Terms of Service
 Version 1 · Draft · Not yet in force
@@ -287,11 +218,11 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
 
     // Exact matrix
     expect(getActiveEnquiryNotice("test")?.versionId).toBe(FORM_NOTICE_V1_VERSION_ID);
+    expect(getActiveEnquiryNotice("production")?.versionId).toBe(FORM_NOTICE_V2_VERSION_ID);
     for (const refusedEnv of [
       undefined,
       "",
       " ",
-      "production",
       "staging",
       "development",
       "preview",
@@ -305,7 +236,8 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
       expect(getActiveEnquiryNotice(refusedEnv), String(refusedEnv)).toBeNull();
     }
 
-    expect(resolveContactFormMode("production").mode).toBe("production_unavailable");
+    expect(resolveContactFormMode("production").mode).toBe("active");
+    expect(resolveContactFormMode("production").noticeVersionId).toBe(FORM_NOTICE_V2_VERSION_ID);
     expect(resolveContactFormMode("test").mode).toBe("active");
     expect(resolveContactFormMode("staging").mode).toBe("preview");
     expect(resolveContactFormMode("development").mode).toBe("preview");
@@ -314,7 +246,8 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
 
     process.env.NEXT_PUBLIC_SITE_ENV = "production";
     const prodHtml = renderToString(React.createElement(ContactPage));
-    expect(prodHtml).toContain(PRODUCTION_FORM_UNAVAILABLE_MESSAGE.replace(/'/g, "&#x27;"));
+    expect(prodHtml).toContain("Send my enquiry");
+    expect(prodHtml).toContain('href="/privacy"');
     process.env.NEXT_PUBLIC_SITE_ENV = "staging";
     const stagingHtml = renderToString(React.createElement(ContactPage));
     expect(stagingHtml).toContain(PREVIEW_ONLY_FORM_MESSAGE);
@@ -829,7 +762,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     }
   });
 
-  it("B08: /privacy and /terms match Appendices verbatim (modulo §3I header), contain noindex, footer links, and keep Draft status in production", () => {
+  it("B08: /privacy matches Policy v2 canonical snapshot and /terms matches Appendix B, contain noindex, footer links, and keep non-enforced labels", () => {
     process.env.NEXT_PUBLIC_SITE_ENV = "production";
 
     const privacyHtml = renderToString(React.createElement(PrivacyPage));
@@ -837,7 +770,14 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     const footerHtml = renderToString(React.createElement(Footer));
 
     const renderedPrivacyText = extractLinesFromRenderedLegalHtml(privacyHtml).join("\n");
-    const expectedPrivacyCanonical = APPENDIX_A_EXPECTED_TEXT.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+    const expectedPrivacyCanonical = [
+      "Privacy Policy",
+      "Version 2 · Final draft · Not yet in force",
+      ...FORM_NOTICE_V2_TEXT.split("\n"),
+    ]
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join("\n");
     expect(renderedPrivacyText).toBe(expectedPrivacyCanonical);
     expect(computeNoticeContentSha256(renderedPrivacyText)).toBe(computeNoticeContentSha256(expectedPrivacyCanonical));
     expect(renderedPrivacyText).not.toContain("[");
@@ -847,7 +787,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(renderedTermsText).toBe(expectedTermsCanonical);
     expect(computeNoticeContentSha256(renderedTermsText)).toBe(computeNoticeContentSha256(expectedTermsCanonical));
 
-    expect(privacyHtml).toContain("Version 1 · Draft · Not yet in force");
+    expect(privacyHtml).toContain("Version 2 · Final draft · Not yet in force");
     expect(termsHtml).toContain("Version 1 · Draft · Not yet in force");
     expect(privacyHtml).not.toContain("In force from");
     expect(termsHtml).not.toContain("In force from");

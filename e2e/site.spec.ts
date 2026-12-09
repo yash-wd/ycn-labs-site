@@ -1573,28 +1573,26 @@ test.describe("contact page (API mocked)", () => {
     await ctx.close();
   });
 
-  test("in production without an approved notice, /contact replaces the form with the fail-closed message and preserves direct channels", async ({ browser }) => {
+  test("in production with FORM_NOTICE_V2, /contact renders active form and preserves direct channels", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/contact");
-    await expect(page.locator("form")).toHaveCount(0);
-    await expect(page.getByText("Send my enquiry")).toHaveCount(0);
-    await expect(page.getByTestId("contact-form-unavailable")).toContainText(
-      "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
-    );
+    await expect(page.locator("form")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Send my enquiry" })).toBeVisible();
+    await expect(page.getByTestId("contact-form-notice").locator('a[href="/privacy"]')).toBeVisible();
     await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await ctx.close();
   });
 
-  test("in production without an approved notice, direct POST to /api/contact refuses with HTTP 503", async ({ request }) => {
+  test("in production without configured Upstash/DB/IP, direct POST to /api/contact refuses fail-closed with HTTP 503", async ({ request }) => {
     const res = await request.post("/api/contact", {
       data: {
         name: "Production Visitor",
-        email: "visitor@example.com",
+        email: "visitor@example.invalid",
         projectType: "Build a software product (web application)",
         whatHappensToday: "Orders arrive via WhatsApp.",
         whatToChange: "Centralize incoming requests in one workflow.",
-        privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
+        privacyNoticeVersion: "ycn-enquiry-notice-v2",
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
       },
     });
@@ -1602,9 +1600,6 @@ test.describe("contact page (API mocked)", () => {
     const json = await res.json();
     expect(json.success).toBe(false);
     expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
-    expect(json.error.message).toBe(
-      "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
-    );
     expect(json).not.toHaveProperty("leadId");
   });
 });

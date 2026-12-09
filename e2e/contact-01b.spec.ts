@@ -118,7 +118,7 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
       await page.goto("/privacy", { waitUntil: "domcontentloaded" });
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       await expect(page.getByTestId("legal-draft-status")).toHaveText(
-        "Version 1 · Draft · Not yet in force"
+        "Version 2 · Final draft · Not yet in force"
       );
       await expectVisibleBelowMenuBar(page, page.locator("h1"));
       const privacyBodyText = await page.getByTestId("legal-document").innerText();
@@ -148,7 +148,7 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
 
 if (SITE_ENV === "production") {
   test.describe("01B Production Fail-Closed & Legal Pages", () => {
-    test("B02: /contact replaces form with 3B message, preserves direct channels, and refuses API POST 503", async ({
+    test("B02: /contact renders active FORM_NOTICE_V2 form, preserves direct channels, and unconfigured API POST refuses 503", async ({
       browser,
       request,
     }) => {
@@ -156,12 +156,10 @@ if (SITE_ENV === "production") {
       const page = await ctx.newPage();
 
       await page.goto("/contact", { waitUntil: "domcontentloaded" });
-      await expect(page.locator("form")).toHaveCount(0);
-      await expect(page.getByText("Send my enquiry")).toHaveCount(0);
-      await expect(page.getByTestId("contact-form-unavailable")).toHaveText(
-        "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
-      );
-      await expect(page.getByText("What happens after I send this?")).toHaveCount(0);
+      await expect(page.locator("form")).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "Send my enquiry" })).toBeVisible();
+      await expect(page.getByTestId("contact-form-notice").locator('a[href="/privacy"]')).toBeVisible();
+      await expect(page.getByText("What happens after I send this?")).toBeVisible();
       await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
       await expect(page.locator('a[href="https://wa.me/918500098868"]')).toBeVisible();
       await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();

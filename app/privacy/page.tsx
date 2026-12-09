@@ -63,7 +63,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
       },
       {
         kind: "p",
-        text: "Our own code sets no cookies. Your browser stores your light or dark theme choice on your device.",
+        text: "Our own code sets no cookies. Your browser stores a few settings on your device: your light or dark theme choice, and, until you close the tab, whether you paused the homepage animation and whether the opening animation has already played. These settings contain no personal information, and we don't receive them.",
       },
       {
         kind: "p",
@@ -116,17 +116,21 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
       {
         kind: "ul",
         items: [
+          "- Netlify: hosts this website, processes the form and keeps standard request logs.",
           "- Neon: our database, which stores your enquiry.",
-          "- Resend: sends us a notification of your enquiry and tries to send you a short confirmation. If that email fails, your enquiry is still saved.",
-          "- Zoho: our business mailbox, where notifications and your direct emails arrive.",
           "- Upstash: rate limiting. It receives only one-way codes, never the content of your enquiry.",
-          "- Netlify: hosts this website and keeps standard request logs.",
+          "- Resend: sends us a notification of your enquiry and tries to send you a short confirmation. If that email fails, your enquiry is still saved.",
+          "- Zoho Mail: our business mailbox, where notifications, replies to our confirmation email and your direct emails arrive.",
           "- WhatsApp (Meta): only if you choose to contact us on WhatsApp.",
         ],
       },
       {
         kind: "p",
-        text: "Some of these providers may store data outside India. We do not share your information with anyone else unless the law requires it.",
+        text: "Some of this processing happens outside India. The form, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.",
+      },
+      {
+        kind: "p",
+        text: "We do not share your information with anyone else unless the law requires it.",
       },
     ],
   },
@@ -136,11 +140,13 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
       {
         kind: "ul",
         items: [
-          "- Enquiries that do not become projects: we review stored enquiries every month and delete those with no meaningful contact for 12 months.",
+          "- Enquiries: we do not delete enquiries automatically or on a fixed schedule. We keep them until you ask us to delete them, or until we delete them ourselves because we no longer need them.",
+          "- If you ask us to delete your enquiry, email privacy@ycnlabs.com and we will delete it, unless the law requires us to keep it.",
           "- If you become a client, the records needed for the project, the agreement and tax are kept separately, for as long as the law requires.",
           "- The record of which policy version you saw, and the technical records that link your submission to your enquiry, are kept with your enquiry and deleted with it, unless the law requires us to keep them longer.",
+          "- Backups: our database provider keeps recovery copies for 6 hours, and we keep one copy of the database that we replace every week. After we delete an enquiry, it may remain in these copies for up to about 7 days, until they are replaced.",
           "- Security and access logs are kept for the period the law requires.",
-          "- Your theme choice stays in your browser until you clear it.",
+          "- Your theme choice stays in your browser until you clear it. The two animation settings are removed when you close the tab.",
         ],
       },
     ],
@@ -150,7 +156,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
     blocks: [
       {
         kind: "p",
-        text: "Only YCN Labs and the service providers listed above can access enquiries. Information sent through this website travels over an encrypted connection (HTTPS). If a security breach affects your information, we will tell you and the authorities as the law requires.",
+        text: "Only YCN Labs and the service providers listed above can access enquiries. Our accounts with these providers are protected by two-step login. Information sent through this website travels over an encrypted connection (HTTPS). If a security breach affects your information, we will tell you and the authorities as the law requires.",
       },
     ],
   },
@@ -228,7 +234,7 @@ export default function PrivacyPage() {
           data-testid="legal-draft-status"
           className="inline-block px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] type-mono"
         >
-          Version 1 · Draft · Not yet in force
+          Version 2 · Final draft · Not yet in force
         </p>
       </div>
 
