@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, CheckCircle2, ShieldCheck, FileText, Scale } from "lucide-react";
+import { MotionHeroWords, MotionPageScope } from "@/components/motion/MotionPrimitives";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
@@ -41,12 +42,14 @@ const PRINCIPLES = [
 
 export default function AboutPage() {
   return (
-    <div className={styles.pageWrap}>
+    <MotionPageScope className={styles.pageWrap}>
       <header className={styles.hero}>
         <div className={styles.container}>
-          <p className={styles.eyebrow}>YCN LABS / ABOUT</p>
-          <h1>The work has someone accountable behind it.</h1>
-          <p className={styles.heroLead}>
+          <p className={styles.eyebrow} data-motion-hero-support>YCN LABS / ABOUT</p>
+          <h1 data-motion-hero-h1>
+            <MotionHeroWords text="The work has someone accountable behind it." />
+          </h1>
+          <p className={styles.heroLead} data-motion-hero-support>
             YCN Labs is an independent software and web studio built around clear conversations, useful design and maintainable delivery.
           </p>
         </div>
@@ -55,7 +58,7 @@ export default function AboutPage() {
       <div className={styles.container}>
         {/* Founder & Studio Sections */}
         <div className={styles.splitPanels}>
-          <div className={styles.infoBox}>
+          <div className={`${styles.infoBox} ycn-v1-card`} data-motion-card>
             <span className={styles.eyebrow}>FOUNDER</span>
             <h2 id="founder-heading" style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.4rem", margin: "4px 0 12px" }}>
               Yaseen
@@ -70,7 +73,7 @@ export default function AboutPage() {
             ) : null}
           </div>
 
-          <div className={styles.infoBox}>
+          <div className={`${styles.infoBox} ycn-v1-card`} data-motion-card>
             <span className={styles.eyebrow}>STUDIO STRUCTURE</span>
             <h2 style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.4rem", margin: "4px 0 12px" }}>
               Founder-led studio
@@ -88,7 +91,7 @@ export default function AboutPage() {
         </div>
 
         {/* Operating Principles */}
-        <section style={{ marginTop: "50px" }} aria-labelledby="principles-heading">
+        <section style={{ marginTop: "50px" }} aria-labelledby="principles-heading" data-motion-section>
           <small className={styles.eyebrow}>HOW WE OPERATE</small>
           <h2 id="principles-heading" style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.8rem", letterSpacing: "-0.03em", margin: "6px 0 24px" }}>
             Four commitments we make to every client
@@ -97,7 +100,7 @@ export default function AboutPage() {
             {PRINCIPLES.map((p) => {
               const Icon = p.icon;
               return (
-                <div key={p.title} className={styles.proofItem}>
+                <div key={p.title} className={`${styles.proofItem} ycn-v1-card`} data-motion-card>
                   <div className={styles.proofHeader}>
                     <Icon size={18} strokeWidth={1.8} style={{ color: "var(--action-blue)" }} aria-hidden="true" />
                     <h3>{p.title}</h3>
@@ -110,18 +113,18 @@ export default function AboutPage() {
         </section>
 
         {/* Closing Action */}
-        <section className={styles.ctaBand} aria-labelledby="about-cta-heading">
+        <section className={styles.ctaBand} aria-labelledby="about-cta-heading" data-motion-section>
           <div>
             <h2 id="about-cta-heading">Tell us what you&apos;re trying to make easier.</h2>
             <p>
               A short description of where your day gets slowed down is all we need to start.
             </p>
           </div>
-          <Link href="/contact" className={styles.ctaButton}>
-            Start a Project <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
+          <Link href="/contact" className={`${styles.ctaButton} ycn-v2-cta`}>
+            Start a Project <ArrowUpRight size={16} strokeWidth={2} className="ycn-v2-arrow" aria-hidden="true" />
           </Link>
         </section>
       </div>
-    </div>
+    </MotionPageScope>
   );
 }

@@ -1,0 +1,203 @@
+"use client";
+
+import { useEffect, type RefObject } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { isMotionEnabled } from "./config";
+
+gsap.registerPlugin(ScrollTrigger);
+
+export interface UsePageMotionOptions {
+  /** Skip hero G1/G2 if an entrance animation is currently active (H7). */
+  deferHero?: boolean;
+}
+
+/**
+ * Applies Launch Design Spec v1 effects (G1–G6) inside a scoped container.
+ * - No-op when NEXT_PUBLIC_MOTION_ENABLED !== "true" (R2, T7).
+ * - Hidden start states set in JS only inside gsap.matchMedia("(prefers-reduced-motion: no-preference)") (H3, H4).
+ * - Zero cookies or browser-storage writes (H5).
+ * - Keyboard focus guard reveals unrevealed sections immediately on focusin (H8).
+ */
+export function usePageMotion(
+  rootRef: RefObject<HTMLElement | null>,
+  options: UsePageMotionOptions = {}
+) {
+  const { deferHero = false } = options;
+
+  useEffect(() => {
+    if (!isMotionEnabled() || deferHero) return;
+    const root = rootRef.current;
+    if (!root) return;
+
+    let cancelled = false;
+    const mm = gsap.matchMedia();
+
+    const revealElementImmediately = (el: HTMLElement) => {
+      gsap.killTweensOf(el);
+      gsap.set(el, { opacity: 1, y: 0, scale: 1, clearProps: "transform,opacity" });
+      el.dataset.motionRevealed = "true";
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const revealParent = target.closest(
+        "[data-motion-section], [data-motion-card], [data-motion-hero-support]"
+      ) as HTMLElement | null;
+      if (revealParent && revealParent.dataset.motionRevealed !== "true") {
+        revealElementImmediately(revealParent);
+      }
+    };
+
+    root.addEventListener("focusin", onFocusIn);
+
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const isMobile = window.matchMedia("(max-width: 1023px)").matches;
+      const isDesktopFine = window.matchMedia(
+        "(min-width: 1024px) and (hover: hover) and (pointer: fine)"
+      ).matches;
+
+      // G1: Hero text reveal (word yPercent 100 -> 0)
+      const heroWords = root.querySelectorAll<HTMLElement>(
+        "[data-motion-hero-h1] [data-motion-word]"
+      );
+      if (heroWords.length > 0) {
+        gsap.set(heroWords, { yPercent: 100 });
+        gsap.to(heroWords, {
+          yPercent: 0,
+          duration: isMobile ? 0.6 : 0.7,
+          stagger: isMobile ? 0.04 : 0.05,
+          ease: "power3.out",
+          clearProps: "transform",
+        });
+      }
+
+      // G2: Hero support (kicker, lead, CTAs)
+      const heroSupport = root.querySelectorAll<HTMLElement>("[data-motion-hero-support]");
+      if (heroSupport.length > 0) {
+        gsap.set(heroSupport, { opacity: 0, y: isMobile ? 12 : 16 });
+        gsap.to(heroSupport, {
+          opacity: 1,
+          y: 0,
+          duration: 0.6,
+          stagger: 0.08,
+          delay: 0.25,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          onComplete: () => {
+            heroSupport.forEach((el) => {
+              el.dataset.motionRevealed = "true";
+            });
+          },
+        });
+      }
+
+      // G3: Section reveal
+      const sections = root.querySelectorAll<HTMLElement>("[data-motion-section]");
+      sections.forEach((sec) => {
+        gsap.set(sec, { opacity: 0, y: isMobile ? 16 : 24 });
+        gsap.to(sec, {
+          opacity: 1,
+          y: 0,
+          duration: isMobile ? 0.5 : 0.7,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: sec,
+            start: "top 85%",
+            once: true,
+          },
+          onComplete: () => {
+            sec.dataset.motionRevealed = "true";
+          },
+        });
+      });
+
+      // G4: Card stagger via ScrollTrigger.batch (batchMax: 8)
+      const cards = gsap.utils.toArray<HTMLElement>("[data-motion-card]", root);
+      if (cards.length > 0) {
+        gsap.set(cards, { opacity: 0, y: isMobile ? 16 : 24 });
+        ScrollTrigger.batch(cards, {
+          batchMax: 8,
+          start: "top 90%",
+          once: true,
+          onEnter: (batch) => {
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.6,
+              stagger: isMobile ? 0.05 : 0.07,
+              ease: "power3.out",
+              clearProps: "transform,opacity",
+              onComplete: () => {
+                (batch as HTMLElement[]).forEach((el) => {
+                  el.dataset.motionRevealed = "true";
+                });
+              },
+            });
+          },
+        });
+      }
+
+      // G6: Media reveal
+      const media = root.querySelectorAll<HTMLElement>("[data-motion-media]");
+      media.forEach((el) => {
+        gsap.set(el, isMobile ? { opacity: 0 } : { opacity: 0, scale: 1.04 });
+        gsap.to(el, {
+          opacity: 1,
+          scale: 1,
+          duration: isMobile ? 0.4 : 0.8,
+          ease: "power2.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 85%",
+            once: true,
+          },
+        });
+      });
+
+      // G5: Parallax (decorative background layers only, desktop + fine pointer only, max 2)
+      if (isDesktopFine) {
+        const parallaxLayers = Array.from(
+          root.querySelectorAll<HTMLElement>("[data-motion-parallax]")
+        ).slice(0, 2);
+        parallaxLayers.forEach((layer) => {
+          gsap.fromTo(
+            layer,
+            { yPercent: -8 },
+            {
+              yPercent: 8,
+              ease: "none",
+              scrollTrigger: {
+                trigger: layer.parentElement ?? layer,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: 0.5,
+              },
+            }
+          );
+        });
+      }
+    });
+
+    // H10: Refresh ScrollTrigger after fonts are ready (wait max 300ms)
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 300)),
+      ]).then(() => {
+        if (!cancelled) {
+          ScrollTrigger.refresh();
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      root.removeEventListener("focusin", onFocusIn);
+      mm.revert();
+    };
+  }, [rootRef, deferHero]);
+}

@@ -305,6 +305,85 @@ p {
   }
 }
 
+/* ============================================================
+   YCN-FULL-V1-M14-MOTION-01 — Type-Scale Tokens & Hover V1–V3
+   ============================================================ */
+:root {
+  --type-display: clamp(2.5rem, 1.6rem + 4vw, 4.5rem);
+  --type-h1: clamp(2.25rem, 1.7rem + 2.4vw, 3.5rem);
+  --type-h2: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
+  --type-h3: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --type-lead: 1.125rem;
+  --type-body: 1rem;
+  --type-small: 0.875rem;
+  --type-kicker: 0.75rem;
+}
+
+.ycn-v1-card,
+.ycnr-offer[data-motion-card] {
+  position: relative;
+  transition: transform 0.2s ease-out, border-color 0.2s ease-out;
+}
+.ycn-v2-cta .ycn-v2-arrow {
+  transition: transform 0.2s ease-out;
+}
+.ycn-v3-link {
+  position: relative;
+}
+.ycn-v3-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ycn-v1-card:hover,
+  .ycnr-offer[data-motion-card]:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-strong);
+  }
+  .ycn-v2-cta:hover .ycn-v2-arrow {
+    transform: translateX(3px);
+  }
+  .ycn-v3-link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.ycn-v1-card:focus-visible,
+.ycnr-offer[data-motion-card]:focus-visible {
+  transform: translateY(-4px);
+  border-color: var(--border-strong);
+}
+.ycn-v2-cta:focus-visible .ycn-v2-arrow {
+  transform: translateX(3px);
+}
+.ycn-v3-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ycn-v1-card,
+  .ycn-v1-card:hover,
+  .ycn-v1-card:focus-visible,
+  .ycn-v2-cta .ycn-v2-arrow,
+  .ycn-v2-cta:hover .ycn-v2-arrow,
+  .ycn-v2-cta:focus-visible .ycn-v2-arrow {
+    transform: none !important;
+    transition: border-color 0.2s ease-out, color 0.2s ease-out, background-color 0.2s ease-out !important;
+  }
+  .ycn-v3-link::after {
+    transition: none !important;
+  }
+}
+
 /* Accessible focus outlines */
 :focus-visible {
   outline: 2px solid var(--focus-ring);
