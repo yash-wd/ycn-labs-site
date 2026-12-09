@@ -21,9 +21,8 @@ import {
   leadSubmissionClaims,
 } from "@/lib/db/schema";
 import {
-  contactSchema,
+  quickContactUiSchema,
   enquirySubmissionSchema,
-  composeLegacyEnquiryMessage,
 } from "@/lib/validation/contact";
 
 const dialect = new PgDialect();
@@ -716,16 +715,12 @@ function makeUpdatesNotice(overrides: Partial<StoredNotice> = {}): StoredNotice 
 
 function makeValidPayload(overrides: Record<string, unknown> = {}) {
   return {
+    kind: "contact" as const,
+    topic: "business_software" as const,
+    message:
+      "Store every customer request in one shared workspace with status.",
     name: "Asha Rao",
     email: "  Asha@ExampleShop.invalid ",
-    company: "Rao Electricals",
-    projectType: "Make enquiries, bookings or orders easier (Customer journeys)",
-    budget: "Not sure yet",
-    timeline: "1 – 3 months",
-    preferredContactMethod: "Email",
-    whatHappensToday: "Customers message on WhatsApp and two staff lose track.",
-    whatToChange:
-      "Store every customer request in one shared workspace with status.",
     privacyNoticeVersion: "synthetic-enquiry-notice-v1",
     idempotencyKey: crypto.randomUUID(),
     ...overrides,
@@ -733,14 +728,15 @@ function makeValidPayload(overrides: Record<string, unknown> = {}) {
 }
 
 describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Privacy Evidence", () => {
-  it("A01: validates split problem fields & separate updates notice contract, keeps legacy contactSchema intact, and blocks forged fields", () => {
-    const legacyParsed = contactSchema.safeParse({
+  it("A01: validates two-forms DTO & separate updates notice contract, and blocks forged/legacy fields", () => {
+    const uiParsed = quickContactUiSchema.safeParse({
+      kind: "contact",
+      topic: "business_software",
+      message: "Quick contact message at least ten chars.",
       name: "Ravi Kumar",
       email: "ravi@example.invalid",
-      projectType: "Web application or workflow tool",
-      message: "Legacy combined message still accepted until 01B",
     });
-    expect(legacyParsed.success).toBe(true);
+    expect(uiParsed.success).toBe(true);
 
     // Split DTO requires whatToChange >= 10 chars, defaults productUpdatesOffered=false and productUpdatesOptIn=false
     const splitValid = enquirySubmissionSchema.parse(makeValidPayload());
@@ -783,7 +779,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
     expect(offeredDecline.success).toBe(true);
 
     const shortChangeRejected = enquirySubmissionSchema.safeParse(
-      makeValidPayload({ whatToChange: "Too short" })
+      makeValidPayload({ message: "Too short" })
     );
     expect(shortChangeRejected.success).toBe(false);
 
@@ -795,15 +791,6 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
       })
     );
     expect(forgedBasis.success).toBe(false);
-
-    expect(
-      composeLegacyEnquiryMessage({
-        whatHappensToday: "Manual register",
-        whatToChange: "Clear tracking",
-      })
-    ).toBe(
-      "What happens today:\nManual register\n\nWhat we want to change:\nClear tracking"
-    );
   });
 
   it("A01/notification: formats split answers for primary and retry notifications and falls back explicitly for legacy records", () => {
@@ -822,7 +809,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
 
     expect(splitFormatted.usesSplitFields).toBe(true);
     expect(splitFormatted.subject).toBe(
-      "New Lead: Asha &lt;Owner&gt; (Rao &amp; Sons) [lead_split_1]"
+      "New enquiry — Legacy — lead_split_1"
     );
     expect(splitFormatted.text).toContain(
       "What happens today:\nOrders live in WhatsApp chats"
@@ -964,7 +951,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
       sim.asDrizzle(),
       makeValidPayload({
         idempotencyKey: keyA,
-        whatToChange: "Changed scope on reused key A",
+        message: "Changed scope on reused key A",
       }),
       { now: new Date("2026-12-05T11:16:00Z") }
     );
@@ -1064,7 +1051,7 @@ describe("YCN-FULL-V1-ENQUIRY-01A-CORRECTION-01: Transactional Enquiry Core & Pr
         makeValidPayload({
           idempotencyKey: keyRaceConflict,
           email: "race-winner@example.invalid",
-          whatToChange: "Completely different change scope on same key!",
+          message: "Completely different change scope on same key!",
         }),
         { now: new Date("2026-12-05T12:01:00Z") }
       ),

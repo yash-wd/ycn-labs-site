@@ -11,7 +11,7 @@ import ContactPage from "@/app/contact/page";
 import NotFound from "@/app/not-found";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { contactSchema, enquirySubmissionSchema } from "@/lib/validation/contact";
+import { quickContactUiSchema, enquirySubmissionSchema } from "@/lib/validation/contact";
 import { SituationExplorer } from "@/components/inner/SituationExplorer";
 import { SIM_SCENARIOS } from "@/components/inner/EngineeringSimulator";
 
@@ -24,7 +24,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain('href="/how-we-work"');
       expect(html).toContain('href="/about"');
       expect(html).toContain('href="/engineering"');
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
       expect(html).toContain("Start a Project");
       // Must not link to obsolete /what-we-build in header
       expect(html).not.toContain('href="/what-we-build"');
@@ -264,46 +264,43 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).not.toContain("respond within one business day");
       expect(html).not.toContain("Your information is never sold or used for marketing lists.");
       expect(html).not.toContain("We respect your privacy. No data is shared or sold.");
-      expect(html).toContain("Send my enquiry");
+      expect(html).toContain("Loading…");
       expect(html).toContain('href="/privacy"');
+      expect(html).toContain('href="/start"');
     });
 
-    it("defaults project type to 'Not sure yet — need guidance…' option and accepts free-text budget and split fields", () => {
+    it("renders quick contact topic options, message, name and email without old budget/company fields", () => {
       const html = renderToString(<ContactPage />);
-      // Free-text budget input exists without select or GBP references
-      expect(html).toContain('name="budget"');
-      expect(html).toContain('name="whatToChange"');
-      expect(html).toContain('name="whatHappensToday"');
-      expect(html).toContain('type="text"');
+      expect(html).toContain('name="topic"');
+      expect(html).toContain('name="message"');
+      expect(html).toContain('name="name"');
+      expect(html).toContain('name="email"');
+      expect(html).not.toContain('name="company"');
       expect(html).not.toContain('<select name="budget"');
       expect(html).not.toContain("£");
 
-      // Verify both schemas validate free-text budget and default projectType
-      const validated = contactSchema.parse({
+      const validated = quickContactUiSchema.parse({
+        kind: "contact",
+        topic: "website_project",
+        message: "Need guidance on setting up web operations.",
         name: "Test Visitor",
         email: "visitor@example.com",
-        projectType: "Not sure yet — need guidance on the right digital format",
-        budget: "₹50,000 – ₹1,50,000 / Flexible",
-        timeline: "Flexible",
-        message: "Need guidance on setting up web operations.",
       });
-      expect(validated.projectType).toBe(
-        "Not sure yet — need guidance on the right digital format"
-      );
-      expect(validated.budget).toBe("₹50,000 – ₹1,50,000 / Flexible");
+      expect(validated.topic).toBe("website_project");
 
       const splitValidated = enquirySubmissionSchema.parse({
+        kind: "contact",
+        topic: "website_project",
+        message: "Need guidance on setting up web operations.",
         name: "Test Visitor",
         email: "visitor@example.com",
-        projectType: "Not sure yet — need guidance on the right digital format",
-        budget: "₹50,000 – ₹1,50,000 / Flexible",
-        timeline: "Flexible",
-        whatHappensToday: "Orders come via WhatsApp.",
-        whatToChange: "Need guidance on setting up web operations.",
         privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
       });
-      expect(splitValidated.whatToChange).toBe("Need guidance on setting up web operations.");
+      expect(splitValidated.kind).toBe("contact");
+      if (splitValidated.kind === "contact") {
+        expect(splitValidated.message).toBe("Need guidance on setting up web operations.");
+      }
     });
   });
 

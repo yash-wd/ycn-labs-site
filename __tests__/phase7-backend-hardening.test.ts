@@ -260,15 +260,11 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
   }
 
   const validEnquiry = {
+    kind: "contact" as const,
+    topic: "business_software" as const,
+    message: "Our warehouse dispatch tracking requires a bespoke tool.",
     name: "Sarah Jenkins",
     email: "sarah@acme-logistics.invalid",
-    company: "Acme Logistics",
-    projectType: "Reduce repetitive work (Business systems & automation)",
-    budget: "Not sure yet",
-    timeline: "1 – 3 months",
-    preferredContactMethod: "Email",
-    whatHappensToday: "Drivers call the office for every update.",
-    whatToChange: "Our warehouse dispatch tracking requires a bespoke mobile tool.",
     privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
     idempotencyKey: "55555555-5555-4555-8555-555555555555",
   };
@@ -312,13 +308,13 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
     });
 
-    it("rejects whitespace-only whatToChange (< 10 chars after trimming)", async () => {
+    it("rejects whitespace-only message (< 10 chars after trimming)", async () => {
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...validEnquiry,
-          whatToChange: "          ",
+          message: "          ",
         }),
       });
 
@@ -359,7 +355,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
         },
         body: JSON.stringify({
           ...validEnquiry,
-          whatToChange: largeMessage,
+          message: largeMessage,
         }),
       });
 
@@ -815,8 +811,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
 
       expect(loggedJson).not.toContain(validEnquiry.email);
       expect(loggedJson).not.toContain(validEnquiry.name);
-      expect(loggedJson).not.toContain(validEnquiry.whatHappensToday);
-      expect(loggedJson).not.toContain(validEnquiry.whatToChange);
+      expect(loggedJson).not.toContain(validEnquiry.message);
 
       consoleSpy.mockRestore();
     });

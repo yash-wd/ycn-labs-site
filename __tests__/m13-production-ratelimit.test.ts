@@ -85,14 +85,11 @@ const VALID_PROD_NOTICE: notices.EnquiryNoticeRecordSpec = {
 
 function makePayload() {
   return {
+    kind: "contact",
+    topic: "website_project",
+    message: "Put every enquiry and status in one shared place.",
     name: "Asha Rao",
     email: "asha@example.invalid",
-    company: "Rao Traders",
-    projectType: "Help customers find my business (Websites & presence)",
-    budget: "Not sure yet",
-    timeline: "Not sure yet",
-    whatHappensToday: "Orders come in on paper notes.",
-    whatToChange: "Put every enquiry and status in one shared place.",
     privacyNoticeVersion: VALID_PROD_NOTICE.versionId,
     honeypot: "",
     idempotencyKey: crypto.randomUUID(),

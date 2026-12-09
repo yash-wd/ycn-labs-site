@@ -149,7 +149,7 @@ describe("POLISH-NAV-03 + INPUT-GATE-01 Test Suite", () => {
       expect(html).toContain('id="navbar-right-cta"');
       expect(html).toContain('id="navbar-cta-button"');
       expect(html).toContain("Start a Project");
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
     });
   });
 

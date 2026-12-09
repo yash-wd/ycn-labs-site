@@ -504,6 +504,16 @@ If the Owner wants to allow a WIP commit/push for that single doc reconciliation
 4. **Fail-Closed Rate-Limit Safety (`M13 C4` & Outage Policy):** When `NEXT_PUBLIC_SITE_ENV === "production"`, `/api/contact` derives the client IP strictly from `x-nf-client-connection-ip` (single valid IPv4 or IPv6 normalized to `/64` prefix; ignoring `x-forwarded-for`/`x-real-ip`), requires `RATE_LIMIT_HASH_SECRET` >= 32 characters, requires configured Upstash Redis (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`), enforces an explicit Upstash timeout (`<= 3 s`), and fails closed (`HTTP 503`) on any missing/invalid IP, secret, credential, error, or timeout with zero in-memory fallback. Rate-limit service unavailability intentionally disables the form while direct channels (calls `+91 83412 26694`, WhatsApp `+91 85000 98868`, email `hello@ycnlabs.com`) remain available.
 5. **Single-Request Deletion Ready; Automatic Retention Pending:** Complete child-first single-enquiry deletion (`scripts/delete-enquiry.ts` + `lib/db/recovery.ts`, preserving `ON DELETE RESTRICT`) and read-only scope-default check (`scripts/check-notice-scope-default.ts`) are active controls in `docs/RUNBOOK_ENQUIRY_DELETION.md`. Scheduled monthly retention cleanup remains disabled until the Owner locks the final retention period and monthly schedule.
 
+### DECISION-072: Two-Forms Enquiry Architecture (`/contact` + `/start`), No GSAP on Form Pages, and Zero Browser Storage (Owner, 9 Dec 2026)
+
+**Status: ADOPTED by Owner, 9 Dec 2026** (`YCN-FULL-V1-M14-FORMS-01`)
+
+1. **Two Separate Forms:** Split the enquiry flow into two forms: (a) Quick Contact (`kind: "contact"`, `/contact`) with topic, message, name, and email, plus a card linking to `/start`; and (b) 5-step tap-to-choose Project Brief (`kind: "brief"`, `/start`) covering business type, service, goals, features, pages, content readiness, budget range (`₹`), timeline, name, email, and optional note. Header `"Start a Project"` links to `/start` while existing `/contact` links remain active.
+2. **No GSAP on Form Pages (`F2b`):** Neither `/contact` nor `/start` loads GSAP or motion primitives (superseding `G1` on the `/contact` heading).
+3. **Zero Browser Storage (`F2a`):** Neither form stores answers in `localStorage`, `sessionStorage`, or cookies; step answers live strictly in React memory (`?step=N` history state only).
+4. **Exact Policy §2 Parity & Legacy Columns:** Both forms strictly accept only the fields listed in Privacy Policy v2 Rev 2 section 2 and require `privacyNoticeVersion`. The legacy `leads.company` and `leads.preferred_contact_method` columns are never written on new submissions (`enquiry_kind` is `"contact"` or `"brief"`).
+
+
 
 
 

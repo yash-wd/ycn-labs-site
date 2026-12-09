@@ -751,7 +751,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
           <YcnSignalBorder mode="accent" borderRadius={8}>
             <YcnFlowButton
               id="navbar-cta-button"
-              href="/contact"
+              href="/start"
               variant="primary"
               size="sm"
               className="px-2.5 sm:px-4 text-xs font-semibold tracking-normal whitespace-nowrap min-h-[44px] normal-case"
@@ -872,12 +872,12 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                   <YcnSignalBorder mode="accent" borderRadius={8} className="w-full">
                     <YcnFlowButton
                       id="mobile-menu-cta-button"
-                      href="/contact"
+                      href="/start"
                       variant="primary"
                       size="md"
                       className="w-full min-h-[44px] justify-center text-xs font-semibold tracking-wider whitespace-nowrap"
                       onClick={() => {
-                        if (pathname === "/contact") {
+                        if (pathname === "/start") {
                           setIsMenuOpen(false);
                           desktopMenuTriggerRef.current?.focus();
                         } else {

@@ -1,11 +1,11 @@
+import Link from "next/link";
 import type { Metadata } from "next";
-import { Phone, MessageCircle, Mail, FileCheck } from "lucide-react";
+import { Phone, MessageCircle, Mail, FileCheck, ArrowRight } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
 import {
   PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   resolveContactFormMode,
 } from "@/lib/contact/notices";
-import { MotionHeroWords, MotionPageScope } from "@/components/motion/MotionPrimitives";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
@@ -27,19 +27,15 @@ export default function ContactPage() {
   const formState = resolveContactFormMode();
   return (
     <div className={styles.pageWrap}>
-      <MotionPageScope>
-        <header className={styles.hero}>
-          <div className={styles.container}>
-            <p className={styles.eyebrow}>YCN LABS / CONTACT</p>
-            <h1 data-motion-hero-h1>
-              <MotionHeroWords text="What's difficult in your business right now?" />
-            </h1>
-            <p className={styles.heroLead}>
-              Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
-            </p>
-          </div>
-        </header>
-      </MotionPageScope>
+      <header className={styles.hero}>
+        <div className={styles.container}>
+          <p className={styles.eyebrow}>YCN LABS / CONTACT</p>
+          <h1>What&apos;s difficult in your business right now?</h1>
+          <p className={styles.heroLead}>
+            Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
+          </p>
+        </div>
+      </header>
 
       <div className={styles.container}>
         <div className={styles.contactGrid}>
@@ -98,6 +94,36 @@ export default function ContactPage() {
               <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "16px" }}>
                 Based in Hyderabad, India, working with businesses across India.
               </p>
+            </section>
+
+            <section
+              aria-labelledby="start-project-card-heading"
+              data-testid="contact-start-brief-card"
+              style={{
+                marginTop: "24px",
+                padding: "20px",
+                borderRadius: "16px",
+                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-surface)",
+              }}
+            >
+              <h2
+                id="start-project-card-heading"
+                style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.15rem", margin: "0 0 8px" }}
+              >
+                Planning a project?
+              </h2>
+              <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", margin: "0 0 14px", lineHeight: 1.55 }}>
+                Answer a few quick questions, mostly by tapping, so we understand what you need before we reply.
+              </p>
+              <Link
+                href="/start"
+                data-testid="contact-to-start-link"
+                className="inline-flex items-center gap-2 font-semibold text-sm text-[var(--action-blue)] hover:underline min-h-[44px] py-2"
+              >
+                <span>Start a project brief</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </section>
           </div>
 

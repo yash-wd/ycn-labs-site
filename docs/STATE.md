@@ -13,7 +13,30 @@
 
 ---
 
-## CURRENT STATUS — 9 December 2026 (`main` `f5fc473e759c27a4581448583761a7d1fb46cba8`; `YCN-FULL-V1-M14-NOTICE-01` `[LOCAL-WIP]` on `m14-notice-01`)
+## CURRENT STATUS — 9 December 2026 (`main` `8e5ab556dfcfdb08d60cbdaf23f155da4c5ffc99`; `YCN-FULL-V1-M14-FORMS-01` `[LOCAL-WIP]` on `m14-forms-01`)
+
+- **Latest Verified Baseline (`origin/main`):** `8e5ab556dfcfdb08d60cbdaf23f155da4c5ffc99` (PR #69 `YCN-FULL-V1-M14-MOTION-02` merged; reviewed head `c773082eb871cd9a3609422f8ec7373d19eb91d8`; tree `e92e44c8f90ccca2301a85333c3bdc50b4e93cd1`; post-merge CI `48361457998` & Gitleaks `48361458424` passed).
+- **What `YCN-FULL-V1-M14-FORMS-01` Implemented (`[LOCAL-WIP]`):**
+  - **Privacy Policy v2 Rev 2 (`PRIVACY_POLICY_V2_FINAL_DRAFT_REV2_2026-12-09.txt`):** Updated `/privacy`, `FORM_NOTICE_V2` (`ycn-enquiry-notice-v2`, SHA-256 `7673bc69881b2abe39287838bf74ea4631d19825a45d33d4dbf17908b78afb5e`), and `db/production/insert-notice-v2.sql` with zero-diff extract proof. Zero retired hashes (`cc2ebac7`, `3d02d08e`) remain in code or tests.
+  - **Two-Forms Architecture (`DECISION-072`):** `/contact` Quick Contact (`kind: "contact"`) + `/start` 5-step Project Brief (`kind: "brief"`), header `"Start a Project"` -> `/start`, NO GSAP on `/contact` or `/start`, zero `localStorage`/`sessionStorage`/cookies for form answers, `?step=N` history only, `"Loading…"` pre-load state (`median <= 2.6 s` throttled mobile), `noticeVersion` required for both forms, owner email subject without visitor name, `0005_two_forms_and_brief.sql` + `db/production/0005_two_forms_and_brief.sql` + `STAGING_BOOTSTRAP_ALL.sql`.
+- **Decisions Recorded (`DECISION-065`–`DECISION-072`, 9 Dec 2026):**
+  - **`DECISION-065`–`DECISION-067`, `DECISION-069`:** Neon plan A, Resend free, Netlify region Singapore, encrypted vault backup in personal Drive.
+  - **`DECISION-070` / `DECISION-071` / `DECISION-072`:** Launch 22 Dec 2026 includes gated motion (`NEXT_PUBLIC_MOTION_ENABLED`) and Two-Forms (`/contact` + `/start`); fonts kept (Space Grotesk + Inter); no GSAP or browser storage on form pages.
+- **Data Custody Rule:** The vault and Google Drive must never hold production enquiry data. The weekly database copy is a Neon snapshot in Singapore.
+- **Ordered Launch Steps:**
+  0a. Run `db/production/0005_two_forms_and_brief.sql` on production Neon (after `check-notice-scope-default` or before `insert-notice-v2.sql` — note `0005` adds two-forms columns/indexes idempotently).
+  1. Run `check-notice-scope-default` (read-only) on production Neon.
+  2. Run `db/production/insert-notice-v2.sql`.
+  3. Confirm `snapshot_hash_ok = true`.
+  4. Set Netlify function region = **Singapore**.
+  5. Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`DECISION-064` D2).
+  6. Merge the label change to `"Version 2 · In force from 22 December 2026"` (Privacy) / `"Version 1 · In force from 22 December 2026"` (Terms), 503 title, and `noindex` decision.
+  7. Deploy (production Netlify auto-publish stays **LOCKED** until this step — `L5`).
+  8. Run M15 live checks, including Seat #5's data-statement check (`L3`), verifying no production deploy predates step 6.
+
+---
+
+## HISTORICAL RECORD — 9 December 2026 (`main` `f5fc473e759c27a4581448583761a7d1fb46cba8`; `YCN-FULL-V1-M14-NOTICE-01` `[LOCAL-WIP]` on `m14-notice-01`)
 
 - **Latest Verified Baseline (`origin/main`):** `f5fc473e759c27a4581448583761a7d1fb46cba8` (PR #65 `YCN-FULL-V1-M13-CODE-02` Rev 3 merged; reviewed head `5d15e3615c5b1fe1fa905a28a4c80f41e596c93e`; tree `14469fa673476e33e152d184629f53137194b2e2`; post-merge CI run `48253368066` & Gitleaks run `48253367838` passed; Final State Card archived at `YCN_LABS_MASTER/00_START_HERE/YCN_State_Card_2026-12-09_PR65_FINAL.md`; `env.local.retired` and 20 leftover key files shredded & verified `ABSENT`).
 - **What `YCN-FULL-V1-M14-NOTICE-01` Implemented (`[LOCAL-WIP]`):**

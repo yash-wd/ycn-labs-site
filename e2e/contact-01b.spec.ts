@@ -73,32 +73,20 @@ async function expectVisibleBelowMenuBar(page: Page, locator: ReturnType<Page["l
 async function fillActiveForm(
   page: Page,
   overrides: Partial<{
-    whatHappensToday: string;
-    whatToChange: string;
+    topic: string;
+    message: string;
     name: string;
     email: string;
-    company: string;
-    budget: string;
   }> = {}
 ) {
+  await page.locator(`label[for="topic-${overrides.topic ?? "business_software"}"]`).click();
   await page.fill(
-    "#whatHappensToday",
-    overrides.whatHappensToday ??
-      "Enquiries arrive on WhatsApp and get missed between shifts."
-  );
-  await page.fill(
-    "#whatToChange",
-    overrides.whatToChange ??
+    "#message",
+    overrides.message ??
       "Record every enquiry in one shared workflow with clear follow-up."
   );
   await page.fill("#name", overrides.name ?? "Asha Rao");
   await page.fill("#email", overrides.email ?? "asha.rao@example.invalid");
-  if (overrides.company !== undefined) {
-    await page.fill("#company", overrides.company);
-  }
-  if (overrides.budget !== undefined) {
-    await page.fill("#budget", overrides.budget);
-  }
 }
 
 function sha256(text: string): string {
@@ -182,10 +170,11 @@ if (SITE_ENV === "production") {
 
       const apiRes = await request.post("/api/contact", {
         data: {
+          kind: "contact",
+          topic: "business_software",
+          message: "Verify production fails closed with zero writes.",
           name: "Prod Check",
           email: "prod@example.com",
-          projectType: "Build a software product (web application)",
-          whatToChange: "Verify production fails closed with zero writes.",
           privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
           idempotencyKey: "11111111-1111-4111-8111-111111111111",
         },
@@ -241,9 +230,11 @@ if (SITE_ENV === "production") {
       page.on("request", (req) => requests.push({ method: req.method(), url: req.url() }));
 
       await page.goto("/contact", { waitUntil: "domcontentloaded" });
-      const submitBtn = page.locator('form button[type="submit"]');
-      await expect(submitBtn).toBeDisabled();
-      await expect(page.locator("form")).toHaveAttribute("method", "POST");
+      const preloadBtn = page.getByTestId("form-preload-button");
+      await expect(preloadBtn).toHaveAttribute("aria-disabled", "true");
+      await expect(preloadBtn).toHaveAttribute("type", "button");
+      await expect(preloadBtn).toContainText("Loading…");
+      await expect(page.locator("form")).toHaveAttribute("method", "post");
 
       await page.locator("#name").fill("NoJS Visitor");
       await page.locator("#name").press("Enter");
@@ -283,18 +274,19 @@ if (SITE_ENV === "production") {
       await noticeLink.focus();
       await expect(noticeLink).toBeFocused();
 
-      // Empty submit sends 0 network requests, shows field errors, moves focus to #whatToChange below menu bar, announces alert
+      // Empty submit sends 0 network requests, shows field errors, moves focus to #topic-website_project below menu bar, announces alert
       await page.locator('form button[type="submit"]').click();
       expect(postCount).toBe(0);
-      await expect(page.locator("#whatToChange")).toBeFocused();
-      await expectVisibleBelowMenuBar(page, page.locator("#whatToChange"));
-      await expect(page.locator("#whatToChange")).toHaveAttribute("aria-invalid", "true");
-      await expect(page.locator("#whatToChange")).toHaveAttribute("aria-describedby", "whatToChange-error");
-      await expect(page.locator("#whatToChange-error")).toBeVisible();
+      await expect(page.locator("#topic-website_project")).toBeFocused();
+      await expectVisibleBelowMenuBar(page, page.locator("#topic-website_project"));
+      await expect(page.locator("#topic-error")).toBeVisible();
+      await expect(page.locator("#message")).toHaveAttribute("aria-invalid", "true");
+      await expect(page.locator("#message")).toHaveAttribute("aria-describedby", "message-error");
+      await expect(page.locator("#message-error")).toBeVisible();
       await expect(page.locator("#name-error")).toContainText("Please enter your name");
       await expect(page.locator("#email-error")).toContainText("Enter a full email address, like name@company.com");
-      await expect(page.locator('form [role="alert"]')).toContainText("Please check your details");
-      await expect(page.locator('form [role="alert"]')).toContainText(
+      await expect(page.locator('form div[role="alert"]')).toContainText("Please check your details");
+      await expect(page.locator('form div[role="alert"]')).toContainText(
         "Check the highlighted details and try again."
       );
 
@@ -312,7 +304,7 @@ if (SITE_ENV === "production") {
       await expect(successHeading).toBeFocused();
       await expectVisibleBelowMenuBar(page, successHeading);
       await expect(
-        page.getByText("We'll read it ourselves and reply by email with our first thoughts on what could help.")
+        page.getByText("We read your note ourselves and reply by email.")
       ).toBeVisible();
       expect(postCount).toBe(1);
       contactGuard.assertNoUnhandledCalls();
@@ -403,15 +395,14 @@ if (SITE_ENV === "production") {
       await fillActiveForm(page, {
         name: "Conflict Tester",
         email: "conflict@example.invalid",
-        whatHappensToday: "Orders stay in two notebooks.",
-        whatToChange: "Put every order in one clear place.",
+        message: "Put every order in one clear place.",
       });
 
       const submitBtn = page.locator('form button[type="submit"]');
 
       // 1. Timeout/network error -> same key preserved, content preserved, alert focused below header
       await submitBtn.click();
-      const alertLocator = page.locator('form [role="alert"]');
+      const alertLocator = page.locator('form div[role="alert"]');
       await expect(alertLocator).toHaveAttribute("tabindex", "-1");
       await expect(alertLocator).toBeFocused();
       await expectVisibleBelowMenuBar(page, alertLocator);
@@ -439,7 +430,7 @@ if (SITE_ENV === "production") {
       await expectVisibleBelowMenuBar(page, alertLocator);
       await expect(alertLocator).toContainText("Already received");
       await expect(alertLocator).toContainText("press “Send my enquiry” again");
-      await expect(page.locator("#whatToChange")).toHaveValue("Put every order in one clear place.");
+      await expect(page.locator("#message")).toHaveValue("Put every order in one clear place.");
       await expect(page.locator("#name")).toHaveValue("Conflict Tester");
       await page.waitForTimeout(250);
       expect(observedPayloads).toHaveLength(4);
@@ -450,7 +441,7 @@ if (SITE_ENV === "production") {
       expect(observedPayloads[2].idempotencyKey).toBe(observedPayloads[3].idempotencyKey);
 
       // 5. Visitor manually edits and clicks Send again -> NEW rotated key & accepted
-      await page.fill("#whatToChange", "Put every order in one clear place with alerts.");
+      await page.fill("#message", "Put every order in one clear place with alerts.");
       await submitBtn.click();
       const successHeading = page.getByRole("heading", { name: "We received your enquiry." });
       await expect(successHeading).toHaveAttribute("tabindex", "-1");
@@ -502,9 +493,7 @@ if (SITE_ENV === "production") {
       await fillActiveForm(page, {
         name: "Real Flow Owner",
         email,
-        company: "B11 Hardware",
-        whatHappensToday: today,
-        whatToChange: change,
+        message: change,
       });
 
       await page.locator('form button[type="submit"]').click();
@@ -514,14 +503,11 @@ if (SITE_ENV === "production") {
       // True concurrent identical retry at real /api/contact endpoint on same PostgreSQL instance
       const concurrentKey = crypto.randomUUID();
       const concurrentBody = {
+        kind: "contact",
+        topic: "business_software",
+        message: `Duplicate check change ${uniqueTag}`,
         name: "Concurrent Owner",
         email: `concurrent-${uniqueTag}@example.invalid`,
-        company: "Concurrent Co",
-        projectType: "Build a software product (web application)",
-        budget: "Not sure yet",
-        timeline: "Flexible",
-        whatHappensToday: `Duplicate check today ${uniqueTag}`,
-        whatToChange: `Duplicate check change ${uniqueTag}`,
         privacyNoticeVersion: "ycn-enquiry-notice-v1-draft",
         idempotencyKey: concurrentKey,
       };
@@ -541,11 +527,11 @@ if (SITE_ENV === "production") {
         true,
       ]);
 
-      // Real 409 conflict reusing the same idempotencyKey with altered whatToChange
+      // Real 409 conflict reusing the same idempotencyKey with altered message
       const conflictRes = await request.post("/api/contact", {
         data: {
           ...concurrentBody,
-          whatToChange: `Altered request after ${uniqueTag}`,
+          message: `Altered request after ${uniqueTag}`,
         },
       });
       expect(conflictRes.status()).toBe(409);
@@ -602,12 +588,11 @@ if (SITE_ENV === "production") {
           "x-forwarded-for": `198.51.100.${(parseInt(uniqueTag.slice(0, 2), 16) % 200) + 10}`,
         },
         data: {
+          kind: "contact",
+          topic: "website_project",
+          message: `Consolidate enquiry tracking cleanly ${uniqueTag}.`,
           name: `M13 RealDB ${uniqueTag}`,
           email: `m13-del-${uniqueTag}@example.invalid`,
-          company: "M13 Test Co",
-          projectType: "Not sure yet — need guidance on the right digital format",
-          whatHappensToday: "Orders live in paper registers.",
-          whatToChange: `Consolidate enquiry tracking cleanly ${uniqueTag}.`,
           privacyNoticeVersion: noticeVersionId,
           honeypot: "",
           idempotencyKey,
@@ -869,29 +854,28 @@ if (SITE_ENV === "production") {
 
           // 2. Field errors state (first invalid field & errors visible below fixed menu bar)
           await page.locator('form button[type="submit"]').click();
-          await expect(page.locator("#whatToChange")).toBeFocused();
-          await expectVisibleBelowMenuBar(page, page.locator("#whatToChange"));
-          await expect(page.locator("#whatToChange-error")).toBeVisible();
-          await expect(page.locator('form [role="alert"]')).toContainText("Please check your details");
+          await expect(page.locator("#topic-website_project")).toBeFocused();
+          await expectVisibleBelowMenuBar(page, page.locator("#topic-website_project"));
+          await expect(page.locator("#topic-error")).toBeVisible();
+          await expect(page.locator("#message-error")).toBeVisible();
+          await expect(page.locator('form div[role="alert"]')).toContainText("Please check your details");
           await captureProofShot(page, `form-field-errors-${vp.name}-${theme}.png`);
 
           // 3. Conflict (shows retained typed content!), Rate-limited, Server error — all scrolled below menu bar & focused
           await fillActiveForm(page, {
             name: "Rohan Verma",
             email: "rohan@verma-hardware.invalid",
-            company: "Verma Hardware",
-            whatHappensToday: "Stock sheets sit across two shops.",
-            whatToChange: "Sync stock and order updates automatically.",
+            message: "Sync stock and order updates automatically.",
           });
 
-          const alertEl = page.locator('form [role="alert"]');
+          const alertEl = page.locator('form div[role="alert"]');
           mode = "conflict";
           await page.locator('form button[type="submit"]').click();
           await expect(alertEl).toBeFocused();
           await expectVisibleBelowMenuBar(page, alertEl);
           await expect(alertEl).toContainText("Already received");
           await expect(alertEl).toContainText("press “Send my enquiry” again");
-          await expect(page.locator("#whatToChange")).toHaveValue("Sync stock and order updates automatically.");
+          await expect(page.locator("#message")).toHaveValue("Sync stock and order updates automatically.");
           await captureProofShot(page, `form-conflict-retained-${vp.name}-${theme}.png`);
 
           mode = "rate-limit";

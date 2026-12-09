@@ -62,11 +62,15 @@ YCN Labs is the trading name of Yaseen Sayyad, a sole proprietor based in Hydera
 Questions about your information: privacy@ycnlabs.com.
 
 2. What we collect
-When you send an enquiry through our form, we collect:
+You can contact us through two forms on this website. In this policy, we call what you send through either form your enquiry.
+When you use our contact form, we collect:
 - your name and email address;
-- your business name, if you give it;
-- what happens in your business today, and what you would like to change;
-- the type of project and, if you choose to give them, an approximate budget and timeline.
+- the topic you choose;
+- your message.
+When you send a project brief, we collect:
+- your name and email address;
+- your answers about your type of business, the service, goals and features you are interested in, the number of pages, how ready your content is, your budget range and your timeline;
+- any note you add.
 With each enquiry we also record a reference number, its status, whether our notification email was sent, when it was received and updated, and which version of this policy was shown to you.
 If you contact us directly by email, WhatsApp or phone, we receive what you send through that service.
 Like most websites, our hosting provider automatically records basic technical details of each visit, such as IP address, browser type and time, to run and secure the site.
@@ -77,23 +81,23 @@ We do not ask for passwords, payment details or other sensitive information. Ple
 We use your enquiry only to:
 - read and reply to it;
 - prepare a quote or proposal if you ask for one;
-- protect the form from spam and abuse;
+- protect the forms from spam and abuse;
 - keep a record of what you sent and which notice you saw, so we can show how we handled your information.
 We do not sell or rent your information. We do not send you marketing messages because you sent an enquiry. If we ever offer updates, we will ask you separately, and saying no will not affect your enquiry.
 
-4. Protecting the form from abuse
+4. Protecting the forms from abuse
 To limit repeated submissions, we turn your IP address into a one-way code using a secret key, and send only that code to our rate-limiting provider, which uses it to count submissions over one hour. We do not store your IP address with your enquiry.
 We also keep a one-way fingerprint of each submission so that an accidental repeat does not create a second enquiry. It is kept with your enquiry and deleted with it.
 
 5. Who receives it
 We use these service providers. Each receives only what it needs:
-- Netlify: hosts this website, processes the form and keeps standard request logs.
+- Netlify: hosts this website, processes the forms and keeps standard request logs.
 - Neon: our database, which stores your enquiry.
 - Upstash: rate limiting. It receives only one-way codes, never the content of your enquiry.
 - Resend: sends us a notification of your enquiry and tries to send you a short confirmation. If that email fails, your enquiry is still saved.
 - Zoho Mail: our business mailbox, where notifications, replies to our confirmation email and your direct emails arrive.
 - WhatsApp (Meta): only if you choose to contact us on WhatsApp.
-Some of this processing happens outside India. The form, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.
+Some of this processing happens outside India. The forms, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.
 We do not share your information with anyone else unless the law requires it.
 
 6. How long we keep it
@@ -128,7 +132,7 @@ YCN Labs works with businesses. Our services are not directed at people under 18
 We handle personal information under India's Information Technology Act, 2000 and its rules and, as its provisions come into force, the Digital Personal Data Protection Act, 2023 and its rules. When this policy changes, we publish a new version with a new number and date, and keep a copy of earlier versions.`;
 
 export const FORM_NOTICE_V2_SHA256 =
-  "3d02d08e2dafe51b05491bf675b87b7467c4e4b8ca77b533dc406799f12c2920";
+  "7673bc69881b2abe39287838bf74ea4631d19825a45d33d4dbf17908b78afb5e";
 
 export const FORM_NOTICE_V2: EnquiryNoticeRecordSpec = Object.freeze({
   versionId: FORM_NOTICE_V2_VERSION_ID,
