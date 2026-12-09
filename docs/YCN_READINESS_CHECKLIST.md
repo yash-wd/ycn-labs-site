@@ -216,4 +216,16 @@
 - [x] **[VERIFIED]** `CHK-140`: Task 08 (`HOME-02-CAP-03-1024`): merged in `PR #4` (`4d930ce`) and superseded cleanly by M08/M09-B/M09-C showroom homepage.
 - [ ] **[PARTIAL]** `CHK-141`: Task 09 (`YCN-HOME-FINAL-01`): live homepage rebuilt & Owner-accepted across V3/M07/M08/M09 (`PR #33`, `#45–#52`); minor non-blocking `globals.css` `#182337`/`#FFFFFF` drift deferrable.
 - [ ] **[PARTIAL]** `CHK-142`: Tasks 10–12: `M02`/`10a/b`/`M10-A/B` content/SEO, `01A` (`PR #55` `c86fbe2` + PG16 proof), V2 Task 12 staging (`3804259`, `PR #42`), `01B` (PR #60 `29cf991e`), and `CONTENT-CORRECTIONS-01` (PR #62 `d8611099`) landed (draft notice `v1` & fail-closed production); remaining: `M11` business intake (`O-01..O-06`), Task 11 logo/media (`O-07`), approved `v2` notice & live M13 staging re-acceptance.
-- [ ] **[PARTIAL]** `CHK-143`: Tasks 13–17 (`M13`–`M15` under Baseline v1.1): `PR #56` Env Isolation, `PR #57` Gitleaks `v8.30.1`, `PR #58` Report-Only CSP `02A` (`da057001`), `PR #60` (`29cf991e`), `PR #61` (`63802a0e`), and `PR #62` (`d8611099`, adding required check `contact-test-mode-chromium`) closed; remaining: `01B` notice `v2` (`M12`), `02` live infra & `02B` CSP enforcement (`M13`, `CSP-F01` open), `03` 5-person comprehension & real-device/WebKit RC (`M14`), and `04` launch (`M15`).
+- [ ] **[PARTIAL]** `CHK-143`: Tasks 13–17 (`M13`–`M15` under Baseline v1.1): `PR #56` Env Isolation, `PR #57` Gitleaks `v8.30.1`, `PR #58` Report-Only CSP `02A` (`da057001`), `PR #60` (`29cf991e`), `PR #61` (`63802a0e`), `PR #62` (`d8611099`, adding required check `contact-test-mode-chromium`), `PR #64` (`7b15042b`), and `PR #65` (`f5fc473e`) closed; `YCN-FULL-V1-M14-NOTICE-01` `[LOCAL-WIP]` prepares Privacy Policy v2 + `FORM_NOTICE_V2` (`db/production/insert-notice-v2.sql`). Remaining: `02` live infra & `02B` CSP enforcement (`M13`, `CSP-F01` open), `03` 5-person comprehension & real-device/WebKit RC (`M14`), and `04` launch (`M15`).
+
+---
+
+## Section 11: Recorded Operational Decisions & Launch Sequence (`9 December 2026`)
+
+- **`DECISION-065`:** Neon backup plan A (free; weekly manual snapshot plus Monday undelivered-enquiries check after launch).
+- **`DECISION-066`:** Resend free plan plus weekly check.
+- **`DECISION-067`:** Netlify function region **Singapore** (set at launch; Privacy Policy v2 depends on it).
+- **`DECISION-068`:** Design, fonts, features, and GSAP motion work **after launch** as milestone **M16** (Owner, 9 Dec 2026).
+- **`DECISION-069`:** Encrypted vault backup to Owner's personal Google Drive (Jio offer ends about early May 2027; reminder mid-April 2027).
+- **Data Custody Rule:** The vault and Google Drive must never hold production enquiry data. The weekly database copy is a Neon snapshot in Singapore.
+- **Ordered Launch Steps:** (1) Run `check-notice-scope-default` (read-only) on production Neon -> (2) Run `db/production/insert-notice-v2.sql` -> (3) Confirm `snapshot_hash_ok = true` -> (4) Set Netlify function region = **Singapore** -> (5) Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`D2`) -> (6) Merge the label change to `"Version 2 · In force from <date>"` and decide `noindex` -> (7) Deploy -> (8) Run M15 live checks, including Seat #5's data-statement check (`L3`).

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import ContactPage from "@/app/contact/page";
+import * as notices from "@/lib/contact/notices";
 import {
   FORM_NOTICE_V1,
   FORM_NOTICE_V1_TEXT,
@@ -454,8 +455,14 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       expect(html).toContain('action="#"');
     });
 
-    it("in production mode without an approved production notice: replaces form with 3B message, omits form/POST, and API refuses with 503", async () => {
+    it("in production mode without an active production notice: replaces form with 3B message, omits form/POST, and API refuses with 503", async () => {
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      vi.spyOn(notices, "resolveContactFormMode").mockReturnValueOnce({
+        mode: "production_unavailable",
+        noticeText: FORM_NOTICE_V1_TEXT,
+        noticeVersionId: null,
+      });
+      vi.spyOn(notices, "getActiveEnquiryNotice").mockReturnValueOnce(null);
 
       const html = renderToString(React.createElement(ContactPage));
       expect(html).toContain(PRODUCTION_FORM_UNAVAILABLE_MESSAGE.replace(/'/g, "&#x27;"));
@@ -472,6 +479,14 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       expect(json.error.message).toBe(PRODUCTION_FORM_UNAVAILABLE_MESSAGE);
       expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
+    it("in production mode with FORM_NOTICE_V2 active in registry: /contact renders the form cleanly", () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      const html = renderToString(React.createElement(ContactPage));
+      expect(html).toContain("<form");
+      expect(html).toContain("Send my enquiry");
+      expect(html).toContain('href="/privacy"');
     });
   });
 });

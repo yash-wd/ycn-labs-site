@@ -218,6 +218,7 @@ export async function POST(request: Request) {
       acceptance = await acceptEnquiryInTransaction(db, serverPayload, {
         environmentNamespace: siteEnv,
         expectedEnvironmentScope: activeNotice.scope,
+        expectedEnquiryContentSha256: activeNotice.sha256,
         requestId,
       });
     } catch (dbError) {
@@ -279,7 +280,9 @@ export async function POST(request: Request) {
       logAudit(requestId, "/api/contact", 503, startTime, "INVALID_NOTICE");
       return createErrorResponse(
         "SERVICE_UNAVAILABLE",
-        TEMPORARY_FAILURE_MESSAGE,
+        siteEnv === "production"
+          ? PRODUCTION_FORM_UNAVAILABLE_MESSAGE
+          : TEMPORARY_FAILURE_MESSAGE,
         requestId,
         503
       );

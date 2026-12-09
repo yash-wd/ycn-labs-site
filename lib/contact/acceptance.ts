@@ -109,6 +109,7 @@ export type AcceptEnquiryResult =
 export interface AcceptEnquiryOptions {
   environmentNamespace?: string;
   expectedEnvironmentScope?: NoticeEnvironmentScope;
+  expectedEnquiryContentSha256?: string;
   requestId?: string;
   now?: Date;
   dedupeWindowMs?: number;
@@ -263,6 +264,7 @@ export function verifyImmutableNoticeRecord(
   options: {
     allowSupersededForWithdrawal?: boolean;
     expectedEnvironmentScope?: NoticeEnvironmentScope;
+    expectedContentSha256?: string;
   } = {}
 ):
   | { valid: true; basis: EnquiryProcessingBasisCode }
@@ -339,6 +341,12 @@ export function verifyImmutableNoticeRecord(
     computeNoticeContentSha256(notice.contentSnapshot) !== notice.contentSha256
   ) {
     return { valid: false, reason: "notice_hash_mismatch" };
+  }
+  if (
+    options.expectedContentSha256 &&
+    notice.contentSha256 !== options.expectedContentSha256
+  ) {
+    return { valid: false, reason: "notice_expected_hash_mismatch" };
   }
 
   if (requiredScope === "enquiry_processing") {
@@ -538,6 +546,7 @@ async function lockAndVerifyRequiredNotices(
     updatesOffered: boolean;
     updatesNoticeVersionId: string | null;
     expectedEnvironmentScope?: NoticeEnvironmentScope;
+    expectedEnquiryContentSha256?: string;
     now: Date;
   }
 ): Promise<{
@@ -576,7 +585,10 @@ async function lockAndVerifyRequiredNotices(
     verifiedEnquiryNotice,
     "enquiry_processing",
     params.now,
-    { expectedEnvironmentScope: params.expectedEnvironmentScope }
+    {
+      expectedEnvironmentScope: params.expectedEnvironmentScope,
+      expectedContentSha256: params.expectedEnquiryContentSha256,
+    }
   );
   if (!enquiryCheck.valid || !verifiedEnquiryNotice) {
     throw new InvalidNoticeAbortError(
@@ -786,6 +798,7 @@ export async function acceptEnquiryInTransaction(
         updatesOffered: normalized.productUpdatesOffered,
         updatesNoticeVersionId: normalized.productUpdatesNoticeVersion,
         expectedEnvironmentScope: options.expectedEnvironmentScope,
+        expectedEnquiryContentSha256: options.expectedEnquiryContentSha256,
         now,
       });
 

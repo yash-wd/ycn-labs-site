@@ -229,9 +229,10 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
     idempotencyKey: "11111111-1111-4111-8111-111111111111",
   };
 
-  // Production fail-closed gate (no production notice approved yet)
+  // Production fail-closed gate when no production notice is active
   it("Production fails closed with 503, unavailable message, zero storage, and zero email", async () => {
     process.env.NEXT_PUBLIC_SITE_ENV = "production";
+    vi.spyOn(notices, "getActiveEnquiryNotice").mockReturnValueOnce(null);
     const request = new Request("http://localhost:3000/api/contact", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

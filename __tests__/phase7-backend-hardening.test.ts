@@ -274,8 +274,9 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
   };
 
   describe("1. Validation & Input Sanitization", () => {
-    it("fails closed in production with 503, zero storage, and zero email", async () => {
+    it("fails closed in production with 503, zero storage, and zero email when no production notice is active", async () => {
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      vi.spyOn(noticeRegistry, "getActiveEnquiryNotice").mockReturnValueOnce(null);
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
