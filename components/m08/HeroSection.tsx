@@ -1,24 +1,21 @@
 import React from 'react';
 import Link from 'next/link';
 import { HeroDeviceVisual } from './HeroDeviceVisual';
-import { MotionHeroWords } from '@/components/motion/MotionPrimitives';
 import styles from './HeroSection.module.css';
 
 export function HeroSection() {
   return (
-    <section aria-labelledby="hero-title" className={styles.heroWrap}>
+    <section aria-labelledby="hero-title" className={styles.heroWrap} data-motion-css-hero>
       <div className={styles.hero}>
         <div className={styles.heroCopy}>
-          <h1 id="hero-title" tabIndex={-1} data-motion-hero-h1>
-            <MotionHeroWords text="Websites that earn trust." />
-            <span className={styles.accent}>
-              <MotionHeroWords text="Software that saves time." />
-            </span>
+          <h1 id="hero-title" tabIndex={-1}>
+            Websites that earn trust.
+            <span className={styles.accent}>Software that saves time.</span>
           </h1>
-          <p className={styles.heroLead} data-motion-hero-support>
+          <p className={styles.heroLead} data-motion-hero-support style={{ "--support-index": 0 } as React.CSSProperties}>
             We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.
           </p>
-          <div className={styles.ctas} data-motion-hero-support>
+          <div className={styles.ctas} data-motion-hero-support style={{ "--support-index": 1 } as React.CSSProperties}>
             <Link className={`${styles.btn} ${styles.btnPrimary} ycn-v2-cta`} href="/contact" prefetch={false}>
               Start a Project <span aria-hidden="true" className="ycn-v2-arrow">↗</span>
             </Link>
@@ -26,8 +23,8 @@ export function HeroSection() {
               See what we solve <span aria-hidden="true" className="ycn-v2-arrow">→</span>
             </Link>
           </div>
-          <p className={styles.reassure} data-motion-hero-support>You don’t need a technical brief to start.</p>
-          <p className={styles.heroInvite}>
+          <p className={styles.reassure} data-motion-hero-support style={{ "--support-index": 2 } as React.CSSProperties}>You don’t need a technical brief to start.</p>
+          <p className={styles.heroInvite} data-motion-hero-support style={{ "--support-index": 3 } as React.CSSProperties}>
             <a href="#showroom">Explore interactive examples ↓</a>
           </p>
         </div>

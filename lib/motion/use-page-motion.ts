@@ -26,7 +26,7 @@ export function usePageMotion(
   const { deferHero = false } = options;
 
   useEffect(() => {
-    if (!isMotionEnabled() || deferHero) return;
+    if (!isMotionEnabled()) return;
     const root = rootRef.current;
     if (!root) return;
 
@@ -58,39 +58,49 @@ export function usePageMotion(
         "(min-width: 1024px) and (hover: hover) and (pointer: fine)"
       ).matches;
 
-      // G1: Hero text reveal (word yPercent 100 -> 0)
-      const heroWords = root.querySelectorAll<HTMLElement>(
-        "[data-motion-hero-h1] [data-motion-word]"
-      );
-      if (heroWords.length > 0) {
-        gsap.set(heroWords, { yPercent: 100 });
-        gsap.to(heroWords, {
-          yPercent: 0,
-          duration: isMobile ? 0.6 : 0.7,
-          stagger: isMobile ? 0.04 : 0.05,
-          ease: "power3.out",
-          clearProps: "transform",
-        });
-      }
+      // G1 & G2: Skip GSAP hero tweens when deferHero is true (Home uses CSS-only keyframes)
+      if (!deferHero) {
+        const heroWords = root.querySelectorAll<HTMLElement>(
+          "[data-motion-hero-h1] [data-motion-word]"
+        );
+        if (heroWords.length > 0) {
+          gsap.set(heroWords, { yPercent: 100 });
+        }
 
-      // G2: Hero support (kicker, lead, CTAs)
-      const heroSupport = root.querySelectorAll<HTMLElement>("[data-motion-hero-support]");
-      if (heroSupport.length > 0) {
-        gsap.set(heroSupport, { opacity: 0, y: isMobile ? 12 : 16 });
-        gsap.to(heroSupport, {
-          opacity: 1,
-          y: 0,
-          duration: 0.6,
-          stagger: 0.08,
-          delay: 0.25,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-          onComplete: () => {
-            heroSupport.forEach((el) => {
-              el.dataset.motionRevealed = "true";
-            });
-          },
-        });
+        const heroSupport = root.querySelectorAll<HTMLElement>("[data-motion-hero-support]");
+        if (heroSupport.length > 0) {
+          gsap.set(heroSupport, { opacity: 0, y: isMobile ? 12 : 16 });
+        }
+
+        // Hand off cleanly from pre-paint CSS class to GSAP inline transforms/opacity
+        document.documentElement.classList.remove("ycn-motion-ready");
+
+        if (heroWords.length > 0) {
+          gsap.to(heroWords, {
+            yPercent: 0,
+            duration: isMobile ? 0.6 : 0.7,
+            stagger: isMobile ? 0.04 : 0.05,
+            ease: "power3.out",
+            clearProps: "transform",
+          });
+        }
+
+        if (heroSupport.length > 0) {
+          gsap.to(heroSupport, {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            stagger: 0.08,
+            delay: 0.25,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            onComplete: () => {
+              heroSupport.forEach((el) => {
+                el.dataset.motionRevealed = "true";
+              });
+            },
+          });
+        }
       }
 
       // G3: Section reveal

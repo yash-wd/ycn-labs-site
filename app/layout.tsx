@@ -9,6 +9,10 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { isMotionEnabled } from "@/lib/motion/config";
+
+const MOTION_PREPAINT_SCRIPT =
+  '(function(){try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){var r=document.documentElement;r.classList.add("ycn-motion-ready");setTimeout(function(){r.classList.remove("ycn-motion-ready");},1500);}}catch(e){}})();';
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://ycnlabs.com"),
@@ -84,6 +88,9 @@ export default function RootLayout({
         <link rel="preload" href="/fonts/inter/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/space-grotesk/space-grotesk-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <JsonLd data={orgSchema} />
+        {isMotionEnabled() && (
+          <script dangerouslySetInnerHTML={{ __html: MOTION_PREPAINT_SCRIPT }} />
+        )}
       </head>
       <body className="ycn-font-vars font-sans antialiased min-h-screen flex flex-col">
         <ThemeProvider

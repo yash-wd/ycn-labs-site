@@ -20,7 +20,11 @@ export function MotionHeroWords({ text }: { text: string }) {
       {words.map((word, idx) => (
         <React.Fragment key={`${word}-${idx}`}>
           <span className="inline-block overflow-hidden align-top">
-            <span data-motion-word className="inline-block">
+            <span
+              data-motion-word
+              className="inline-block"
+              style={{ "--word-index": idx } as React.CSSProperties}
+            >
               {word}
             </span>
           </span>

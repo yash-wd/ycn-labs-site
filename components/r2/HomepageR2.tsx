@@ -477,7 +477,8 @@ export function RealisticAutomationDemo({ initialStep = 1 }: RealisticAutomation
 /* -------------------------------------------------------------------------- */
 export function HomepageR2() {
   const motionRef = useRef<HTMLDivElement>(null);
-  usePageMotion(motionRef);
+  // M4 fix: Home hero G1/G2 use CSS-only first-paint keyframes; GSAP handles sections/cards only.
+  usePageMotion(motionRef, { deferHero: true });
 
   return (
     <div ref={motionRef} className="ycnr" data-ycn-prototype="R2">
