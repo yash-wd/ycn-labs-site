@@ -198,7 +198,7 @@ export function resolveContactFormMode(
     if (activeNotice) {
       return {
         mode: "active",
-        noticeText: activeNotice.text,
+        noticeText: FORM_NOTICE_V1.text,
         noticeVersionId: activeNotice.versionId,
       };
     }

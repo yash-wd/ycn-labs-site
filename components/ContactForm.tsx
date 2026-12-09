@@ -12,6 +12,7 @@ import {
 } from "@/lib/validation/contact";
 import {
   FORM_NOTICE_V1_VERSION_ID,
+  FORM_NOTICE_V2_VERSION_ID,
   PREVIEW_ONLY_FORM_MESSAGE,
   PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   type EnquiryFormMode,
@@ -123,7 +124,8 @@ function focusFieldByKey(field: keyof ContactFormUiData): void {
 
 export function evaluateContactResponse(
   resOk: boolean,
-  inputData: unknown
+  inputData: unknown,
+  options?: { status?: number; isProduction?: boolean }
 ): { shouldShowSuccess: boolean; errorMessage?: string } {
   const resData = inputData as
     | {
@@ -134,6 +136,12 @@ export function evaluateContactResponse(
     | null
     | undefined;
   if (!resOk || !resData?.success || resData?.data?.accepted !== true) {
+    if (options?.status === 503 && options?.isProduction) {
+      return {
+        shouldShowSuccess: false,
+        errorMessage: PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+      };
+    }
     return {
       shouldShowSuccess: false,
       errorMessage:
@@ -331,8 +339,14 @@ export function ContactForm({
         body: JSON.stringify(payload),
       });
 
-      const resData = await response.json();
-      const evaluation = evaluateContactResponse(response.ok, resData);
+      const resData = await response.json().catch(() => null);
+      const isProductionForm =
+        process.env.NEXT_PUBLIC_SITE_ENV === "production" ||
+        noticeVersion === FORM_NOTICE_V2_VERSION_ID;
+      const evaluation = evaluateContactResponse(response.ok, resData, {
+        status: response.status,
+        isProduction: isProductionForm,
+      });
 
       if (!evaluation.shouldShowSuccess) {
         if (response.status === 409 || resData?.error?.code === "IDEMPOTENCY_CONFLICT") {

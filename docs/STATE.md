@@ -25,10 +25,16 @@
   - **`DECISION-067`:** Netlify function region **Singapore** (set at launch; Privacy Policy v2 section 5 depends on it).
   - **`DECISION-068`:** Design, fonts, new features, and GSAP motion work deferred **after launch** as milestone **M16** (Owner decision, 9 Dec 2026).
   - **`DECISION-069`:** Encrypted vault backup to Owner's personal Google Drive (Jio offer ends about early May 2027; reminder mid-April 2027).
+- **Data Custody Rule:** The vault and Google Drive must never hold production enquiry data. The weekly database copy is a Neon snapshot in Singapore.
 - **Ordered Launch Steps:**
-  1. Insert the `ycn-enquiry-notice-v2` row (`db/production/insert-notice-v2.sql`) once in the production Neon SQL Editor.
-  2. Set the Netlify function region to **Singapore**.
-  3. Deploy the site.
+  1. Run `check-notice-scope-default` (read-only) on production Neon.
+  2. Run `db/production/insert-notice-v2.sql`.
+  3. Confirm `snapshot_hash_ok = true`.
+  4. Set Netlify function region = **Singapore**.
+  5. Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`DECISION-064` D2).
+  6. Merge the label change to `"Version 2 · In force from <date>"` and decide `noindex`.
+  7. Deploy.
+  8. Run M15 live checks, including Seat #5's data-statement check (`L3`).
 
 ---
 

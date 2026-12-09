@@ -114,6 +114,7 @@ SELECT
   notice_version_id,
   environment_scope,
   status,
-  content_sha256
+  content_sha256,
+  encode(sha256(convert_to(content_snapshot, 'UTF8')), 'hex') = content_sha256 AS snapshot_hash_ok
 FROM privacy_notice_versions
 WHERE notice_version_id = 'ycn-enquiry-notice-v2';

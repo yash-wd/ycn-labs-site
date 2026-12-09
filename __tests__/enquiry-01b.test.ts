@@ -773,7 +773,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     const expectedPrivacyCanonical = [
       "Privacy Policy",
       "Version 2 · Final draft · Not yet in force",
-      ...FORM_NOTICE_V2_TEXT.split("\n"),
+      ...FORM_NOTICE_V2_TEXT.split("\n").map((l) => l.replace(/^- /, "")),
     ]
       .map((l) => l.trim())
       .filter(Boolean)

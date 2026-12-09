@@ -77,8 +77,10 @@ vi.mock("@/lib/db/db", () => ({
 
 import { POST } from "@/app/api/contact/route";
 import PrivacyPage, { metadata as privacyMetadata } from "@/app/privacy/page";
+import { evaluateContactResponse } from "@/components/ContactForm";
 import { computeNoticeContentSha256 } from "@/lib/contact/acceptance";
 import {
+  FORM_NOTICE_V1_TEXT,
   FORM_NOTICE_V1_VERSION_ID,
   FORM_NOTICE_V2,
   FORM_NOTICE_V2_SHA256,
@@ -208,7 +210,7 @@ describe("YCN-FULL-V1-M14-NOTICE-01 Verification Suite", () => {
     const expectedLines = [
       "Privacy Policy",
       "Version 2 · Final draft · Not yet in force",
-      ...FORM_NOTICE_V2_TEXT.split("\n"),
+      ...FORM_NOTICE_V2_TEXT.split("\n").map((line) => line.replace(/^- /, "")),
     ]
       .map((line) => line.trim())
       .filter(Boolean);
@@ -217,10 +219,12 @@ describe("YCN-FULL-V1-M14-NOTICE-01 Verification Suite", () => {
     expect(renderedLines.join("\n")).not.toContain("[");
     expect(html).toContain("Version 2 · Final draft · Not yet in force");
     expect(html).not.toContain("Version 1 · Draft · Not yet in force");
+    expect(html).toContain('<ul class="list-disc pl-5 space-y-1.5">');
+    expect(html).not.toContain("list-none");
     expect(privacyMetadata.robots).toEqual({ index: false, follow: true });
   });
 
-  it("Scope B, C & E: FORM_NOTICE_V2 hash matches canonical snapshot and db/production/insert-notice-v2.sql matches byte-for-byte", () => {
+  it("Scope B, C & E: FORM_NOTICE_V2 hash matches canonical snapshot, production mode shows short notice, and db/production/insert-notice-v2.sql matches byte-for-byte", () => {
     const actualSha = crypto.createHash("sha256").update(FORM_NOTICE_V2_TEXT, "utf8").digest("hex");
     expect(FORM_NOTICE_V2_SHA256).toBe(actualSha);
     expect(computeNoticeContentSha256(FORM_NOTICE_V2_TEXT)).toBe(FORM_NOTICE_V2_SHA256);
@@ -230,9 +234,10 @@ describe("YCN-FULL-V1-M14-NOTICE-01 Verification Suite", () => {
     expect(getActiveEnquiryNotice("production")).toEqual(FORM_NOTICE_V2);
     expect(resolveContactFormMode("production")).toEqual({
       mode: "active",
-      noticeText: FORM_NOTICE_V2_TEXT,
+      noticeText: FORM_NOTICE_V1_TEXT,
       noticeVersionId: "ycn-enquiry-notice-v2",
     });
+    expect(resolveContactFormMode("production").noticeText).not.toBe(FORM_NOTICE_V2_TEXT);
 
     const sqlPath = path.join(process.cwd(), "db", "production", "insert-notice-v2.sql");
     const sqlText = fs.readFileSync(sqlPath, "utf8");
@@ -243,7 +248,27 @@ describe("YCN-FULL-V1-M14-NOTICE-01 Verification Suite", () => {
     expect(sqlText).toContain(`'${FORM_NOTICE_V2_SHA256}'`);
     expect(sqlText).toContain("ON CONFLICT (notice_version_id) DO NOTHING");
     expect(sqlText).toContain("SELECT");
+    expect(sqlText).toContain(
+      "encode(sha256(convert_to(content_snapshot, 'UTF8')), 'hex') = content_sha256 AS snapshot_hash_ok"
+    );
     expect(sqlText).toContain(`$ycn_notice_v2$${FORM_NOTICE_V2_TEXT}$ycn_notice_v2$`);
+
+    const prod503 = evaluateContactResponse(
+      false,
+      {
+        success: false,
+        error: {
+          code: "SERVICE_UNAVAILABLE",
+          message:
+            "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.",
+        },
+      },
+      { status: 503, isProduction: true }
+    );
+    expect(prod503).toEqual({
+      shouldShowSuccess: false,
+      errorMessage: PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
+    });
   });
 
   it("Scope D & E: fails closed 503 with unavailable message, zero DB inserts, and zero emails when production DB row is missing", async () => {

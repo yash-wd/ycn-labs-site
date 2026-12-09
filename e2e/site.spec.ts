@@ -1600,7 +1600,33 @@ test.describe("contact page (API mocked)", () => {
     const json = await res.json();
     expect(json.success).toBe(false);
     expect(json.error.code).toBe("SERVICE_UNAVAILABLE");
+    expect(json.error.message).toBe(
+      "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp."
+    );
     expect(json).not.toHaveProperty("leadId");
+  });
+
+  test("in production, submitting /contact when /api/contact returns 503 shows the unavailable message and never a retry loop", async ({ browser }) => {
+    const { ctx, page } = await open(browser, "/contact");
+    await page.locator("#name").fill("Production Visitor");
+    await page.locator("#email").fill("visitor@example.invalid");
+    await page.locator("#whatHappensToday").fill("Orders arrive via WhatsApp and spreadsheets.");
+    await page.locator("#whatToChange").fill("Centralize incoming requests in one workflow.");
+
+    const responsePromise = page.waitForResponse(
+      (res) => res.url().includes("/api/contact") && res.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Send my enquiry" }).click();
+    const apiRes = await responsePromise;
+    expect(apiRes.status()).toBe(503);
+
+    const alert = page.locator("form [role='alert']");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText(
+      "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
+    );
+    await expect(alert).not.toContainText("press “Send my enquiry” again");
+    await ctx.close();
   });
 });
 
