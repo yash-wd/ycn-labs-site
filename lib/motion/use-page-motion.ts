@@ -64,6 +64,18 @@ export function usePageMotion(
       );
       if (heroWords.length > 0) {
         gsap.set(heroWords, { yPercent: 100 });
+      }
+
+      // G2: Hero support (kicker, lead, CTAs)
+      const heroSupport = root.querySelectorAll<HTMLElement>("[data-motion-hero-support]");
+      if (heroSupport.length > 0) {
+        gsap.set(heroSupport, { opacity: 0, y: isMobile ? 12 : 16 });
+      }
+
+      // Hand off cleanly from pre-paint CSS class to GSAP inline transforms/opacity
+      document.documentElement.classList.remove("ycn-motion-ready");
+
+      if (heroWords.length > 0) {
         gsap.to(heroWords, {
           yPercent: 0,
           duration: isMobile ? 0.6 : 0.7,
@@ -73,10 +85,7 @@ export function usePageMotion(
         });
       }
 
-      // G2: Hero support (kicker, lead, CTAs)
-      const heroSupport = root.querySelectorAll<HTMLElement>("[data-motion-hero-support]");
       if (heroSupport.length > 0) {
-        gsap.set(heroSupport, { opacity: 0, y: isMobile ? 12 : 16 });
         gsap.to(heroSupport, {
           opacity: 1,
           y: 0,

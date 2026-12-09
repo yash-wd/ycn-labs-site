@@ -61,6 +61,15 @@ describe("YCN-FULL-V1-M14-MOTION-01", () => {
     expect(src).toContain("Inter");
   });
 
+  it("M1: layout.tsx gates pre-paint script on isMotionEnabled() with 1500ms failsafe", () => {
+    const layout = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
+    const css = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
+    expect(layout).toContain("isMotionEnabled()");
+    expect(layout).toContain("ycn-motion-ready");
+    expect(layout).toContain("1500");
+    expect(css).toContain("html.ycn-motion-ready [data-motion-hero-h1] [data-motion-word]");
+  });
+
   it("Navigation: /gallery is hidden from Header, Footer, and sitemap and stays noindex", () => {
     const header = fs.readFileSync(path.join(ROOT, "components/Header.tsx"), "utf8");
     const footer = fs.readFileSync(path.join(ROOT, "components/Footer.tsx"), "utf8");

@@ -27,7 +27,7 @@ export function HeroSection() {
             </Link>
           </div>
           <p className={styles.reassure} data-motion-hero-support>You don’t need a technical brief to start.</p>
-          <p className={styles.heroInvite}>
+          <p className={styles.heroInvite} data-motion-hero-support>
             <a href="#showroom">Explore interactive examples ↓</a>
           </p>
         </div>

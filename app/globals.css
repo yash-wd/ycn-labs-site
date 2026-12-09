@@ -319,6 +319,15 @@ p {
   --type-kicker: 0.75rem;
 }
 
+/* M1: Pre-paint hero start states (only active when inline head script adds .ycn-motion-ready) */
+html.ycn-motion-ready [data-motion-hero-h1] [data-motion-word] {
+  transform: translateY(100%);
+}
+html.ycn-motion-ready [data-motion-hero-support] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
 .ycn-v1-card,
 .ycnr-offer[data-motion-card] {
   position: relative;
@@ -370,7 +379,16 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ycn-v1-card,
+  /* M1: Pre-paint hero start states (only active when inline head script adds .ycn-motion-ready) */
+html.ycn-motion-ready [data-motion-hero-h1] [data-motion-word] {
+  transform: translateY(100%);
+}
+html.ycn-motion-ready [data-motion-hero-support] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.ycn-v1-card,
   .ycn-v1-card:hover,
   .ycn-v1-card:focus-visible,
   .ycn-v2-cta .ycn-v2-arrow,
