@@ -92,7 +92,7 @@ async function fillActiveForm(
       "Record every enquiry in one shared workflow with clear follow-up."
   );
   await page.fill("#name", overrides.name ?? "Asha Rao");
-  await page.fill("#email", overrides.email ?? "asha.rao@example.in");
+  await page.fill("#email", overrides.email ?? "asha.rao@example.invalid");
   if (overrides.company !== undefined) {
     await page.fill("#company", overrides.company);
   }
@@ -404,7 +404,7 @@ if (SITE_ENV === "production") {
       await page.goto("/contact", { waitUntil: "domcontentloaded" });
       await fillActiveForm(page, {
         name: "Conflict Tester",
-        email: "conflict@example.in",
+        email: "conflict@example.invalid",
         whatHappensToday: "Orders stay in two notebooks.",
         whatToChange: "Put every order in one clear place.",
       });
@@ -473,12 +473,18 @@ if (SITE_ENV === "production") {
       request,
     }) => {
       expect(parseLocalDatabaseUrl(process.env.DATABASE_URL).allowed).toBe(true);
+      // 3.C: Assert all provider env vars are unset or empty in @realdb runner
+      expect(process.env.RESEND_API_KEY || "").toBe("");
+      expect(process.env.LEAD_DESTINATION_EMAIL || "").toBe("");
+      expect(process.env.UPSTASH_REDIS_REST_URL || "").toBe("");
+      expect(process.env.UPSTASH_REDIS_REST_TOKEN || "").toBe("");
+      expect(process.env.SENTRY_DSN || "").toBe("");
 
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await ctx.newPage();
 
       const uniqueTag = Date.now().toString();
-      const email = `e2e-real-${uniqueTag}@example.in`;
+      const email = `e2e-real-${uniqueTag}@example.invalid`;
       const today = `Orders split across paper slips (${uniqueTag}).`;
       const change = `Single live enquiry tracker (${uniqueTag}).`;
 
@@ -511,7 +517,7 @@ if (SITE_ENV === "production") {
       const concurrentKey = crypto.randomUUID();
       const concurrentBody = {
         name: "Concurrent Owner",
-        email: `concurrent-${uniqueTag}@example.in`,
+        email: `concurrent-${uniqueTag}@example.invalid`,
         company: "Concurrent Co",
         projectType: "Build a software product (web application)",
         budget: "Not sure yet",
@@ -548,6 +554,20 @@ if (SITE_ENV === "production") {
       const conflictJson = await conflictRes.json();
       expect(conflictJson.error.code).toBe("IDEMPOTENCY_CONFLICT");
 
+      // R1: Verify accepted @realdb leads recorded notification_status = 'skipped' (zero Resend sends)
+      const verifySql = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
+      try {
+        const persistedStatuses = await verifySql<{ email: string; notification_status: string }[]>`
+          SELECT email, notification_status FROM leads WHERE email IN (${email}, ${concurrentBody.email})
+        `;
+        expect(persistedStatuses).toHaveLength(2);
+        for (const row of persistedStatuses) {
+          expect(row.notification_status).toBe("skipped");
+        }
+      } finally {
+        await verifySql.end();
+      }
+
       // Verification token confirms legal pages and footer hash cleanly
       expect(sha256("test")).toHaveLength(64);
       await ctx.close();
@@ -557,6 +577,12 @@ if (SITE_ENV === "production") {
       request,
     }) => {
       expect(parseLocalDatabaseUrl(process.env.DATABASE_URL).allowed).toBe(true);
+      // 3.C: Assert all provider env vars are unset or empty in @realdb runner
+      expect(process.env.RESEND_API_KEY || "").toBe("");
+      expect(process.env.LEAD_DESTINATION_EMAIL || "").toBe("");
+      expect(process.env.UPSTASH_REDIS_REST_URL || "").toBe("");
+      expect(process.env.UPSTASH_REDIS_REST_TOKEN || "").toBe("");
+      expect(process.env.SENTRY_DSN || "").toBe("");
 
       const databaseUrl = process.env.DATABASE_URL;
       expect(databaseUrl).toBeTruthy();
@@ -579,7 +605,7 @@ if (SITE_ENV === "production") {
         },
         data: {
           name: `M13 RealDB ${uniqueTag}`,
-          email: `m13-del-${uniqueTag}@example.in`,
+          email: `m13-del-${uniqueTag}@example.invalid`,
           company: "M13 Test Co",
           projectType: "Not sure yet — need guidance on the right digital format",
           whatHappensToday: "Orders live in paper registers.",
@@ -591,7 +617,12 @@ if (SITE_ENV === "production") {
       });
       expect(createRes.status()).toBe(200);
       const { data: created } = await createRes.json();
+      expect(created.acknowledgementSent).toBe(false);
       const targetLeadId: string = created.leadId;
+      const [createdLeadRow] = await sql<{ notification_status: string }[]>`
+        SELECT notification_status FROM leads WHERE lead_id = ${targetLeadId}
+      `;
+      expect(createdLeadRow?.notification_status).toBe("skipped");
 
       // 2. Plain DELETE on leads must still fail due to ON DELETE RESTRICT
       await expect(
@@ -606,7 +637,7 @@ if (SITE_ENV === "production") {
       );
       expect(dryOut).toContain("DRY RUN");
       expect(dryOut).toContain("leads=1");
-      expect(dryOut).not.toContain(`m13-del-${uniqueTag}@example.in`);
+      expect(dryOut).not.toContain(`m13-del-${uniqueTag}@example.invalid`);
       const [{ c: preDelCount }] = await sql<{ c: number }[]>`
         SELECT COUNT(*)::int AS c FROM leads WHERE lead_id = ${targetLeadId}
       `;
@@ -658,7 +689,7 @@ if (SITE_ENV === "production") {
       ]) {
         await sql.unsafe(
           `INSERT INTO leads (lead_id, idempotency_key, name, email, what_to_change, last_meaningful_contact_at, created_at)
-           VALUES ('${spec.id}', '${crypto.randomUUID()}', 'Ret User', '${spec.id}@example.in', 'Retention check ${uniqueTag}', ${spec.contactSql}, ${spec.createdSql})`
+           VALUES ('${spec.id}', '${crypto.randomUUID()}', 'Ret User', '${spec.id}@example.invalid', 'Retention check ${uniqueTag}', ${spec.contactSql}, ${spec.createdSql})`
         );
         await sql`
           INSERT INTO lead_consent_events (event_id, lead_id, purpose_code, event_action, processing_basis_code, notice_version_id, occurred_at, source_channel, form_revision)
@@ -849,7 +880,7 @@ if (SITE_ENV === "production") {
           // 3. Conflict (shows retained typed content!), Rate-limited, Server error — all scrolled below menu bar & focused
           await fillActiveForm(page, {
             name: "Rohan Verma",
-            email: "rohan@verma-hardware.in",
+            email: "rohan@verma-hardware.invalid",
             company: "Verma Hardware",
             whatHappensToday: "Stock sheets sit across two shops.",
             whatToChange: "Sync stock and order updates automatically.",

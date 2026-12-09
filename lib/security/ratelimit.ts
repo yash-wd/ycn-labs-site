@@ -48,9 +48,14 @@ export function getUpstashRedis(): {
   isConfigured: boolean;
   configInvalid?: boolean;
 } {
+  const isProd = isProductionSiteEnv();
+  // S1: Outside production, never initialize or call Upstash (use in-memory rate limit only).
+  if (!isProd) {
+    return { redis: null, isConfigured: false };
+  }
+
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  const isProd = isProductionSiteEnv();
 
   if (!url || !token) {
     if (!warnedMissingRedis && process.env.NODE_ENV !== "production" && !isProd) {

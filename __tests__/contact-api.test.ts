@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import * as notices from "@/lib/contact/notices";
 import {
   FORM_NOTICE_V1,
   FORM_NOTICE_V1_TEXT,
@@ -44,6 +46,25 @@ const validSeededNotice = {
   supersededAt: null,
   ownerApprovedBy: "Seat #1 / Owner Draft Notice v1",
   ownerApprovedAt: new Date("2026-12-07T00:00:00Z"),
+};
+
+const VALID_PROD_NOTICE_SPEC: notices.EnquiryNoticeRecordSpec = {
+  versionId: "enquiry_v2_prod_stub",
+  noticeType: "enquiry",
+  scope: "production",
+  locale: "en-IN",
+  jurisdictionScope: "IN",
+  defaultEnquiryBasisCode: "voluntary_provision",
+  documentUrl: "/privacy",
+  draftLabel: "Version 2 · Production (unit stub)",
+  text: FORM_NOTICE_V1_TEXT,
+  sha256: crypto.createHash("sha256").update(FORM_NOTICE_V1_TEXT, "utf8").digest("hex"),
+};
+
+const VALID_PROD_DB_NOTICE = {
+  ...validSeededNotice,
+  noticeVersionId: VALID_PROD_NOTICE_SPEC.versionId,
+  environmentScope: "production",
 };
 
 function makeTx() {
@@ -172,6 +193,7 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     if (prevSiteEnv !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prevSiteEnv;
     else delete process.env.NEXT_PUBLIC_SITE_ENV;
     if (prevDbUrl !== undefined) process.env.DATABASE_URL = prevDbUrl;
@@ -182,9 +204,21 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
     else delete process.env.LEAD_DESTINATION_EMAIL;
   });
 
+  function enableProductionNoticeStub() {
+    process.env.NEXT_PUBLIC_SITE_ENV = "production";
+    vi.spyOn(notices, "getActiveEnquiryNotice").mockImplementation((env) =>
+      env === "production" ? VALID_PROD_NOTICE_SPEC : null
+    );
+    mockNoticeLookupFor.mockResolvedValue([VALID_PROD_DB_NOTICE]);
+    return {
+      ...validPayload,
+      privacyNoticeVersion: VALID_PROD_NOTICE_SPEC.versionId,
+    };
+  }
+
   const validPayload = {
     name: "Alex Morgan",
-    email: "alex@example.com",
+    email: "alex@example.invalid",
     company: "Morgan Consulting",
     projectType: "Build a software product (web application)",
     budget: "Not sure yet",
@@ -215,12 +249,42 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
     expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
-  // Scenario 1: valid lead stored + email attempted (under test + local DB)
-  it("Scenario 1: valid lead stored + email attempted returns 200", async () => {
-    const request = new Request("http://localhost:3000/api/contact", {
+  // R1 / D: Non-production never calls Resend even when RESEND_API_KEY is set, and records "skipped"
+  it("R1 / D: non-production ('test') with RESEND_API_KEY set skips Resend, records notificationStatus skipped, and keeps lead accepted", async () => {
+    process.env.NEXT_PUBLIC_SITE_ENV = "test";
+    process.env.RESEND_API_KEY = "re_stray_nonprod_key_must_not_send";
+    const request = new Request("http://127.0.0.1:3005/api/contact", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(validPayload),
+    });
+
+    const response = await POST(request);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.accepted).toBe(true);
+    expect(body.data.acknowledgementSent).toBe(false);
+    expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notificationStatus: "skipped",
+      })
+    );
+  });
+
+  // Scenario 1: valid lead stored + email attempted in production (stubbed prod notice + x-nf-client-connection-ip)
+  it("Scenario 1: valid lead stored + email attempted returns 200 (production)", async () => {
+    const prodPayload = enableProductionNoticeStub();
+    const request = new Request("https://ycnlabs.com/api/contact", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-nf-client-connection-ip": "198.51.100.10",
+      },
+      body: JSON.stringify(prodPayload),
     });
 
     const response = await POST(request);
@@ -239,14 +303,18 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
 
   // Scenario 2: DB down → 503
   it("Scenario 2: DB down returns honest 503 and no email attempted", async () => {
+    const prodPayload = enableProductionNoticeStub();
     mockLeadInsertReturning.mockImplementationOnce(() => {
       throw new Error("PostgreSQL connection timeout");
     });
 
-    const request = new Request("http://localhost:3000/api/contact", {
+    const request = new Request("https://ycnlabs.com/api/contact", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(validPayload),
+      headers: {
+        "Content-Type": "application/json",
+        "x-nf-client-connection-ip": "198.51.100.10",
+      },
+      body: JSON.stringify(prodPayload),
     });
 
     const response = await POST(request);
@@ -260,15 +328,19 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
 
   // Scenario 3: email fails after commit → 200 + lead kept + status failed
   it("Scenario 3: email fails after commit returns 200 with lead kept and notificationStatus failed", async () => {
+    const prodPayload = enableProductionNoticeStub();
     mockSendEmail.mockResolvedValue({
       data: null,
       error: { message: "Resend quota exceeded" },
     });
 
-    const request = new Request("http://localhost:3000/api/contact", {
+    const request = new Request("https://ycnlabs.com/api/contact", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(validPayload),
+      headers: {
+        "Content-Type": "application/json",
+        "x-nf-client-connection-ip": "198.51.100.10",
+      },
+      body: JSON.stringify(prodPayload),
     });
 
     const response = await POST(request);
@@ -290,18 +362,22 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
 
   // Scenario 4: same key twice → one row, same leadId, one email
   it("Scenario 4: same key twice results in one row, same leadId, and zero duplicate emails", async () => {
+    const prodPayload = enableProductionNoticeStub();
     const fixedIdempotencyKey = "22222222-2222-4222-8222-222222222222";
     const payload = {
-      ...validPayload,
+      ...prodPayload,
       idempotencyKey: fixedIdempotencyKey,
     };
 
     mockLeadInsertReturning.mockResolvedValueOnce([{ leadId: "lead_first_call" }]);
     mockClaimReturning.mockResolvedValueOnce([{ id: 10, leadId: "lead_first_call" }]);
 
-    const request1 = new Request("http://localhost:3000/api/contact", {
+    const request1 = new Request("https://ycnlabs.com/api/contact", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-nf-client-connection-ip": "198.51.100.10",
+      },
       body: JSON.stringify(payload),
     });
 
@@ -320,20 +396,23 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
     const expectedDigest = computePayloadDigestHmac(
       normalized,
       "synthetic-test-secret-at-least-32-chars",
-      "test"
+      "production"
     );
     mockReceiptLookupLimit.mockResolvedValueOnce([
       {
         id: 1,
         leadId: "lead_first_call",
-        environmentNamespace: "test",
+        environmentNamespace: "production",
         payloadDigest: expectedDigest,
       },
     ]);
 
-    const request2 = new Request("http://localhost:3000/api/contact", {
+    const request2 = new Request("https://ycnlabs.com/api/contact", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-nf-client-connection-ip": "198.51.100.10",
+      },
       body: JSON.stringify(payload),
     });
 

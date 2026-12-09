@@ -17,6 +17,7 @@ const cachedChromium =
 export default defineConfig({
   testDir: './e2e',
   testMatch: /m08-.*\.spec\.ts/,
+  globalSetup: './scripts/preflight-no-env.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,

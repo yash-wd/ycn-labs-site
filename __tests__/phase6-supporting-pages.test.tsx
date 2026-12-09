@@ -281,7 +281,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       // Verify both schemas validate free-text budget and default projectType
       const validated = contactSchema.parse({
         name: "Test Visitor",
-        email: "visitor@example.in",
+        email: "visitor@example.com",
         projectType: "Not sure yet — need guidance on the right digital format",
         budget: "₹50,000 – ₹1,50,000 / Flexible",
         timeline: "Flexible",
@@ -294,7 +294,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
 
       const splitValidated = enquirySubmissionSchema.parse({
         name: "Test Visitor",
-        email: "visitor@example.in",
+        email: "visitor@example.com",
         projectType: "Not sure yet — need guidance on the right digital format",
         budget: "₹50,000 – ₹1,50,000 / Flexible",
         timeline: "Flexible",

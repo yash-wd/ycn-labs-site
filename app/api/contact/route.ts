@@ -323,84 +323,95 @@ export async function POST(request: Request) {
       whatToChange: parsed.data.whatToChange.trim(),
     });
 
+    const isProductionEnv = process.env.NEXT_PUBLIC_SITE_ENV === "production";
     let acknowledgementSent = false;
-    let notificationStatus: "pending" | "sent" | "failed" = "pending";
+    let notificationStatus: "pending" | "sent" | "failed" | "skipped" = isProductionEnv
+      ? "pending"
+      : "skipped";
 
     try {
-      const resendApiKey = process.env.RESEND_API_KEY || "";
-
-      if (resendApiKey) {
-        const resend = new Resend(resendApiKey);
-        const fromEmail = resendApiKey.startsWith("re_")
-          ? "YCN Labs <leads@ycnlabs.com>"
-          : "onboarding@resend.dev";
-        const adminDestEmail =
-          process.env.LEAD_DESTINATION_EMAIL || "hello@ycnlabs.com";
-
+      if (!isProductionEnv) {
         try {
-          const ownerResult = await resend.emails.send({
-            from: fromEmail,
-            to: adminDestEmail,
-            subject: formattedNotification.subject,
-            text: formattedNotification.text,
-            html: formattedNotification.html,
-          });
+          await updateLeadNotificationStatus(leadId, "skipped");
+        } catch (statusErr) {
+          console.error("Failed to record skipped notification status", statusErr);
+        }
+      } else {
+        const resendApiKey = process.env.RESEND_API_KEY || "";
 
-          if (ownerResult.error) {
+        if (resendApiKey) {
+          const resend = new Resend(resendApiKey);
+          const fromEmail = resendApiKey.startsWith("re_")
+            ? "YCN Labs <leads@ycnlabs.com>"
+            : "onboarding@resend.dev";
+          const adminDestEmail =
+            process.env.LEAD_DESTINATION_EMAIL || "hello@ycnlabs.com";
+
+          try {
+            const ownerResult = await resend.emails.send({
+              from: fromEmail,
+              to: adminDestEmail,
+              subject: formattedNotification.subject,
+              text: formattedNotification.text,
+              html: formattedNotification.html,
+            });
+
+            if (ownerResult.error) {
+              notificationStatus = "failed";
+              const safeCategory = sanitizeNotificationError(ownerResult.error.message);
+              try {
+                await updateLeadNotificationStatus(leadId, "failed", safeCategory);
+              } catch (statusErr) {
+                console.error("Failed to update notification status", statusErr);
+              }
+              Sentry.captureException(new Error(`Resend notification failure: ${safeCategory}`), {
+                tags: { route: "/api/contact", stage: "owner_notification", category: safeCategory },
+                extra: { requestId, leadId },
+              });
+              console.error(
+                `🚨 [ALERT] Lead ${leadId} persisted but OWNER notification returned error (${safeCategory}). RequestID: ${requestId}`
+              );
+            } else {
+              notificationStatus = "sent";
+              try {
+                await updateLeadNotificationStatus(leadId, "sent");
+              } catch (statusErr) {
+                console.error("Failed to update notification status", statusErr);
+              }
+            }
+          } catch (ownerEmailError: unknown) {
             notificationStatus = "failed";
-            const safeCategory = sanitizeNotificationError(ownerResult.error.message);
+            const safeCategory = sanitizeNotificationError(ownerEmailError);
             try {
               await updateLeadNotificationStatus(leadId, "failed", safeCategory);
             } catch (statusErr) {
               console.error("Failed to update notification status", statusErr);
             }
-            Sentry.captureException(new Error(`Resend notification failure: ${safeCategory}`), {
+            Sentry.captureException(new Error(`Resend notification exception: ${safeCategory}`), {
               tags: { route: "/api/contact", stage: "owner_notification", category: safeCategory },
               extra: { requestId, leadId },
             });
             console.error(
-              `🚨 [ALERT] Lead ${leadId} persisted but OWNER notification returned error (${safeCategory}). RequestID: ${requestId}`
+              `🚨 [ALERT] Lead ${leadId} persisted but OWNER notification threw error (${safeCategory}). RequestID: ${requestId}`
             );
-          } else {
-            notificationStatus = "sent";
-            try {
-              await updateLeadNotificationStatus(leadId, "sent");
-            } catch (statusErr) {
-              console.error("Failed to update notification status", statusErr);
-            }
           }
-        } catch (ownerEmailError: unknown) {
-          notificationStatus = "failed";
-          const safeCategory = sanitizeNotificationError(ownerEmailError);
+
+          // Best-effort visitor acknowledgement: Seat #1 wording only, ZERO visitor-typed content
           try {
-            await updateLeadNotificationStatus(leadId, "failed", safeCategory);
-          } catch (statusErr) {
-            console.error("Failed to update notification status", statusErr);
-          }
-          Sentry.captureException(new Error(`Resend notification exception: ${safeCategory}`), {
-            tags: { route: "/api/contact", stage: "owner_notification", category: safeCategory },
-            extra: { requestId, leadId },
-          });
-          console.error(
-            `🚨 [ALERT] Lead ${leadId} persisted but OWNER notification threw error (${safeCategory}). RequestID: ${requestId}`
-          );
-        }
+            const ackResult = await resend.emails.send({
+              from: fromEmail,
+              to: normalizedEmail,
+              replyTo: "hello@ycnlabs.com",
+              subject: VISITOR_ACK_EMAIL.subject,
+              text: VISITOR_ACK_EMAIL.text,
+            });
 
-        // Best-effort visitor acknowledgement: Seat #1 wording only, ZERO visitor-typed content
-        try {
-          const ackResult = await resend.emails.send({
-            from: fromEmail,
-            to: normalizedEmail,
-            replyTo: "hello@ycnlabs.com",
-            subject: VISITOR_ACK_EMAIL.subject,
-            text: VISITOR_ACK_EMAIL.text,
-          });
-
-          if (!ackResult.error) {
-            acknowledgementSent = true;
+            if (!ackResult.error) {
+              acknowledgementSent = true;
+            }
+          } catch {
+            // Acknowledgement error is non-fatal
           }
-        } catch {
-          // Acknowledgement error is non-fatal
         }
       }
     } catch (postCommitError) {
