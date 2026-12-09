@@ -320,12 +320,56 @@ p {
 }
 
 /* M1: Pre-paint hero start states (only active when inline head script adds .ycn-motion-ready) */
+@keyframes ycnHeroWordIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ycnHeroSupportIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 html.ycn-motion-ready [data-motion-hero-h1] [data-motion-word] {
   transform: translateY(100%);
 }
 html.ycn-motion-ready [data-motion-hero-support] {
   opacity: 0;
   transform: translateY(16px);
+}
+
+/* M4 FIX (Home only): CSS-only keyframe hero reveal at first paint */
+html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-h1] [data-motion-word] {
+  animation: ycnHeroWordIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--word-index, 0) * 50ms);
+}
+html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
+  animation: ycnHeroSupportIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(250ms + var(--support-index, 0) * 80ms);
+}
+@media (max-width: 1023px) {
+  html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-h1] [data-motion-word] {
+    animation-duration: 0.6s;
+    animation-delay: calc(var(--word-index, 0) * 40ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-h1] [data-motion-word],
+  html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 .ycn-v1-card,
@@ -380,12 +424,56 @@ html.ycn-motion-ready [data-motion-hero-support] {
 
 @media (prefers-reduced-motion: reduce) {
   /* M1: Pre-paint hero start states (only active when inline head script adds .ycn-motion-ready) */
+@keyframes ycnHeroWordIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ycnHeroSupportIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 html.ycn-motion-ready [data-motion-hero-h1] [data-motion-word] {
   transform: translateY(100%);
 }
 html.ycn-motion-ready [data-motion-hero-support] {
   opacity: 0;
   transform: translateY(16px);
+}
+
+/* M4 FIX (Home only): CSS-only keyframe hero reveal at first paint */
+html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-h1] [data-motion-word] {
+  animation: ycnHeroWordIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--word-index, 0) * 50ms);
+}
+html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
+  animation: ycnHeroSupportIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(250ms + var(--support-index, 0) * 80ms);
+}
+@media (max-width: 1023px) {
+  html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-h1] [data-motion-word] {
+    animation-duration: 0.6s;
+    animation-delay: calc(var(--word-index, 0) * 40ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-h1] [data-motion-word],
+  html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 .ycn-v1-card,
