@@ -17,6 +17,7 @@ export function Footer() {
                   fill
                   sizes="144px"
                   className="object-contain block dark:hidden"
+                  style={{ objectPosition: "left center" }}
                 />
                 {/* White-letter logo on dark canvas */}
                 <Image
@@ -25,6 +26,7 @@ export function Footer() {
                   fill
                   sizes="144px"
                   className="object-contain hidden dark:block"
+                  style={{ objectPosition: "left center" }}
                 />
               </div>
             </Link>

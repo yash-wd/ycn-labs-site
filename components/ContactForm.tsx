@@ -512,7 +512,7 @@ export function ContactForm({
                 className={`min-h-[44px] flex items-center text-left p-3.5 rounded-xl border transition-all text-xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                   isSelected
                     ? "border-[var(--action-blue)] bg-[var(--action-blue)]/5 text-[var(--text-primary)] font-medium shadow-xs"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] ycn-chip-hover"
                 }`}
               >
                 <span>{goal.label}</span>
@@ -734,7 +734,11 @@ export function ContactForm({
           disabled={!isMounted || isSubmitting || isPreviewMode}
           aria-disabled={!isMounted || isSubmitting || isPreviewMode}
           title={isPreviewMode ? PREVIEW_ONLY_FORM_MESSAGE : undefined}
-          className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] cursor-pointer"
+          className={`w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] cursor-pointer ${
+            isSubmitting
+              ? "disabled:opacity-100 disabled:cursor-wait"
+              : "disabled:opacity-50 disabled:cursor-not-allowed"
+          }`}
         >
           {isSubmitting ? (
             <>

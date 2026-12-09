@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LegalStatusBadge } from "@/components/legal/LegalStatusBadge";
 
 export const metadata: Metadata = {
   title: "Terms of Service — YCN Labs",
@@ -161,13 +162,9 @@ export default function TermsPage() {
         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[var(--text-primary)] font-display">
           Terms of Service
         </h1>
-        <p
-          role="note"
-          data-testid="legal-draft-status"
-          className="inline-block px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] font-mono"
-        >
+        <LegalStatusBadge>
           Version 1 · Draft · Not yet in force
-        </p>
+        </LegalStatusBadge>
       </div>
 
       <div className="space-y-8 text-sm text-[var(--text-secondary)] leading-relaxed">
