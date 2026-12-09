@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LegalStatusBadge } from "@/components/legal/LegalStatusBadge";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — YCN Labs",
@@ -229,13 +230,9 @@ export default function PrivacyPage() {
         <h1 className="type-display-page text-[var(--text-primary)]">
           Privacy Policy
         </h1>
-        <p
-          role="note"
-          data-testid="legal-draft-status"
-          className="inline-block px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] type-mono"
-        >
+        <LegalStatusBadge>
           Version 2 · Final draft · Not yet in force
-        </p>
+        </LegalStatusBadge>
       </div>
 
       <div className="space-y-8 type-copy-body text-sm text-[var(--text-secondary)] leading-relaxed">

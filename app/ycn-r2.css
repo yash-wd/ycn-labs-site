@@ -78,7 +78,7 @@
 .ycnr-switch{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:6px 13px;margin:0 10px 12px;border-radius:14px;background:var(--r-section)}
 .ycnr-switch button{font:inherit;font-size:12px;font-weight:650;color:var(--r-secondary);border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 5px;min-height:41px;cursor:pointer;transition:background .22s,border-color .22s,color .22s}
 .ycnr-switch button[aria-pressed="true"]{background:var(--r-surface);color:var(--r-ink);border-color:var(--r-line);box-shadow:0 5px 12px -10px #0008}
-.ycnr-switch button:hover{color:var(--r-ink)}
+@media (hover: hover) and (pointer: fine){.ycnr-switch button:hover{color:var(--r-ink)}}
 .ycnr-scene-wrap{position:relative;padding:0 19px;min-height:308px;}
 .ycnr-scene{animation:ycnrSceneEnter .38s ease both}
 @keyframes ycnrSceneEnter{from{opacity:.55;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
