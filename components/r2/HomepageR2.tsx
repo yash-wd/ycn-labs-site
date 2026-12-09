@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import Link from "next/link";
+import { usePageMotion } from "@/lib/motion/use-page-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -475,8 +476,11 @@ export function RealisticAutomationDemo({ initialStep = 1 }: RealisticAutomation
 /* MAIN HOMEPAGE R2 COMPONENT                                                 */
 /* -------------------------------------------------------------------------- */
 export function HomepageR2() {
+  const motionRef = useRef<HTMLDivElement>(null);
+  usePageMotion(motionRef);
+
   return (
-    <div className="ycnr" data-ycn-prototype="R2">
+    <div ref={motionRef} className="ycnr" data-ycn-prototype="R2">
       {/* 1. HERO SECTION (Approved Two-Device Hero) */}
       <div id="hero-foundation-root">
         <HeroSection />
@@ -490,6 +494,7 @@ export function HomepageR2() {
         id="what-we-build"
         className="ycnr-section alt"
         aria-labelledby="ycnr-build-heading"
+        data-motion-section
       >
         <div className="ycnr-container">
           <div className="ycnr-split-head">
@@ -507,7 +512,7 @@ export function HomepageR2() {
             </p>
           </div>
           <div className="ycnr-offers">
-            <Link className="ycnr-offer" href="/contact">
+            <Link className="ycnr-offer" href="/contact" data-motion-card>
               <div className="ycnr-offer-top">
                 <span className="ycnr-offer-num">01 / BUSINESS WEBSITES</span>
                 <span className="ycnr-offer-icon" aria-hidden="true">
@@ -519,7 +524,7 @@ export function HomepageR2() {
                 A clear, fast website: what you offer, where you are, how to reach you.
               </p>
             </Link>
-            <Link className="ycnr-offer" href="/contact">
+            <Link className="ycnr-offer" href="/contact" data-motion-card>
               <div className="ycnr-offer-top">
                 <span className="ycnr-offer-num">02 / WEB APPLICATIONS</span>
                 <span className="ycnr-offer-icon" aria-hidden="true">
@@ -531,7 +536,7 @@ export function HomepageR2() {
                 Orders, bookings and requests on one screen, with a name against each.
               </p>
             </Link>
-            <Link className="ycnr-offer" href="/contact">
+            <Link className="ycnr-offer" href="/contact" data-motion-card>
               <div className="ycnr-offer-top">
                 <span className="ycnr-offer-num">03 / AUTOMATION</span>
                 <span className="ycnr-offer-icon" aria-hidden="true">
@@ -543,7 +548,7 @@ export function HomepageR2() {
                 When a form comes in, the sheet updates and the right person is told.
               </p>
             </Link>
-            <Link className="ycnr-offer" href="/contact">
+            <Link className="ycnr-offer" href="/contact" data-motion-card>
               <div className="ycnr-offer-top">
                 <span className="ycnr-offer-num">04 / CRM &amp; ADMIN</span>
                 <span className="ycnr-offer-icon" aria-hidden="true">
@@ -555,7 +560,7 @@ export function HomepageR2() {
                 Every enquiry in one list, with its status and who is handling it.
               </p>
             </Link>
-            <Link className="ycnr-offer" href="/contact">
+            <Link className="ycnr-offer" href="/contact" data-motion-card>
               <div className="ycnr-offer-top">
                 <span className="ycnr-offer-num">05 / ONLINE STORES</span>
                 <span className="ycnr-offer-icon" aria-hidden="true">
@@ -567,7 +572,7 @@ export function HomepageR2() {
                 Customers browse products, fill a cart and place an order.
               </p>
             </Link>
-            <Link className="ycnr-offer" href="/contact">
+            <Link className="ycnr-offer" href="/contact" data-motion-card>
               <div className="ycnr-offer-top">
                 <span className="ycnr-offer-num">06 / LEARNING PLATFORMS</span>
                 <span className="ycnr-offer-icon" aria-hidden="true">
@@ -592,6 +597,7 @@ export function HomepageR2() {
         className="ycnr-section"
         id="how-it-works"
         aria-labelledby="ycnr-process-heading"
+        data-motion-section
       >
         <div className="ycnr-container">
           <div className="ycnr-split-head">
@@ -643,6 +649,7 @@ export function HomepageR2() {
         className="ycnr-section ycnr-trust-section"
         id="why-ycn"
         aria-labelledby="ycnr-trust-heading"
+        data-motion-section
       >
         <div className="ycnr-container">
           <div className="ycnr-split-head">
@@ -671,7 +678,7 @@ export function HomepageR2() {
                 Understand the proposal, see what is being made, and know the next
                 step.
               </p>
-              <Link href="/about">
+              <Link href="/about" className="ycn-v3-link">
                 Meet the founder{" "}
                 <ArrowUpRight
                   size={14}
@@ -746,6 +753,7 @@ export function HomepageR2() {
         className="ycnr-final"
         id="start"
         aria-labelledby="ycnr-final-heading"
+        data-motion-section
       >
         <div className="ycnr-container">
           <div className="ycnr-final-box">
@@ -759,12 +767,12 @@ export function HomepageR2() {
               </p>
             </div>
             <div className="ycnr-final-actions">
-              <Link className="ycnr-cta ycnr-cta-primary" href="/contact">
+              <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/contact">
                 Start a Project{" "}
                 <ArrowUpRight
                   size={15}
                   strokeWidth={2.2}
-                  className="ycnr-cta-arrow"
+                  className="ycnr-cta-arrow ycn-v2-arrow"
                   aria-hidden="true"
                 />
               </Link>

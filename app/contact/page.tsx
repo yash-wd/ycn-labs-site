@@ -5,6 +5,7 @@ import {
   PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   resolveContactFormMode,
 } from "@/lib/contact/notices";
+import { MotionHeroWords, MotionPageScope } from "@/components/motion/MotionPrimitives";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
@@ -26,15 +27,19 @@ export default function ContactPage() {
   const formState = resolveContactFormMode();
   return (
     <div className={styles.pageWrap}>
-      <header className={styles.hero}>
-        <div className={styles.container}>
-          <p className={styles.eyebrow}>YCN LABS / CONTACT</p>
-          <h1>What&apos;s difficult in your business right now?</h1>
-          <p className={styles.heroLead}>
-            Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
-          </p>
-        </div>
-      </header>
+      <MotionPageScope>
+        <header className={styles.hero}>
+          <div className={styles.container}>
+            <p className={styles.eyebrow}>YCN LABS / CONTACT</p>
+            <h1 data-motion-hero-h1>
+              <MotionHeroWords text="What's difficult in your business right now?" />
+            </h1>
+            <p className={styles.heroLead}>
+              Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
+            </p>
+          </div>
+        </header>
+      </MotionPageScope>
 
       <div className={styles.container}>
         <div className={styles.contactGrid}>
