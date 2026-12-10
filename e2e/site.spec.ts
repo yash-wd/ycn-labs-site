@@ -332,13 +332,13 @@ test.describe("navigation and theme", () => {
     await ctx.close();
   });
 
-  test("phone menu opens as a sheet and links to Contact", async ({ browser }) => {
+  test("phone menu opens as a sheet and links to Start a Project", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/", { width: 375, height: 812 });
     await page.locator("#navbar-menu-capsule-button").click();
     const sheet = page.locator("#mobile-nav-sheet");
     await expect(sheet).toBeVisible();
-    await sheet.locator('a[href="/contact"]').first().click();
-    await expect(page).toHaveURL(/\/contact$/);
+    await sheet.locator('a[href="/start"]').first().click();
+    await expect(page).toHaveURL(/\/start$/);
     await ctx.close();
   });
 
@@ -1530,12 +1530,13 @@ test.describe("contact page (API mocked)", () => {
       requests.push({ method: req.method(), url: req.url() });
     });
 
-    const submitBtn = page.locator('form button[type="submit"]');
-    await expect(submitBtn).toBeDisabled();
+    const submitBtn = page.getByTestId("form-preload-button");
+    await expect(submitBtn).toHaveAttribute("aria-disabled", "true");
+    await expect(submitBtn).toHaveAttribute("type", "button");
 
-    // Verify form method is POST
+    // Verify form method is post
     const form = page.locator("form");
-    await expect(form).toHaveAttribute("method", "POST");
+    await expect(form).toHaveAttribute("method", "post");
 
     // Attempt interaction with disabled button (force click)
     await submitBtn.click({ force: true }).catch(() => {});
@@ -1587,11 +1588,11 @@ test.describe("contact page (API mocked)", () => {
   test("in production without configured Upstash/DB/IP, direct POST to /api/contact refuses fail-closed with HTTP 503", async ({ request }) => {
     const res = await request.post("/api/contact", {
       data: {
+        kind: "contact",
+        topic: "business_software",
+        message: "Centralize incoming requests in one workflow.",
         name: "Production Visitor",
         email: "visitor@example.invalid",
-        projectType: "Build a software product (web application)",
-        whatHappensToday: "Orders arrive via WhatsApp.",
-        whatToChange: "Centralize incoming requests in one workflow.",
         privacyNoticeVersion: "ycn-enquiry-notice-v2",
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
       },
@@ -1608,10 +1609,10 @@ test.describe("contact page (API mocked)", () => {
 
   test("in production, submitting /contact when /api/contact returns 503 shows the unavailable message and never a retry loop", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/contact");
+    await page.locator('label[for="topic-business_software"]').click();
+    await page.locator("#message").fill("Centralize incoming requests in one workflow.");
     await page.locator("#name").fill("Production Visitor");
     await page.locator("#email").fill("visitor@example.invalid");
-    await page.locator("#whatHappensToday").fill("Orders arrive via WhatsApp and spreadsheets.");
-    await page.locator("#whatToChange").fill("Centralize incoming requests in one workflow.");
 
     const responsePromise = page.waitForResponse(
       (res) => res.url().includes("/api/contact") && res.request().method() === "POST"
@@ -1626,6 +1627,35 @@ test.describe("contact page (API mocked)", () => {
       "Our enquiry form isn't available right now. Please contact us directly by email at hello@ycnlabs.com or on WhatsApp, and we'll reply as soon as we can."
     );
     await expect(alert).not.toContainText("press “Send my enquiry” again");
+    await ctx.close();
+  });
+
+  test("in production, submitting /start when /api/contact returns 503 shows Form not available + Copy my answers", async ({
+    browser,
+  }) => {
+    const { ctx, page } = await open(browser, "/start");
+    await page.locator('label[for="businessType-shop_retail"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="service-new_website"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="pages-two_to_five"]').click();
+    await page.locator('label[for="contentReadiness-partly_ready"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="budgetRange-15k_30k"]').click();
+    await page.locator('label[for="timeline-within_month"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator("#brief-name").fill("Production Brief Visitor");
+    await page.locator("#brief-email").fill("visitor@example.invalid");
+
+    const responsePromise = page.waitForResponse(
+      (res) => res.url().includes("/api/contact") && res.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Send my enquiry" }).click();
+    const apiRes = await responsePromise;
+    expect(apiRes.status()).toBe(503);
+
+    await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
+    await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
     await ctx.close();
   });
 });

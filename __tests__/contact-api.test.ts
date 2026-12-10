@@ -217,14 +217,11 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
   }
 
   const validPayload = {
+    kind: "contact",
+    topic: "business_software",
+    message: "We need a custom dispatch tool for our field engineers.",
     name: "Alex Morgan",
     email: "alex@example.invalid",
-    company: "Morgan Consulting",
-    projectType: "Build a software product (web application)",
-    budget: "Not sure yet",
-    timeline: "1 – 3 months",
-    whatHappensToday: "Orders are tracked across three spreadsheets.",
-    whatToChange: "We need a custom dispatch tool for our field engineers.",
     privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
     idempotencyKey: "11111111-1111-4111-8111-111111111111",
   };
@@ -434,10 +431,11 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
   // Scenario 5: invalid payload → 400
   it("Scenario 5: invalid payload returns 400 and rejects without DB insert", async () => {
     const invalidPayload = {
+      kind: "contact",
+      topic: "business_software",
+      message: "Short",
       name: "A",
       email: "not-an-email",
-      projectType: "Build a software product (web application)",
-      whatToChange: "Short",
       privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };

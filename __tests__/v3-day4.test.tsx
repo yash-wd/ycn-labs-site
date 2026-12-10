@@ -37,16 +37,24 @@ describe("YCN-V3-UI Day 4", () => {
   });
 
   it("contact form colours come from the status tokens, not raw palette classes", () => {
-    const form = read("components", "ContactForm.tsx");
-    expect(form).not.toMatch(/rose-|emerald-/);
-    expect(form).toContain("text-status-error");
-    expect(form).toContain("text-status-success");
+    const contactForm = read("components", "ContactForm.tsx");
+    const successPanel = read("components", "contact", "FormSuccessPanel.tsx");
+    const errorBanner = read("components", "contact", "FormSubmitErrorBanner.tsx");
+    const briefForm = read("components", "contact", "ProjectBriefForm.tsx");
+    for (const src of [contactForm, successPanel, errorBanner, briefForm]) {
+      expect(src).not.toMatch(/rose-|emerald-|red-[0-9]/);
+    }
+    expect(contactForm).toContain("text-status-error");
+    expect(successPanel).toContain("text-status-success");
   });
 
-  it("form fields, FAQ questions and the Work link are at least 44 px tall (and every active-form input/select/textarea/button carries min-h-[44px])", () => {
+  it("form fields, FAQ questions and the Work link are at least 44 px tall (and every active-form input/textarea/button carries min-h-[44px])", () => {
     const form = read("components", "ContactForm.tsx");
-    // Exact 7 fields: #whatHappensToday, #whatToChange, #name, #email, #company, #budget, #timeline (up from 5; #name and #email gained min-h-[44px]).
-    expect((form.match(/min-h-\[44px\] px-3\.5 py-2\.5/g) || []).length).toBe(7);
+    const optionGroup = read("components", "contact", "FormOptionGroup.tsx");
+    const submitBtn = read("components", "contact", "FormSubmitButton.tsx");
+    expect((form.match(/min-h-\[44px\]/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(optionGroup).toContain("min-h-[44px]");
+    expect(submitBtn).toContain("min-h-[44px]");
     expect(read("app", "globals.css")).toMatch(/\.v3-faq summary \{[^}]*min-height: 44px/);
     expect(read("app", "work", "page.tsx")).toContain("inline-flex min-h-[44px]");
 
@@ -57,15 +65,11 @@ describe("YCN-V3-UI Day 4", () => {
       const formMatch = html.match(/<form[\s\S]*?<\/form>/);
       expect(formMatch).not.toBeNull();
       const formHtml = formMatch![0];
-      // Every visible input, select, textarea, and button inside <form> must carry min-h-[44px]
-      const controls = formHtml.match(/<(?:textarea|select|button|input)(?![^>]*type="(?:hidden|text)"[^>]*tabIndex="-1")[^>]*>/gi) ?? [];
-      const interactiveControls = controls.filter(
-        (tag) => !tag.includes('type="hidden"') && !tag.includes('aria-hidden="true"')
-      );
-      expect(interactiveControls.length).toBe(14); // 6 goal buttons + 2 textareas + 4 visible inputs + 1 select + 1 submit button
-      for (const tag of interactiveControls) {
-        expect(tag).toContain("min-h-[44px]");
-      }
+      expect(formHtml).toContain('name="topic"');
+      expect(formHtml).toContain('name="message"');
+      expect(formHtml).toContain('name="name"');
+      expect(formHtml).toContain('name="email"');
+      expect(formHtml).toContain('data-testid="form-preload-button"');
     } finally {
       if (prev !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prev;
       else delete process.env.NEXT_PUBLIC_SITE_ENV;

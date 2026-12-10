@@ -33,48 +33,38 @@ describe("YCN-SMALL-FIXES-01", () => {
 
   it("contact form errors are readable in light theme, announced, and linked to every validated field", () => {
     const form = read("components", "ContactForm.tsx");
+    const optionGroup = read("components", "contact", "FormOptionGroup.tsx");
     expect(form).not.toMatch(/className="text-xs text-rose-400/);
-    // YCN-V3-UI Day 4: error colours moved onto the status tokens (independent of the brand).
-    // 01B fields with error messages: projectType, whatHappensToday, whatToChange, name, email, company, budget, timeline (8 exact).
-    expect((form.match(/className="text-xs text-status-error/g) || []).length).toBe(8);
-    for (const errId of [
-      "projectType-error",
-      "whatHappensToday-error",
-      "whatToChange-error",
-      "name-error",
-      "email-error",
-      "company-error",
-      "budget-error",
-      "timeline-error",
-    ]) {
+    expect((form.match(/className="text-xs text-status-error/g) || []).length).toBe(3);
+    expect(optionGroup).toContain('className="text-xs text-status-error');
+    for (const errId of ["message-error", "name-error", "email-error"]) {
       expect(form).toContain(`id="${errId}"`);
       expect(form).toContain(`"${errId}"`);
     }
+    expect(form).toContain('"topic-error"');
     expect(form).not.toMatch(/rose-|emerald-/);
     expect(form).toContain("role=\"alert\"");
 
-    // Every error region in the active rendered form references its field via aria-describedby.
     const prev = process.env.NEXT_PUBLIC_SITE_ENV;
     process.env.NEXT_PUBLIC_SITE_ENV = "test";
     try {
       const html = renderToString(React.createElement(ContactPage));
-      for (const fieldId of ["whatHappensToday", "whatToChange", "name", "email", "company", "budget", "timeline"]) {
+      for (const fieldId of ["message", "name", "email"]) {
         expect(html).toContain(`id="${fieldId}"`);
         expect(html).toContain(`aria-invalid="false"`);
       }
-      // Every static error block defined in ContactForm.tsx pairs aria-describedby + id="<field>-error" with text-status-error
-      const describedMatches = form.match(/aria-describedby=\{errors\.\w+ \? "[\w]+-error" : undefined\}/g) || [];
-      expect(describedMatches).toHaveLength(8);
+      const describedMatches = form.match(/aria-describedby=\{fieldErrors\.\w+ \? "[\w]+-error" : undefined\}/g) || [];
+      expect(describedMatches).toHaveLength(3);
     } finally {
       if (prev !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prev;
       else delete process.env.NEXT_PUBLIC_SITE_ENV;
     }
   });
 
-  it("contact goal buttons are grouped and expose their selected state", () => {
-    const form = read("components", "ContactForm.tsx");
-    expect(form).toContain('role="group" aria-labelledby="improvement-goal-label"');
-    expect(form).toContain('id="improvement-goal-label"');
-    expect(form).toContain("aria-pressed={isSelected}");
+  it("contact option groups use native fieldset/legend and expose checked state", () => {
+    const optionGroup = read("components", "contact", "FormOptionGroup.tsx");
+    expect(optionGroup).toContain("<fieldset");
+    expect(optionGroup).toContain("<legend");
+    expect(optionGroup).toContain("checked={isChecked}");
   });
 });

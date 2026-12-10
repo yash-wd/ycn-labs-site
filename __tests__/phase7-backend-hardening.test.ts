@@ -260,15 +260,11 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
   }
 
   const validEnquiry = {
+    kind: "contact" as const,
+    topic: "business_software" as const,
+    message: "Our warehouse dispatch tracking requires a bespoke tool.",
     name: "Sarah Jenkins",
     email: "sarah@acme-logistics.invalid",
-    company: "Acme Logistics",
-    projectType: "Reduce repetitive work (Business systems & automation)",
-    budget: "Not sure yet",
-    timeline: "1 – 3 months",
-    preferredContactMethod: "Email",
-    whatHappensToday: "Drivers call the office for every update.",
-    whatToChange: "Our warehouse dispatch tracking requires a bespoke mobile tool.",
     privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
     idempotencyKey: "55555555-5555-4555-8555-555555555555",
   };
@@ -312,13 +308,13 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
     });
 
-    it("rejects whitespace-only whatToChange (< 10 chars after trimming)", async () => {
+    it("rejects whitespace-only message (< 10 chars after trimming)", async () => {
       const req = new Request("http://localhost:3000/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...validEnquiry,
-          whatToChange: "          ",
+          message: "          ",
         }),
       });
 
@@ -359,7 +355,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
         },
         body: JSON.stringify({
           ...validEnquiry,
-          whatToChange: largeMessage,
+          message: largeMessage,
         }),
       });
 
@@ -635,6 +631,56 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockSendEmail.mock.calls[0][0].text).toContain("Legacy enquiry message preserved intact.");
     });
 
+    it("E6 (C6): retryLeadNotification delivers contact and brief leads cleanly (production)", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      mockLimit.mockResolvedValueOnce([
+        {
+          id: 45,
+          leadId: "lead_contact_retry",
+          enquiryKind: "contact",
+          topic: "website_project",
+          message: "Need a 5-page site for my shop.",
+          name: "Asha Rao",
+          email: "asha@example.invalid",
+          notificationStatus: "failed",
+          notificationAttempts: 1,
+          createdAt: new Date(),
+        },
+      ]);
+      mockSendEmail.mockResolvedValueOnce({ data: { id: "resend_contact_ok" }, error: null });
+      const contactRes = await retryLeadNotification("lead_contact_retry");
+      expect(contactRes.success).toBe(true);
+      expect(mockSendEmail.mock.calls[0][0].subject).toBe("[RETRY] New enquiry — Contact — lead_contact_retry");
+      expect(mockSendEmail.mock.calls[0][0].text).toContain("Topic: Website project");
+
+      mockLimit.mockResolvedValueOnce([
+        {
+          id: 46,
+          leadId: "lead_brief_retry",
+          enquiryKind: "brief",
+          businessType: "shop_retail",
+          service: "new_website",
+          goals: ["more_enquiries"],
+          features: ["contact_form"],
+          pages: "two_to_five",
+          contentReadiness: "partly_ready",
+          budgetRange: "15k_30k",
+          timeline: "within_month",
+          note: "Photos ready.",
+          name: "Ravi Kumar",
+          email: "ravi@example.invalid",
+          notificationStatus: "failed",
+          notificationAttempts: 0,
+          createdAt: new Date(),
+        },
+      ]);
+      mockSendEmail.mockResolvedValueOnce({ data: { id: "resend_brief_ok" }, error: null });
+      const briefRes = await retryLeadNotification("lead_brief_retry");
+      expect(briefRes.success).toBe(true);
+      expect(mockSendEmail.mock.calls[1][0].subject).toBe("[RETRY] New enquiry — Project brief — lead_brief_retry");
+      expect(mockSendEmail.mock.calls[1][0].text).toContain("Business type: Shop or retail");
+    });
+
     it("retryLeadNotification avoids resending if lead was already sent (production)", async () => {
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
       const testLead = {
@@ -815,8 +861,7 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
 
       expect(loggedJson).not.toContain(validEnquiry.email);
       expect(loggedJson).not.toContain(validEnquiry.name);
-      expect(loggedJson).not.toContain(validEnquiry.whatHappensToday);
-      expect(loggedJson).not.toContain(validEnquiry.whatToChange);
+      expect(loggedJson).not.toContain(validEnquiry.message);
 
       consoleSpy.mockRestore();
     });

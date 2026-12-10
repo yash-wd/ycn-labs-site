@@ -313,18 +313,32 @@ export async function POST(request: Request) {
 
     // 9. Post-Commit Notifications (isolated from durable acceptance; once per accepted lead)
     const normalizedEmail = parsed.data.email.trim().toLowerCase();
-    const formattedNotification = formatOperatorLeadNotification({
-      leadId,
-      name: parsed.data.name.trim(),
-      email: normalizedEmail,
-      company: parsed.data.company?.trim() || null,
-      preferredContactMethod: parsed.data.preferredContactMethod?.trim() || null,
-      projectType: parsed.data.projectType.trim(),
-      budget: parsed.data.budget?.trim() || null,
-      timeline: parsed.data.timeline?.trim() || null,
-      whatHappensToday: parsed.data.whatHappensToday?.trim() || null,
-      whatToChange: parsed.data.whatToChange.trim(),
-    });
+    const formattedNotification = formatOperatorLeadNotification(
+      parsed.data.kind === "contact"
+        ? {
+            leadId,
+            enquiryKind: "contact",
+            name: parsed.data.name.trim(),
+            email: normalizedEmail,
+            topic: parsed.data.topic,
+            message: parsed.data.message.trim(),
+          }
+        : {
+            leadId,
+            enquiryKind: "brief",
+            name: parsed.data.name.trim(),
+            email: normalizedEmail,
+            businessType: parsed.data.businessType,
+            service: parsed.data.service,
+            goals: parsed.data.goals,
+            features: parsed.data.features,
+            pages: parsed.data.pages,
+            contentReadiness: parsed.data.contentReadiness,
+            budgetRange: parsed.data.budgetRange,
+            timeline: parsed.data.timeline,
+            note: parsed.data.note?.trim() || null,
+          }
+    );
 
     const isProductionEnv = process.env.NEXT_PUBLIC_SITE_ENV === "production";
     let acknowledgementSent = false;

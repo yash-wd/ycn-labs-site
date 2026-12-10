@@ -73,10 +73,57 @@ When a visitor requests deletion of their enquiry via `privacy@ycnlabs.com` (ver
 
 ---
 
-## 5. Pre-0004 Schema Default Verification (Read-Only)
+## 5. Pre-0004 Schema Default Verification & `0005` Migration Notes
 
 Run before executing `0004_notice_scope.sql` or checking any configured PostgreSQL database:
 ```bash
 DATABASE_URL="postgres://..." pnpm run check-notice-scope-default
 ```
 Runs inside a `BEGIN READ ONLY` transaction and exits `0` only if `privacy_notice_versions.environment_scope` defaults to `'nonproduction'` and the `environment_scope` `CHECK` constraint is present.
+
+**`0005_two_forms_and_brief.sql` Legacy Row Constraint Note (`#5 N1`):**  
+Migration `0005` validates `char_length(email) <= 254` against existing rows (legacy schema allowed `255`). A legacy row with a 255-character email would abort `0005` safely via transaction rollback without partial changes.
+
+---
+
+## 6. Data-Subject Export ("What We Hold") Query (`#5 M3`)
+
+When a visitor requests a copy of their enquiry data via `privacy@ycnlabs.com`, run the read-only export query below (replace `<email>` with normalized lowercase email) so both Quick Contact, Project Brief, and legacy columns are included:
+```sql
+SELECT
+  l.lead_id,
+  l.enquiry_kind,
+  l.name,
+  l.email,
+  l.company,
+  l.preferred_contact_method,
+  l.topic,
+  l.message,
+  l.business_type,
+  l.service,
+  l.goals,
+  l.features,
+  l.pages,
+  l.content_readiness,
+  l.budget_range,
+  l.timeline,
+  l.note,
+  l.project_type,
+  l.budget,
+  l.what_happens_today,
+  l.what_to_change,
+  l.status,
+  l.notification_status,
+  l.created_at,
+  l.updated_at,
+  e.event_id,
+  e.purpose_code,
+  e.event_action,
+  e.processing_basis_code,
+  e.notice_version_id,
+  e.occurred_at
+FROM leads l
+LEFT JOIN lead_consent_events e ON e.lead_id = l.lead_id
+WHERE lower(l.email) = lower('<email>')
+ORDER BY l.created_at ASC, e.occurred_at ASC;
+```

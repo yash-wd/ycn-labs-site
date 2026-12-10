@@ -10,7 +10,6 @@ import {
   leadSubmissionClaims,
 } from "@/lib/db/schema";
 import {
-  composeLegacyEnquiryMessage,
   enquirySubmissionSchema,
   type EnquirySubmissionData,
 } from "@/lib/validation/contact";
@@ -59,16 +58,20 @@ export interface PrivacyNoticeRecord {
 }
 
 export interface NormalizedEnquiryPayload {
+  enquiryKind: "contact" | "brief";
   name: string;
   email: string;
-  company: string | null;
-  projectType: string;
-  budget: string | null;
+  topic: string | null;
+  message: string | null;
+  businessType: string | null;
+  service: string | null;
+  goals: string[] | null;
+  features: string[] | null;
+  pages: string | null;
+  contentReadiness: string | null;
+  budgetRange: string | null;
   timeline: string | null;
-  preferredContactMethod: string | null;
-  whatHappensToday: string | null;
-  whatToChange: string;
-  composedMessage: string;
+  note: string | null;
   privacyNoticeVersion: string;
   productUpdatesOffered: boolean;
   productUpdatesOptIn: boolean;
@@ -147,24 +150,10 @@ export function computeNoticeContentSha256(content: string): string {
 export function normalizeEnquirySubmission(
   data: EnquirySubmissionData
 ): NormalizedEnquiryPayload {
-  const whatHappensToday = data.whatHappensToday?.trim() || null;
-  const whatToChange = data.whatToChange.trim();
   const productUpdatesOffered = Boolean(data.productUpdatesOffered);
-
-  return {
+  const common = {
     name: data.name.trim(),
     email: data.email.trim().toLowerCase(),
-    company: data.company?.trim() || null,
-    projectType: data.projectType.trim(),
-    budget: data.budget?.trim() || null,
-    timeline: data.timeline?.trim() || null,
-    preferredContactMethod: data.preferredContactMethod?.trim() || null,
-    whatHappensToday,
-    whatToChange,
-    composedMessage: composeLegacyEnquiryMessage({
-      whatHappensToday,
-      whatToChange,
-    }),
     privacyNoticeVersion: data.privacyNoticeVersion.trim(),
     productUpdatesOffered,
     productUpdatesOptIn: productUpdatesOffered
@@ -174,6 +163,40 @@ export function normalizeEnquirySubmission(
       ? data.productUpdatesNoticeVersion?.trim() || null
       : null,
     idempotencyKey: data.idempotencyKey.trim(),
+  };
+
+  if (data.kind === "contact") {
+    return {
+      enquiryKind: "contact",
+      ...common,
+      topic: data.topic,
+      message: data.message.trim(),
+      businessType: null,
+      service: null,
+      goals: null,
+      features: null,
+      pages: null,
+      contentReadiness: null,
+      budgetRange: null,
+      timeline: null,
+      note: null,
+    };
+  }
+
+  return {
+    enquiryKind: "brief",
+    ...common,
+    topic: null,
+    message: null,
+    businessType: data.businessType,
+    service: data.service,
+    goals: [...data.goals].sort(),
+    features: [...data.features].sort(),
+    pages: data.pages,
+    contentReadiness: data.contentReadiness,
+    budgetRange: data.budgetRange,
+    timeline: data.timeline,
+    note: data.note?.trim() || null,
   };
 }
 
@@ -211,15 +234,20 @@ function buildCanonicalSubmissionIdentity(
 ): string {
   return JSON.stringify({
     ns: environmentNamespace,
+    enquiryKind: normalized.enquiryKind,
     name: normalized.name,
     email: normalized.email,
-    company: normalized.company ?? "",
-    projectType: normalized.projectType,
-    budget: normalized.budget ?? "",
+    topic: normalized.topic ?? "",
+    message: normalized.message ?? "",
+    businessType: normalized.businessType ?? "",
+    service: normalized.service ?? "",
+    goals: normalized.goals ? [...normalized.goals].sort() : [],
+    features: normalized.features ? [...normalized.features].sort() : [],
+    pages: normalized.pages ?? "",
+    contentReadiness: normalized.contentReadiness ?? "",
+    budgetRange: normalized.budgetRange ?? "",
     timeline: normalized.timeline ?? "",
-    preferredContactMethod: normalized.preferredContactMethod ?? "",
-    whatHappensToday: normalized.whatHappensToday ?? "",
-    whatToChange: normalized.whatToChange,
+    note: normalized.note ?? "",
     privacyNoticeVersion: normalized.privacyNoticeVersion,
     productUpdatesOffered: normalized.productUpdatesOffered,
     productUpdatesOptIn: normalized.productUpdatesOptIn,
@@ -869,16 +897,20 @@ export async function acceptEnquiryInTransaction(
         .values({
           leadId: nextLeadId,
           idempotencyKey: normalized.idempotencyKey,
+          enquiryKind: normalized.enquiryKind,
           name: normalized.name,
           email: normalized.email,
-          company: normalized.company,
-          projectType: normalized.projectType,
-          budget: normalized.budget,
+          topic: normalized.topic,
+          message: normalized.message,
+          businessType: normalized.businessType,
+          service: normalized.service,
+          goals: normalized.goals,
+          features: normalized.features,
+          pages: normalized.pages,
+          contentReadiness: normalized.contentReadiness,
+          budgetRange: normalized.budgetRange,
           timeline: normalized.timeline,
-          preferredContactMethod: normalized.preferredContactMethod,
-          whatHappensToday: normalized.whatHappensToday,
-          whatToChange: normalized.whatToChange,
-          message: normalized.composedMessage,
+          note: normalized.note,
           status: "accepted",
           notificationStatus: "pending",
           notificationAttempts: 0,

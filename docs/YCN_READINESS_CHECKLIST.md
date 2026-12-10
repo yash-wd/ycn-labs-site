@@ -4,7 +4,7 @@
 **Effective Date:** 2026-10-17  
 **Controlling Authority:** Standing Owner Directive (Owner alone authorizes; AI seats advise and review)  
 **Total Checkpoints:** 143 Discrete Verification Items (`CHK-001` through `CHK-143`)  
-**Current Recorded Status (8 Dec 2026 — Post-PR #60–#62 Sync on `main` `d86110998e7e4245048aaae5a3bd839478d0f02e`):**
+**Current Recorded Status (9 Dec 2026 — `m14-forms-01` `[LOCAL-WIP]` off `main` `8e5ab556dfcfdb08d60cbdaf23f155da4c5ffc99`; checklist counts remain at 83/143 pending PR merge & M14/M15 gates):**
 - **Major Milestones (`v1.1` Fixed Baseline):** `10 / 15` (`66.7%` — `M01`–`M10` accepted; `M11`–`M15` `[PENDING]`).
 - **Reconciled Checklist Coverage:** `83 / 143` (`58.0%`, up from `51 / 143` = `35.7%`): **`61` verified one-time checkpoints (`42.7%`)** + **`22` codified recurring operating rules (`15.4%`)** reported separately so governance rules are never conflated with product completion.
 - **Proposed Obsolete / Superseded (Pending Explicit Owner Ratification):** `11 / 143` (`7.7%` — `1` obsolete + `10` superseded, kept unchecked `[ ]` pending Owner PR ratification; excluding those `11` retired items gives `83 / 132 = 62.9%` active coverage subject to Owner ratification).

@@ -50,8 +50,8 @@ describe("YCN-FULL-V1-M14-POLISH-01", () => {
     const ratio = contrastRatio(onPrimary!, brand700!);
     expect(ratio).toBeGreaterThanOrEqual(4.5);
 
-    const formSrc = fs.readFileSync(path.join(ROOT, "components/ContactForm.tsx"), "utf8");
-    expect(formSrc).toContain('isSubmitting\n              ? "disabled:opacity-100 disabled:cursor-wait"');
+    const btnSrc = fs.readFileSync(path.join(ROOT, "components/contact/FormSubmitButton.tsx"), "utf8");
+    expect(btnSrc).toContain("disabled:opacity-100 disabled:cursor-wait");
   });
 
   it("P4: Chip hover rules are gated by @media (hover: hover) and (pointer: fine)", () => {
@@ -61,7 +61,7 @@ describe("YCN-FULL-V1-M14-POLISH-01", () => {
     const r2Css = fs.readFileSync(path.join(ROOT, "app/ycn-r2.css"), "utf8");
     expect(r2Css).toMatch(/@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)\s*\{\s*\.ycnr-switch button:hover/);
 
-    const formSrc = fs.readFileSync(path.join(ROOT, "components/ContactForm.tsx"), "utf8");
-    expect(formSrc).toContain("ycn-chip-hover");
+    const optionGroupSrc = fs.readFileSync(path.join(ROOT, "components/contact/FormOptionGroup.tsx"), "utf8");
+    expect(optionGroupSrc).toContain("ycn-chip-hover");
   });
 });

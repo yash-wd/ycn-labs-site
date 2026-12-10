@@ -69,7 +69,10 @@ import ContactPage from "@/app/contact/page";
 import PrivacyPage, { metadata as privacyMetadata } from "@/app/privacy/page";
 import TermsPage, { metadata as termsMetadata } from "@/app/terms/page";
 import { Footer } from "@/components/Footer";
-import { IMPROVEMENT_GOALS } from "@/components/ContactForm";
+import {
+  CONTACT_TOPIC_OPTIONS,
+  BRIEF_SERVICE_OPTIONS,
+} from "@/lib/contact/forms-spec";
 import {
   computeNoticeContentSha256,
   verifyImmutableNoticeRecord,
@@ -246,7 +249,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
 
     process.env.NEXT_PUBLIC_SITE_ENV = "production";
     const prodHtml = renderToString(React.createElement(ContactPage));
-    expect(prodHtml).toContain("Send my enquiry");
+    expect(prodHtml).toContain("Loading…");
     expect(prodHtml).toContain('href="/privacy"');
     process.env.NEXT_PUBLIC_SITE_ENV = "staging";
     const stagingHtml = renderToString(React.createElement(ContactPage));
@@ -329,11 +332,11 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     }
 
     const basePayload = {
+      kind: "contact" as const,
+      topic: "website_project" as const,
+      message: "Track every enquiry cleanly.",
       name: "Asha Rao",
       email: "asha@example.invalid",
-      projectType: "Not sure yet — need guidance on the right digital format",
-      whatHappensToday: "WhatsApp enquiries get lost.",
-      whatToChange: "Track every enquiry cleanly.",
       privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };
@@ -457,28 +460,33 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(() => getRateLimitSecret()).toThrow(/at least 16/);
   });
 
-  it("B07 & Q1: enforces server field bounds and preserves exact Q1 labels and stored values", () => {
-    expect(IMPROVEMENT_GOALS).toEqual([
-      { id: "get-found", label: "Get found", value: "Help customers find my business (Websites & presence)" },
-      { id: "enquiries-bookings", label: "Enquiries/bookings/orders", value: "Make enquiries, bookings or orders easier (Customer journeys)" },
-      { id: "manual-work", label: "Less manual work", value: "Reduce repetitive work (Business systems & automation)" },
-      { id: "build-product", label: "Build a product", value: "Build a software product (web application)" },
-      { id: "something-else", label: "Something else", value: "Custom software / Specific operational system" },
-      { id: "not-sure", label: "Not sure", value: "Not sure yet — need guidance on the right digital format" },
+  it("B07 & Q1: enforces server field bounds and preserves exact topic/service allowlists", () => {
+    expect(CONTACT_TOPIC_OPTIONS.map((o) => o.code)).toEqual([
+      "website_project",
+      "business_software",
+      "general_question",
+      "something_else",
+    ]);
+    expect(BRIEF_SERVICE_OPTIONS.map((o) => o.code)).toEqual([
+      "new_website",
+      "website_redesign",
+      "business_software",
+      "website_and_software",
+      "not_sure",
     ]);
 
-    const base = {
+    const baseContact = {
+      kind: "contact" as const,
+      topic: "website_project" as const,
+      message: "1234567890", // exactly 10 chars (valid)
       name: "Asha Rao",
       email: "asha@example.invalid",
-      projectType: IMPROVEMENT_GOALS[5].value,
-      whatToChange: "1234567890", // exactly 10 chars (valid)
       privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };
-    expect(enquirySubmissionSchema.safeParse(base).success).toBe(true);
-    expect(enquirySubmissionSchema.safeParse({ ...base, whatToChange: "123456789" }).success).toBe(false);
-    expect(enquirySubmissionSchema.safeParse({ ...base, whatToChange: "a".repeat(2501) }).success).toBe(false);
-    expect(enquirySubmissionSchema.safeParse({ ...base, whatHappensToday: "b".repeat(2501) }).success).toBe(false);
+    expect(enquirySubmissionSchema.safeParse(baseContact).success).toBe(true);
+    expect(enquirySubmissionSchema.safeParse({ ...baseContact, message: "123456789" }).success).toBe(false);
+    expect(enquirySubmissionSchema.safeParse({ ...baseContact, message: "a".repeat(1001) }).success).toBe(false);
   });
 
   it("B01 & Amendment 8 §3 (R2 production send verification): visitor acknowledgement contains zero visitor text, sends once, and never fails accepted enquiry", async () => {
@@ -570,14 +578,18 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
           "x-nf-client-connection-ip": "203.0.113.55",
         },
         body: JSON.stringify({
+          kind: "brief",
+          businessType: "shop_retail",
+          service: "new_website",
+          goals: ["more_enquiries"],
+          features: ["contact_form"],
+          pages: "two_to_five",
+          contentReadiness: "partly_ready",
+          budgetRange: "15k_30k",
+          timeline: "one_two_months",
           name: sentinelName,
           email: "visitor@example.invalid",
-          company: sentinelCompany,
-          projectType: IMPROVEMENT_GOALS[5].value,
-          budget: "UNIQUE_BUDGET_SENTINEL",
-          timeline: "Flexible",
-          whatHappensToday: sentinelToday,
-          whatToChange: sentinelChange,
+          note: sentinelChange,
           privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
           idempotencyKey: "66666666-6666-4666-8666-666666666666",
         }),
@@ -591,8 +603,9 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(mockSendEmail).toHaveBeenCalledTimes(2);
 
     const ownerMail = mockSendEmail.mock.calls[0][0];
-    expect(ownerMail.text).toContain(sentinelToday);
     expect(ownerMail.text).toContain(sentinelChange);
+    expect(ownerMail.text).toContain("Shop or retail");
+    expect(ownerMail.text).toContain("New website");
 
     const ackMail = mockSendEmail.mock.calls[1][0];
     expect(ackMail.replyTo).toBe("hello@ycnlabs.com");
@@ -601,10 +614,10 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(ackCombined).not.toContain(sentinelCompany);
     expect(ackCombined).not.toContain(sentinelToday);
     expect(ackCombined).not.toContain(sentinelChange);
-    expect(ackCombined).not.toContain("UNIQUE_BUDGET_SENTINEL");
-    expect(ackCombined).not.toContain("Flexible");
+    expect(ackCombined).not.toContain("15k_30k");
+    expect(ackCombined).not.toContain("one_two_months");
 
-    // Notification + retry formatter includes split answers cleanly
+    // Notification + retry formatter includes legacy split answers cleanly
     const formatted = formatOperatorLeadNotification({
       leadId: "lead_1",
       name: "Asha",
@@ -622,7 +635,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
         name: "Asha",
         email: "asha@example.invalid",
         company: null,
-        projectType: IMPROVEMENT_GOALS[0].value,
+        projectType: "Legacy project type",
         budget: null,
         timeline: null,
         preferredContactMethod: null,
@@ -698,11 +711,11 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          kind: "contact",
+          topic: "website_project",
+          message: "One inbox cleanly.",
           name: "Asha Rao",
           email: "asha@example.invalid",
-          projectType: IMPROVEMENT_GOALS[5].value,
-          whatHappensToday: "Orders via chat.",
-          whatToChange: "One inbox cleanly.",
           privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
           idempotencyKey: "77777777-7777-4777-8777-777777777777",
         }),

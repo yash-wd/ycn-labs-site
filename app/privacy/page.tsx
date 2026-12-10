@@ -39,15 +39,30 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
     blocks: [
       {
         kind: "p",
-        text: "When you send an enquiry through our form, we collect:",
+        text: "You can contact us through two forms on this website. In this policy, we call what you send through either form your enquiry.",
+      },
+      {
+        kind: "p",
+        text: "When you use our contact form, we collect:",
       },
       {
         kind: "ul",
         items: [
           "your name and email address;",
-          "your business name, if you give it;",
-          "what happens in your business today, and what you would like to change;",
-          "the type of project and, if you choose to give them, an approximate budget and timeline.",
+          "the topic you choose;",
+          "your message.",
+        ],
+      },
+      {
+        kind: "p",
+        text: "When you send a project brief, we collect:",
+      },
+      {
+        kind: "ul",
+        items: [
+          "your name and email address;",
+          "your answers about your type of business, the service, goals and features you are interested in, the number of pages, how ready your content is, your budget range and your timeline;",
+          "any note you add.",
         ],
       },
       {
@@ -84,7 +99,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
         items: [
           "read and reply to it;",
           "prepare a quote or proposal if you ask for one;",
-          "protect the form from spam and abuse;",
+          "protect the forms from spam and abuse;",
           "keep a record of what you sent and which notice you saw, so we can show how we handled your information.",
         ],
       },
@@ -95,7 +110,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
     ],
   },
   {
-    heading: "4. Protecting the form from abuse",
+    heading: "4. Protecting the forms from abuse",
     blocks: [
       {
         kind: "p",
@@ -117,7 +132,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
       {
         kind: "ul",
         items: [
-          "Netlify: hosts this website, processes the form and keeps standard request logs.",
+          "Netlify: hosts this website, processes the forms and keeps standard request logs.",
           "Neon: our database, which stores your enquiry.",
           "Upstash: rate limiting. It receives only one-way codes, never the content of your enquiry.",
           "Resend: sends us a notification of your enquiry and tries to send you a short confirmation. If that email fails, your enquiry is still saved.",
@@ -127,7 +142,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
       },
       {
         kind: "p",
-        text: "Some of this processing happens outside India. The form, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.",
+        text: "Some of this processing happens outside India. The forms, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.",
       },
       {
         kind: "p",

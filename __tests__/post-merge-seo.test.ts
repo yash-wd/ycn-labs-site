@@ -106,6 +106,7 @@ describe("Post-Merge SEO: robots.ts & sitemap.ts fail-safe behavior", () => {
         "https://ycnlabs.com/engineering",
         "https://ycnlabs.com/about",
         "https://ycnlabs.com/contact",
+        "https://ycnlabs.com/start",
         "https://ycnlabs.com/credits",
         "https://ycnlabs.com/privacy",
         "https://ycnlabs.com/terms",

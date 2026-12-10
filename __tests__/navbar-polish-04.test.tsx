@@ -183,7 +183,7 @@ describe("POLISH-NAV-04: Owner-Reported Defects & Polish Suite", () => {
     it("places canonical Start a Project CTA inside the opened mobile menu (< 1024px)", () => {
       expect(headerSource).toContain('id="mobile-menu-cta-button"');
       expect(headerSource).toContain("Start a Project");
-      expect(headerSource).toContain('href="/contact"');
+      expect(headerSource).toContain('href="/start"');
     });
 
     it("preserves min 44px tap target on the mobile menu CTA button", () => {

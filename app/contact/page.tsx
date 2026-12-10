@@ -1,11 +1,12 @@
+import Link from "next/link";
 import type { Metadata } from "next";
-import { Phone, MessageCircle, Mail, FileCheck } from "lucide-react";
+import { Phone, MessageCircle, Mail, FileCheck, ArrowRight } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
+import { DIRECT_CHANNELS } from "@/lib/contact/channels";
 import {
   PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   resolveContactFormMode,
 } from "@/lib/contact/notices";
-import { MotionHeroWords, MotionPageScope } from "@/components/motion/MotionPrimitives";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
@@ -17,29 +18,25 @@ export const metadata: Metadata = {
   },
 };
 
-const CHANNELS = [
-  { icon: Phone, label: "Call directly", value: "+91 83412 26694", href: "tel:+918341226694" },
-  { icon: MessageCircle, label: "WhatsApp", value: "Chat on WhatsApp", href: "https://wa.me/918500098868", external: true },
-  { icon: Mail, label: "Email", value: "hello@ycnlabs.com", href: "mailto:hello@ycnlabs.com" },
-];
+const CHANNEL_ICONS = {
+  call: Phone,
+  whatsapp: MessageCircle,
+  email: Mail,
+} as const;
 
 export default function ContactPage() {
   const formState = resolveContactFormMode();
   return (
     <div className={styles.pageWrap}>
-      <MotionPageScope>
-        <header className={styles.hero}>
-          <div className={styles.container}>
-            <p className={styles.eyebrow}>YCN LABS / CONTACT</p>
-            <h1 data-motion-hero-h1>
-              <MotionHeroWords text="What's difficult in your business right now?" />
-            </h1>
-            <p className={styles.heroLead}>
-              Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
-            </p>
-          </div>
-        </header>
-      </MotionPageScope>
+      <header className={styles.hero}>
+        <div className={styles.container}>
+          <p className={styles.eyebrow}>YCN LABS / CONTACT</p>
+          <h1>What&apos;s difficult in your business right now?</h1>
+          <p className={styles.heroLead}>
+            Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
+          </p>
+        </div>
+      </header>
 
       <div className={styles.container}>
         <div className={styles.contactGrid}>
@@ -68,8 +65,10 @@ export default function ContactPage() {
                 Prefer to talk directly?
               </h2>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "10px" }}>
-                {CHANNELS.map(({ icon: Icon, label, value, href, external }) => (
-                  <li key={label}>
+                {DIRECT_CHANNELS.map(({ kind, label, value, href, external }) => {
+                  const Icon = CHANNEL_ICONS[kind];
+                  return (
+                    <li key={label}>
                     <a
                       href={href}
                       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
@@ -93,11 +92,42 @@ export default function ContactPage() {
                       </div>
                     </a>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "16px" }}>
                 Based in Hyderabad, India, working with businesses across India.
               </p>
+            </section>
+
+            <section
+              aria-labelledby="start-project-card-heading"
+              data-testid="contact-start-brief-card"
+              style={{
+                marginTop: "24px",
+                padding: "20px",
+                borderRadius: "16px",
+                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-surface)",
+              }}
+            >
+              <h2
+                id="start-project-card-heading"
+                style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.15rem", margin: "0 0 8px" }}
+              >
+                Planning a project?
+              </h2>
+              <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", margin: "0 0 14px", lineHeight: 1.55 }}>
+                Answer a few quick questions, mostly by tapping, so we understand what you need before we reply.
+              </p>
+              <Link
+                href="/start"
+                data-testid="contact-to-start-link"
+                className="inline-flex items-center gap-2 font-semibold text-sm text-[var(--action-blue)] hover:underline min-h-[44px] py-2"
+              >
+                <span>Start a project brief</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </section>
           </div>
 
@@ -112,11 +142,6 @@ export default function ContactPage() {
           >
             <div style={{ marginBottom: "16px" }}>
               <span className={styles.eyebrow}>ENQUIRY FORM</span>
-              {formState.mode !== "production_unavailable" && (
-                <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
-                  For example: enquiries come on WhatsApp and nobody knows who replied.
-                </p>
-              )}
             </div>
             {formState.mode === "production_unavailable" ? (
               <div

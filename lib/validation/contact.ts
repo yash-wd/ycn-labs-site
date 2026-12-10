@@ -1,140 +1,133 @@
 import { z } from "zod";
+import {
+  BRIEF_BUDGET_CODES,
+  BRIEF_BUSINESS_TYPE_CODES,
+  BRIEF_CONTENT_READINESS_CODES,
+  BRIEF_FEATURE_CODES,
+  BRIEF_GOAL_CODES,
+  BRIEF_PAGES_CODES,
+  BRIEF_SERVICE_CODES,
+  BRIEF_TIMELINE_CODES,
+  CONTACT_TOPIC_CODES,
+  FORMS_COPY,
+} from "../contact/forms-spec";
 
-export const TIMELINE_OPTIONS = [
-  "ASAP (within 1 month)",
-  "1 – 3 months",
-  "3 – 6 months",
-  "Flexible",
-  "Not sure yet",
-] as const;
+const CONTROL_CHARS_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 
-export const PROJECT_TYPES = [
-  "Website or digital presence",
-  "Web application or workflow tool",
-  "Business system or integration",
-  "Software product or platform",
-  "General consultation or other",
-] as const;
+function noControlChars(label: string) {
+  return z
+    .string()
+    .refine((val) => !CONTROL_CHARS_RE.test(val), {
+      message: `${label} contains invalid control characters`,
+    });
+}
 
-export const contactSchema = z.object({
-  name: z
-    .string()
+function uniqueAllowlistedArray<T extends [string, ...string[]]>(
+  codes: T,
+  maxLen: number,
+  label: string
+) {
+  return z
+    .array(z.enum(codes))
+    .max(maxLen, `${label} has too many selections`)
+    .refine((arr) => new Set(arr).size === arr.length, {
+      message: `${label} contains duplicate selections`,
+    })
+    .default([]);
+}
+
+const commonMetaFields = {
+  name: noControlChars("Name")
     .trim()
-    .min(2, "Please enter your name")
-    .max(100, "Name must be less than 100 characters"),
-  email: z
-    .string()
+    .min(2, FORMS_COPY.nameError)
+    .max(100, "Name must be 100 characters or fewer"),
+  email: noControlChars("Email")
     .trim()
-    .email("Enter a full email address, like name@company.com")
-    .max(255, "Email must be less than 255 characters"),
-  company: z
-    .string()
-    .trim()
-    .max(100, "Company name must be less than 100 characters")
-    .optional()
-    .or(z.literal("")),
-  projectType: z.string().trim().min(1, "Please select a project type"),
-  budget: z.string().trim().optional().or(z.literal("")),
-  timeline: z.string().trim().optional().or(z.literal("")),
-  preferredContactMethod: z
-    .string()
-    .trim()
-    .max(50, "Preferred contact method must be less than 50 characters")
-    .optional()
-    .or(z.literal("")),
-  message: z
-    .string()
-    .trim()
-    .min(10, "Message must be at least 10 characters")
-    .max(5000, "Message must be less than 5000 characters"),
-  idempotencyKey: z.string().uuid().optional(),
+    .max(254, "Email must be 254 characters or fewer")
+    .email(FORMS_COPY.emailError),
   honeypot: z.string().max(0, "Bot detected").optional().or(z.literal("")),
-});
+};
 
-export type ContactFormData = z.infer<typeof contactSchema>;
+const commonSubmissionMeta = {
+  privacyNoticeVersion: noControlChars("Privacy notice version")
+    .trim()
+    .min(1, "Privacy notice version is required")
+    .max(100, "Privacy notice version must be 100 characters or fewer"),
+  productUpdatesOffered: z.boolean().default(false),
+  productUpdatesOptIn: z.boolean().default(false),
+  productUpdatesNoticeVersion: z
+    .string()
+    .trim()
+    .min(1, "Product updates notice version cannot be empty")
+    .max(100, "Product updates notice version must be 100 characters or fewer")
+    .optional(),
+  idempotencyKey: z.string().uuid("Valid idempotency key is required"),
+};
 
-export const contactFormUiSchema = z
+export const quickContactUiSchema = z
   .object({
-    name: z
-      .string()
+    kind: z.literal("contact").default("contact"),
+    topic: z.enum(CONTACT_TOPIC_CODES, {
+      error: FORMS_COPY.contact.topicError,
+    }),
+    message: noControlChars("Message")
       .trim()
-      .min(2, "Please enter your name")
-      .max(100, "Name must be less than 100 characters"),
-    email: z
-      .string()
-      .trim()
-      .email("Enter a full email address, like name@company.com")
-      .max(255, "Email must be less than 255 characters"),
-    company: z
-      .string()
-      .trim()
-      .max(100, "Company name must be less than 100 characters")
-      .optional()
-      .or(z.literal("")),
-    projectType: z
-      .string()
-      .trim()
-      .min(1, "Please select a project type")
-      .max(200, "Project type must be less than 200 characters"),
-    budget: z
-      .string()
-      .trim()
-      .max(120, "Budget must be less than 120 characters")
-      .optional()
-      .or(z.literal("")),
-    timeline: z
-      .string()
-      .trim()
-      .max(100, "Timeline must be less than 100 characters")
-      .optional()
-      .or(z.literal("")),
-    whatHappensToday: z
-      .string()
-      .trim()
-      .max(2500, "Please keep 'What happens today?' under 2500 characters")
-      .optional()
-      .or(z.literal("")),
-    whatToChange: z
-      .string()
-      .trim()
-      .min(10, "Please describe what you would like to change (at least 10 characters)")
-      .max(2500, "Please keep 'What would you like to change?' under 2500 characters"),
-    honeypot: z.string().max(0, "Bot detected").optional().or(z.literal("")),
+      .min(1, FORMS_COPY.contact.messageMissingError)
+      .min(10, FORMS_COPY.contact.messageShortError)
+      .max(1000, FORMS_COPY.contact.messageLongError),
+    ...commonMetaFields,
   })
   .strict();
 
-export type ContactFormUiData = z.infer<typeof contactFormUiSchema>;
+export type QuickContactUiData = z.infer<typeof quickContactUiSchema>;
 
-/**
- * Full V1 enquiry submission DTO (YCN-FULL-V1-ENQUIRY-01A).
- * Separates "What happens today?" (optional) from "What would you like to change?" (required),
- * requires an immutable privacy notice version reference, and keeps optional product-updates
- * permission OFF by default. Strict object parsing blocks forged basis/event fields.
- */
-export const enquirySubmissionSchema = contactFormUiSchema
-  .extend({
-    preferredContactMethod: z
-      .string()
+export const projectBriefUiSchema = z
+  .object({
+    kind: z.literal("brief").default("brief"),
+    businessType: z.enum(BRIEF_BUSINESS_TYPE_CODES, {
+      error: FORMS_COPY.brief.businessError,
+    }),
+    service: z.enum(BRIEF_SERVICE_CODES, {
+      error: FORMS_COPY.brief.serviceError,
+    }),
+    goals: uniqueAllowlistedArray(BRIEF_GOAL_CODES, 7, "Goals"),
+    features: uniqueAllowlistedArray(BRIEF_FEATURE_CODES, 8, "Features"),
+    pages: z.enum(BRIEF_PAGES_CODES, {
+      error: FORMS_COPY.brief.pagesError,
+    }),
+    contentReadiness: z.enum(BRIEF_CONTENT_READINESS_CODES, {
+      error: FORMS_COPY.brief.contentError,
+    }),
+    budgetRange: z.enum(BRIEF_BUDGET_CODES, {
+      error: FORMS_COPY.brief.budgetError,
+    }),
+    timeline: z.enum(BRIEF_TIMELINE_CODES, {
+      error: FORMS_COPY.brief.timelineError,
+    }),
+    note: noControlChars("Note")
       .trim()
-      .max(50, "Preferred contact method must be less than 50 characters")
+      .max(1000, FORMS_COPY.brief.noteLongError)
       .optional()
       .or(z.literal("")),
-    privacyNoticeVersion: z
-      .string()
-      .trim()
-      .min(1, "Privacy notice version is required")
-      .max(100, "Privacy notice version must be less than 100 characters"),
-    productUpdatesOffered: z.boolean().default(false),
-    productUpdatesOptIn: z.boolean().default(false),
-    productUpdatesNoticeVersion: z
-      .string()
-      .trim()
-      .min(1, "Product updates notice version cannot be empty")
-      .max(100, "Product updates notice version must be less than 100 characters")
-      .optional(),
-    idempotencyKey: z.string().uuid("Valid idempotency key is required"),
+    ...commonMetaFields,
   })
-  .strict()
+  .strict();
+
+export type ProjectBriefUiData = z.infer<typeof projectBriefUiSchema>;
+
+export const contactEnquirySubmissionSchema = quickContactUiSchema
+  .extend(commonSubmissionMeta)
+  .strict();
+
+export const briefEnquirySubmissionSchema = projectBriefUiSchema
+  .extend(commonSubmissionMeta)
+  .strict();
+
+export const enquirySubmissionSchema = z
+  .discriminatedUnion("kind", [
+    contactEnquirySubmissionSchema,
+    briefEnquirySubmissionSchema,
+  ])
   .superRefine((data, ctx) => {
     if (data.productUpdatesOptIn && !data.productUpdatesOffered) {
       ctx.addIssue({
@@ -160,17 +153,3 @@ export const enquirySubmissionSchema = contactFormUiSchema
   });
 
 export type EnquirySubmissionData = z.infer<typeof enquirySubmissionSchema>;
-
-export function composeLegacyEnquiryMessage(input: {
-  whatHappensToday?: string | null;
-  whatToChange?: string | null;
-}): string {
-  const today = input.whatHappensToday?.trim() || "";
-  const change = input.whatToChange?.trim() || "";
-  return [
-    today ? `What happens today:\n${today}` : "",
-    change ? `What we want to change:\n${change}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}

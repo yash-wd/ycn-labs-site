@@ -117,14 +117,11 @@ import { POST } from "@/app/api/contact/route";
 
 function createValidRequest(): Request {
   const payload = {
+    kind: "contact",
+    topic: "business_software",
+    message: "Automated portal for order follow-up.",
     name: "Test Customer",
     email: "customer@example.com",
-    company: "Test Co",
-    projectType: "Build a software product (web application)",
-    budget: "Not sure yet",
-    timeline: "Not sure yet",
-    whatHappensToday: "Manual orders.",
-    whatToChange: "Automated portal for order follow-up.",
     privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
     honeypot: "",
     idempotencyKey: "123e4567-e89b-12d3-a456-426614174000",
@@ -416,7 +413,8 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       delete process.env.NEXT_PUBLIC_SITE_ENV;
       const html = renderToString(React.createElement(ContactPage));
       expect(html).toContain("Preview only. Enquiries are switched off here, so nothing will be sent.");
-      expect(html).toContain('disabled=""');
+      expect(html).toContain('aria-disabled="true"');
+      expect(html).toContain("Loading…");
 
       expect(mockLeadInsertReturning).not.toHaveBeenCalled();
       expect(mockCheckRateLimit).not.toHaveBeenCalled();
@@ -433,11 +431,10 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
         const html = renderToString(React.createElement(ContactPage));
         expect(html).toContain("Preview only. Enquiries are switched off here, so nothing will be sent.");
         expect(html).toContain('href="/privacy"');
-        expect(html).toContain('disabled=""');
         expect(html).toContain('aria-disabled="true"');
-        expect(html).toContain("Send my enquiry");
-        expect(html).toContain('method="POST"');
-        expect(html).toContain('action="#"');
+        expect(html).toContain('type="button"');
+        expect(html).toContain("Loading…");
+        expect(html).toContain('method="post"');
       }
     });
 
@@ -448,11 +445,10 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       const html = renderToString(React.createElement(ContactPage));
       expect(html).not.toContain("Preview only. Enquiries are switched off here");
       expect(html).toContain('href="/privacy"');
-      expect(html).toContain('disabled=""');
       expect(html).toContain('aria-disabled="true"');
-      expect(html).toContain("Send my enquiry");
-      expect(html).toContain('method="POST"');
-      expect(html).toContain('action="#"');
+      expect(html).toContain('type="button"');
+      expect(html).toContain("Loading…");
+      expect(html).toContain('method="post"');
     });
 
     it("in production mode without an active production notice: replaces form with 3B message, omits form/POST, and API refuses with 503", async () => {
@@ -485,7 +481,7 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
       const html = renderToString(React.createElement(ContactPage));
       expect(html).toContain("<form");
-      expect(html).toContain("Send my enquiry");
+      expect(html).toContain("Loading…");
       expect(html).toContain('href="/privacy"');
     });
   });
