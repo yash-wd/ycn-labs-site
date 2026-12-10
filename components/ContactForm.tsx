@@ -18,6 +18,7 @@ import {
 } from "@/lib/contact/notices";
 import { FormOptionGroup } from "./contact/FormOptionGroup";
 import { FormSubmitButton } from "./contact/FormSubmitButton";
+import { ShortFormPrivacyNotice } from "./contact/ShortFormPrivacyNotice";
 
 export function generateUUID(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -505,7 +506,7 @@ export function ContactForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label htmlFor="name" className="block text-[13px] font-semibold text-[var(--text-primary)] font-sans mb-1.5">
-            Your Name *
+            Your name
           </label>
           <input
             id="name"
@@ -530,7 +531,7 @@ export function ContactForm({
         </div>
         <div>
           <label htmlFor="email" className="block text-[13px] font-semibold text-[var(--text-primary)] font-sans mb-1.5">
-            Email Address *
+            Email address
           </label>
           <input
             id="email"
@@ -557,20 +558,7 @@ export function ContactForm({
 
       {/* Privacy Notice + Submit */}
       <div className="space-y-4 pt-2 border-t border-[var(--border-subtle)]">
-        <p
-          id="enquiry-privacy-notice"
-          data-testid="contact-form-notice"
-          className="text-xs text-[var(--text-secondary)] leading-relaxed"
-        >
-          We use these details to reply to your enquiry and, if you ask, to prepare a quote. Our{" "}
-          <Link
-            href="/privacy"
-            className="underline text-[var(--link-text)] hover:text-[var(--action-blue)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-xs"
-          >
-            Privacy Policy
-          </Link>{" "}
-          explains who helps us process them, how long we keep them and your rights. Please don&apos;t include passwords, payment details or other sensitive information.
-        </p>
+        <ShortFormPrivacyNotice />
 
         <FormSubmitButton
           isMounted={isMounted}

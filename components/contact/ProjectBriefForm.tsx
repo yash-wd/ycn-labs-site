@@ -27,6 +27,7 @@ import {
 import { evaluateContactResponse, generateUUID } from "@/components/ContactForm";
 import { FormOptionGroup } from "./FormOptionGroup";
 import { FormSubmitButton } from "./FormSubmitButton";
+import { ShortFormPrivacyNotice } from "./ShortFormPrivacyNotice";
 
 const TOTAL_STEPS = 5;
 
@@ -390,16 +391,18 @@ export function ProjectBriefForm({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKeyRef.current,
         },
         body: JSON.stringify({
           ...parsed.data,
-          noticeVersion: noticeVersion ?? FORM_NOTICE_V1_VERSION_ID,
+          privacyNoticeVersion: noticeVersion ?? FORM_NOTICE_V1_VERSION_ID,
+          idempotencyKey: idempotencyKeyRef.current,
         }),
       });
 
       const data = await response.json().catch(() => null);
-      const isProduction = mode === "active";
+      const isProduction =
+        process.env.NEXT_PUBLIC_SITE_ENV === "production" ||
+        noticeVersion === FORM_NOTICE_V2_VERSION_ID;
 
       if (response.status === 409) {
         rotateKeyOnNextSubmitRef.current = true;
@@ -487,7 +490,6 @@ export function ProjectBriefForm({
     }
   };
 
-  const useV2NoticeText = noticeVersion === FORM_NOTICE_V2_VERSION_ID;
   const stepErrorEntries = Object.entries(stepErrors).filter(([, msg]) => Boolean(msg));
 
   if (submitSuccess) {
@@ -530,21 +532,16 @@ export function ProjectBriefForm({
       className="space-y-6 max-w-[640px]"
       noValidate
     >
-      {/* Progress indicator (#4 §3): visible text + 5-segment decorative bar */}
-      <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--text-secondary)]">
-          Step {step} of {TOTAL_STEPS}
-        </p>
-        <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((idx) => (
-            <div
-              key={idx}
-              className={`h-1.5 rounded-full ${
-                idx <= step ? "bg-[var(--action-blue)]" : "bg-[var(--border-subtle)]"
-              }`}
-            />
-          ))}
-        </div>
+      {/* Progress indicator (#4 §3, #4 N17): decorative 5-segment bar; step count shown once in h2 */}
+      <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((idx) => (
+          <div
+            key={idx}
+            className={`h-1.5 rounded-full ${
+              idx <= step ? "bg-[var(--action-blue)]" : "bg-[var(--border-subtle)]"
+            }`}
+          />
+        ))}
       </div>
 
       <h2
@@ -761,7 +758,7 @@ export function ProjectBriefForm({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="brief-name" className="block text-sm font-medium text-[var(--text-primary)]">
-                Your name <span className="text-[var(--action-blue)]">*</span>
+                Your name
               </label>
               <input
                 id="brief-name"
@@ -790,7 +787,7 @@ export function ProjectBriefForm({
 
             <div className="space-y-1.5">
               <label htmlFor="brief-email" className="block text-sm font-medium text-[var(--text-primary)]">
-                Email address <span className="text-[var(--action-blue)]">*</span>
+                Email address
               </label>
               <input
                 id="brief-email"
@@ -874,30 +871,30 @@ export function ProjectBriefForm({
             </div>
 
             <dl className="divide-y divide-[var(--border-subtle)] text-sm">
-              <div className="py-3 flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
+              <div className="py-3 flex flex-col min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between gap-2 min-[480px]:gap-4">
+                <div className="space-y-0.5 min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Business
                   </dt>
-                  <dd className="text-[var(--text-primary)]">
+                  <dd className="text-[var(--text-primary)] break-words">
                     {optionLabel(BRIEF_BUSINESS_TYPE_OPTIONS, brief.businessType)}
                   </dd>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigateToStep(1, { fromReview: true })}
-                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] px-2 shrink-0"
+                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] min-[480px]:px-2 text-left min-[480px]:text-right shrink-0"
                 >
                   {FORMS_COPY.brief.changeButtons[0]}
                 </button>
               </div>
 
-              <div className="py-3 flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
+              <div className="py-3 flex flex-col min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between gap-2 min-[480px]:gap-4">
+                <div className="space-y-0.5 min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Service and goals
                   </dt>
-                  <dd className="text-[var(--text-primary)]">
+                  <dd className="text-[var(--text-primary)] break-words">
                     {optionLabel(BRIEF_SERVICE_OPTIONS, brief.service)}
                     {brief.goals.length > 0 && (
                       <span className="block text-xs text-[var(--text-secondary)] mt-0.5">
@@ -909,18 +906,18 @@ export function ProjectBriefForm({
                 <button
                   type="button"
                   onClick={() => navigateToStep(2, { fromReview: true })}
-                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] px-2 shrink-0"
+                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] min-[480px]:px-2 text-left min-[480px]:text-right shrink-0"
                 >
                   {FORMS_COPY.brief.changeButtons[1]}
                 </button>
               </div>
 
-              <div className="py-3 flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
+              <div className="py-3 flex flex-col min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between gap-2 min-[480px]:gap-4">
+                <div className="space-y-0.5 min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Features and content
                   </dt>
-                  <dd className="text-[var(--text-primary)]">
+                  <dd className="text-[var(--text-primary)] break-words">
                     <span>
                       {optionLabel(BRIEF_PAGES_OPTIONS, brief.pages)} ·{" "}
                       {optionLabel(BRIEF_CONTENT_READINESS_OPTIONS, brief.contentReadiness)}
@@ -935,18 +932,18 @@ export function ProjectBriefForm({
                 <button
                   type="button"
                   onClick={() => navigateToStep(3, { fromReview: true })}
-                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] px-2 shrink-0"
+                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] min-[480px]:px-2 text-left min-[480px]:text-right shrink-0"
                 >
                   {FORMS_COPY.brief.changeButtons[2]}
                 </button>
               </div>
 
-              <div className="py-3 flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
+              <div className="py-3 flex flex-col min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between gap-2 min-[480px]:gap-4">
+                <div className="space-y-0.5 min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Budget and timing
                   </dt>
-                  <dd className="text-[var(--text-primary)]">
+                  <dd className="text-[var(--text-primary)] break-words">
                     {optionLabel(BRIEF_BUDGET_OPTIONS, brief.budgetRange)} ·{" "}
                     {optionLabel(BRIEF_TIMELINE_OPTIONS, brief.timeline)}
                   </dd>
@@ -954,18 +951,18 @@ export function ProjectBriefForm({
                 <button
                   type="button"
                   onClick={() => navigateToStep(4, { fromReview: true })}
-                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] px-2 shrink-0"
+                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] min-[480px]:px-2 text-left min-[480px]:text-right shrink-0"
                 >
                   {FORMS_COPY.brief.changeButtons[3]}
                 </button>
               </div>
 
-              <div className="py-3 flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
+              <div className="py-3 flex flex-col min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between gap-2 min-[480px]:gap-4">
+                <div className="space-y-0.5 min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Your details
                   </dt>
-                  <dd className="text-[var(--text-primary)]">
+                  <dd className="text-[var(--text-primary)] break-words">
                     <span>{brief.name.trim() || "—"} · {brief.email.trim() || "—"}</span>
                     {brief.note.trim() && (
                       <span className="block text-xs text-[var(--text-secondary)] mt-0.5">
@@ -977,7 +974,7 @@ export function ProjectBriefForm({
                 <button
                   type="button"
                   onClick={() => focusFieldBelowHeader(document.getElementById("brief-name"))}
-                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] px-2 shrink-0"
+                  className="text-xs font-semibold text-[var(--action-blue)] hover:underline min-h-[44px] min-[480px]:px-2 text-left min-[480px]:text-right shrink-0"
                 >
                   {FORMS_COPY.brief.changeButtons[4]}
                 </button>
@@ -1007,24 +1004,8 @@ export function ProjectBriefForm({
             </div>
           )}
 
-          {/* Approved Short Form Notice directly above Send (#1 F3, #4 §7) */}
-          <p data-testid="form-privacy-notice" className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            {useV2NoticeText ? (
-              <>
-                We use what you send only to read and reply to your enquiry, prepare a quote if you ask for one, and keep a record of what was sent. It is stored in our database and sent to our business mailbox.{" "}
-                <Link href="/privacy" className="underline text-[var(--action-blue)] hover:opacity-80">
-                  Privacy Policy
-                </Link>
-              </>
-            ) : (
-              <>
-                We use these details only to respond to your enquiry.{" "}
-                <Link href="/privacy" className="underline text-[var(--action-blue)] hover:opacity-80">
-                  Privacy Policy
-                </Link>
-              </>
-            )}
-          </p>
+          {/* Approved Short Form Notice directly above Send (#5 M1, #4 B3) */}
+          <ShortFormPrivacyNotice id="brief-privacy-notice" testId="form-privacy-notice" />
         </div>
       )}
 

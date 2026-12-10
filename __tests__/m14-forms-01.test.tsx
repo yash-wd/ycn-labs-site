@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import React from "react";
 import { renderToString } from "react-dom/server";
 import ContactPage from "@/app/contact/page";
 import StartProjectPage from "@/app/start/page";
@@ -205,9 +204,121 @@ describe("YCN-FULL-V1-M14-FORMS-01 + Amendment 1", () => {
       const contactHtml = renderToString(await ContactPage());
       expect(contactHtml).toContain("Planning a project?");
       expect(contactHtml).toContain('href="/start"');
+
+      // F1/B1: exact shared channel hrefs on both /contact and /start, zero unapproved +91 96765 65439
+      for (const pageHtml of [html, contactHtml]) {
+        expect(pageHtml).toContain('href="tel:+918341226694"');
+        expect(pageHtml).toContain('href="https://wa.me/918500098868"');
+        expect(pageHtml).toContain('href="mailto:hello@ycnlabs.com"');
+        expect(pageHtml).not.toContain("96765");
+      }
+      // M1/B3: shared short notice on /contact and in ProjectBriefForm Step 5 via ShortFormPrivacyNotice
+      expect(contactHtml).toContain(
+        "We use these details to reply to your enquiry and, if you ask, to prepare a quote."
+      );
+      expect(contactHtml).toContain(
+        "Please don&#x27;t include passwords, payment details or other sensitive information."
+      );
+      expect(read("components", "contact", "ProjectBriefForm.tsx")).toContain("<ShortFormPrivacyNotice");
+      expect(read("components", "ContactForm.tsx")).toContain("<ShortFormPrivacyNotice");
+
+      // C4 + N17: removed old /contact italic example and duplicate Step X of 5 kicker
+      expect(contactHtml).not.toContain("For example: enquiries come on WhatsApp");
+      expect(html).not.toContain(">Step 1 of 5</p>");
     } finally {
       if (prev !== undefined) process.env.NEXT_PUBLIC_SITE_ENV = prev;
       else delete process.env.NEXT_PUBLIC_SITE_ENV;
     }
+  });
+
+  it("E5 (C4): rejects unknown codes, duplicate array items, >7 goals, >8 features, note >1000, control chars, and cross-kind fields", () => {
+    const baseContact = {
+      kind: "contact" as const,
+      topic: "website_project" as const,
+      message: "Need a clean business site.",
+      name: "Asha Rao",
+      email: "asha@example.invalid",
+      privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
+      idempotencyKey: "11111111-1111-4111-8111-111111111111",
+    };
+    const baseBrief = {
+      kind: "brief" as const,
+      businessType: "shop_retail" as const,
+      service: "new_website" as const,
+      goals: ["more_enquiries"] as const,
+      features: ["contact_form"] as const,
+      pages: "two_to_five" as const,
+      contentReadiness: "partly_ready" as const,
+      budgetRange: "15k_30k" as const,
+      timeline: "within_month" as const,
+      name: "Asha Rao",
+      email: "asha@example.invalid",
+      privacyNoticeVersion: FORM_NOTICE_V1_VERSION_ID,
+      idempotencyKey: "22222222-2222-4222-8222-222222222222",
+    };
+
+    // Unknown codes
+    expect(enquirySubmissionSchema.safeParse({ ...baseContact, topic: "unknown_topic" }).success).toBe(false);
+    expect(enquirySubmissionSchema.safeParse({ ...baseBrief, businessType: "unknown_biz" }).success).toBe(false);
+    expect(enquirySubmissionSchema.safeParse({ ...baseBrief, service: "unknown_svc" }).success).toBe(false);
+
+    // Duplicate array items
+    expect(
+      enquirySubmissionSchema.safeParse({ ...baseBrief, goals: ["more_enquiries", "more_enquiries"] }).success
+    ).toBe(false);
+    expect(
+      enquirySubmissionSchema.safeParse({ ...baseBrief, features: ["contact_form", "contact_form"] }).success
+    ).toBe(false);
+
+    // Exceeding array caps (>7 goals, >8 features)
+    expect(
+      enquirySubmissionSchema.safeParse({
+        ...baseBrief,
+        goals: [
+          "more_enquiries",
+          "look_trustworthy",
+          "take_bookings",
+          "sell_online",
+          "save_admin_time",
+          "show_work",
+          "other",
+          "more_enquiries",
+        ],
+      }).success
+    ).toBe(false);
+    expect(
+      enquirySubmissionSchema.safeParse({
+        ...baseBrief,
+        features: [
+          "contact_form",
+          "online_booking",
+          "online_payments",
+          "whatsapp_button",
+          "photo_gallery",
+          "blog_articles",
+          "multi_language",
+          "other",
+          "contact_form",
+        ],
+      }).success
+    ).toBe(false);
+
+    // Note > 1000 chars
+    expect(
+      enquirySubmissionSchema.safeParse({ ...baseBrief, note: "a".repeat(1001) }).success
+    ).toBe(false);
+
+    // Control character
+    expect(
+      enquirySubmissionSchema.safeParse({ ...baseContact, message: "Hello\u0007world!" }).success
+    ).toBe(false);
+    expect(
+      enquirySubmissionSchema.safeParse({ ...baseBrief, note: "Bad\u0000note" }).success
+    ).toBe(false);
+
+    // Contact sent with a brief field
+    expect(
+      enquirySubmissionSchema.safeParse({ ...baseContact, businessType: "shop_retail" }).success
+    ).toBe(false);
   });
 });

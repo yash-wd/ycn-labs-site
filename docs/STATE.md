@@ -24,15 +24,7 @@
   - **`DECISION-070` / `DECISION-071` / `DECISION-072`:** Launch 22 Dec 2026 includes gated motion (`NEXT_PUBLIC_MOTION_ENABLED`) and Two-Forms (`/contact` + `/start`); fonts kept (Space Grotesk + Inter); no GSAP or browser storage on form pages.
 - **Data Custody Rule:** The vault and Google Drive must never hold production enquiry data. The weekly database copy is a Neon snapshot in Singapore.
 - **Ordered Launch Steps:**
-  0a. Run `db/production/0005_two_forms_and_brief.sql` on production Neon (after `check-notice-scope-default` or before `insert-notice-v2.sql` — note `0005` adds two-forms columns/indexes idempotently).
-  1. Run `check-notice-scope-default` (read-only) on production Neon.
-  2. Run `db/production/insert-notice-v2.sql`.
-  3. Confirm `snapshot_hash_ok = true`.
-  4. Set Netlify function region = **Singapore**.
-  5. Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`DECISION-064` D2).
-  6. Merge the label change to `"Version 2 · In force from 22 December 2026"` (Privacy) / `"Version 1 · In force from 22 December 2026"` (Terms), 503 title, and `noindex` decision.
-  7. Deploy (production Netlify auto-publish stays **LOCKED** until this step — `L5`).
-  8. Run M15 live checks, including Seat #5's data-statement check (`L3`), verifying no production deploy predates step 6.
+  `0a` Read-only bootstrap check (confirm `0003`/`0004` objects exist on production Neon) -> `0b` Run `db/production/0005_two_forms_and_brief.sql` -> `1` Run `check-notice-scope-default` (read-only) -> `2` Run `db/production/insert-notice-v2.sql` -> `3` Confirm `snapshot_hash_ok = true` -> `4` Set Netlify function region = **Singapore** -> `5` Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`DECISION-064` D2) -> `6` Merge label PR (`"Version 2 · In force from 22 December 2026"` Privacy / `"Version 1 · In force from 22 December 2026"` Terms, 503 title, `noindex` decision) -> `7` Deploy (production Netlify auto-publish stays **LOCKED** until this step — `L5`) -> `8` Run M15 live checks, including Seat #5's data-statement check (`L3`), verifying no production deploy predates step 6.
 
 ---
 

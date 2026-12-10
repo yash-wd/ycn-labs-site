@@ -631,6 +631,56 @@ describe("Phase 7: Contact / Enquiry Backend Hardening (01B Transactional Wiring
       expect(mockSendEmail.mock.calls[0][0].text).toContain("Legacy enquiry message preserved intact.");
     });
 
+    it("E6 (C6): retryLeadNotification delivers contact and brief leads cleanly (production)", async () => {
+      process.env.NEXT_PUBLIC_SITE_ENV = "production";
+      mockLimit.mockResolvedValueOnce([
+        {
+          id: 45,
+          leadId: "lead_contact_retry",
+          enquiryKind: "contact",
+          topic: "website_project",
+          message: "Need a 5-page site for my shop.",
+          name: "Asha Rao",
+          email: "asha@example.invalid",
+          notificationStatus: "failed",
+          notificationAttempts: 1,
+          createdAt: new Date(),
+        },
+      ]);
+      mockSendEmail.mockResolvedValueOnce({ data: { id: "resend_contact_ok" }, error: null });
+      const contactRes = await retryLeadNotification("lead_contact_retry");
+      expect(contactRes.success).toBe(true);
+      expect(mockSendEmail.mock.calls[0][0].subject).toBe("[RETRY] New enquiry — Contact — lead_contact_retry");
+      expect(mockSendEmail.mock.calls[0][0].text).toContain("Topic: Website project");
+
+      mockLimit.mockResolvedValueOnce([
+        {
+          id: 46,
+          leadId: "lead_brief_retry",
+          enquiryKind: "brief",
+          businessType: "shop_retail",
+          service: "new_website",
+          goals: ["more_enquiries"],
+          features: ["contact_form"],
+          pages: "two_to_five",
+          contentReadiness: "partly_ready",
+          budgetRange: "15k_30k",
+          timeline: "within_month",
+          note: "Photos ready.",
+          name: "Ravi Kumar",
+          email: "ravi@example.invalid",
+          notificationStatus: "failed",
+          notificationAttempts: 0,
+          createdAt: new Date(),
+        },
+      ]);
+      mockSendEmail.mockResolvedValueOnce({ data: { id: "resend_brief_ok" }, error: null });
+      const briefRes = await retryLeadNotification("lead_brief_retry");
+      expect(briefRes.success).toBe(true);
+      expect(mockSendEmail.mock.calls[1][0].subject).toBe("[RETRY] New enquiry — Project brief — lead_brief_retry");
+      expect(mockSendEmail.mock.calls[1][0].text).toContain("Business type: Shop or retail");
+    });
+
     it("retryLeadNotification avoids resending if lead was already sent (production)", async () => {
       process.env.NEXT_PUBLIC_SITE_ENV = "production";
       const testLead = {

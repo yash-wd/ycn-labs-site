@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Phone, MessageCircle, Mail, FileCheck, ArrowRight } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
+import { DIRECT_CHANNELS } from "@/lib/contact/channels";
 import {
   PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   resolveContactFormMode,
@@ -17,11 +18,11 @@ export const metadata: Metadata = {
   },
 };
 
-const CHANNELS = [
-  { icon: Phone, label: "Call directly", value: "+91 83412 26694", href: "tel:+918341226694" },
-  { icon: MessageCircle, label: "WhatsApp", value: "Chat on WhatsApp", href: "https://wa.me/918500098868", external: true },
-  { icon: Mail, label: "Email", value: "hello@ycnlabs.com", href: "mailto:hello@ycnlabs.com" },
-];
+const CHANNEL_ICONS = {
+  call: Phone,
+  whatsapp: MessageCircle,
+  email: Mail,
+} as const;
 
 export default function ContactPage() {
   const formState = resolveContactFormMode();
@@ -64,8 +65,10 @@ export default function ContactPage() {
                 Prefer to talk directly?
               </h2>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "10px" }}>
-                {CHANNELS.map(({ icon: Icon, label, value, href, external }) => (
-                  <li key={label}>
+                {DIRECT_CHANNELS.map(({ kind, label, value, href, external }) => {
+                  const Icon = CHANNEL_ICONS[kind];
+                  return (
+                    <li key={label}>
                     <a
                       href={href}
                       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
@@ -89,7 +92,8 @@ export default function ContactPage() {
                       </div>
                     </a>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "16px" }}>
                 Based in Hyderabad, India, working with businesses across India.
@@ -138,11 +142,6 @@ export default function ContactPage() {
           >
             <div style={{ marginBottom: "16px" }}>
               <span className={styles.eyebrow}>ENQUIRY FORM</span>
-              {formState.mode !== "production_unavailable" && (
-                <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
-                  For example: enquiries come on WhatsApp and nobody knows who replied.
-                </p>
-              )}
             </div>
             {formState.mode === "production_unavailable" ? (
               <div

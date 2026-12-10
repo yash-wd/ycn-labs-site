@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Phone, MessageCircle, Mail, FileCheck, ArrowRight } from "lucide-react";
 import { ProjectBriefForm } from "@/components/contact/ProjectBriefForm";
+import { DIRECT_CHANNELS } from "@/lib/contact/channels";
 import {
   PRODUCTION_FORM_UNAVAILABLE_MESSAGE,
   resolveContactFormMode,
@@ -16,27 +17,11 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-const CHANNELS = [
-  {
-    icon: Phone,
-    label: "Call",
-    value: "+91 96765 65439",
-    href: "tel:+919676565439",
-  },
-  {
-    icon: MessageCircle,
-    label: "WhatsApp",
-    value: "+91 96765 65439",
-    href: "https://wa.me/919676565439",
-    external: true,
-  },
-  {
-    icon: Mail,
-    label: "Email",
-    value: "hello@ycnlabs.com",
-    href: "mailto:hello@ycnlabs.com",
-  },
-];
+const CHANNEL_ICONS = {
+  call: Phone,
+  whatsapp: MessageCircle,
+  email: Mail,
+} as const;
 
 export default async function StartProjectPage() {
   const formState = await resolveContactFormMode();
@@ -69,7 +54,7 @@ export default async function StartProjectPage() {
                 <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
                   <div style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "0.88rem" }}>
                     <FileCheck size={16} strokeWidth={2} style={{ color: "var(--action-blue)", marginTop: "2px", flexShrink: 0 }} aria-hidden="true" />
-                    <span>We discuss scope and agree a fixed price with you before any work starts.</span>
+                    <span>We discuss scope and send a written quote before anyone commits to anything.</span>
                   </div>
                 </div>
               </div>
@@ -80,32 +65,35 @@ export default async function StartProjectPage() {
                 Prefer to talk directly?
               </h2>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "10px" }}>
-                {CHANNELS.map(({ icon: Icon, label, value, href, external }) => (
-                  <li key={label}>
-                    <a
-                      href={href}
-                      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "12px",
-                        padding: "14px 18px",
-                        borderRadius: "12px",
-                        border: "1px solid var(--border-subtle)",
-                        background: "var(--bg-surface)",
-                        textDecoration: "none",
-                        color: "inherit",
-                        minHeight: "56px",
-                      }}
-                    >
-                      <Icon size={18} strokeWidth={2} style={{ color: "var(--action-blue)", flexShrink: 0 }} aria-hidden="true" />
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>{label}</span>
-                        <strong style={{ fontSize: "0.95rem" }}>{value}</strong>
-                      </div>
-                    </a>
-                  </li>
-                ))}
+                {DIRECT_CHANNELS.map(({ kind, label, value, href, external }) => {
+                  const Icon = CHANNEL_ICONS[kind];
+                  return (
+                    <li key={label}>
+                      <a
+                        href={href}
+                        {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          padding: "14px 18px",
+                          borderRadius: "12px",
+                          border: "1px solid var(--border-subtle)",
+                          background: "var(--bg-surface)",
+                          textDecoration: "none",
+                          color: "inherit",
+                          minHeight: "56px",
+                        }}
+                      >
+                        <Icon size={18} strokeWidth={2} style={{ color: "var(--action-blue)", flexShrink: 0 }} aria-hidden="true" />
+                        <div style={{ display: "flex", flexDirection: "column" }}>
+                          <span style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>{label}</span>
+                          <strong style={{ fontSize: "0.95rem" }}>{value}</strong>
+                        </div>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
               <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "16px" }}>
                 Based in Hyderabad, India, working with businesses across India.

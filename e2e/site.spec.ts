@@ -1629,6 +1629,35 @@ test.describe("contact page (API mocked)", () => {
     await expect(alert).not.toContainText("press “Send my enquiry” again");
     await ctx.close();
   });
+
+  test("in production, submitting /start when /api/contact returns 503 shows Form not available + Copy my answers", async ({
+    browser,
+  }) => {
+    const { ctx, page } = await open(browser, "/start");
+    await page.locator('label[for="businessType-shop_retail"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="service-new_website"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="pages-two_to_five"]').click();
+    await page.locator('label[for="contentReadiness-partly_ready"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="budgetRange-15k_30k"]').click();
+    await page.locator('label[for="timeline-within_month"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator("#brief-name").fill("Production Brief Visitor");
+    await page.locator("#brief-email").fill("visitor@example.invalid");
+
+    const responsePromise = page.waitForResponse(
+      (res) => res.url().includes("/api/contact") && res.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Send my enquiry" }).click();
+    const apiRes = await responsePromise;
+    expect(apiRes.status()).toBe(503);
+
+    await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
+    await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
+    await ctx.close();
+  });
 });
 
 test.describe("M08 preview and unpublished editorial route isolation", () => {

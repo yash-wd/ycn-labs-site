@@ -130,22 +130,123 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await page.getByRole("button", { name: "Send my enquiry" }).click();
 
     await expect(page.getByTestId("brief-submit-error")).toBeVisible();
-    await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
+    await expect(page.getByTestId("brief-submit-error")).toContainText("Not confirmed yet");
     await expect(page.locator("#brief-name")).toHaveValue("Ravi Kumar");
   });
 
-  test("mobile 375px: zero horizontal overflow on /contact and /start", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    for (const url of ["/contact", "/start"]) {
-      await page.goto(url, { waitUntil: "domcontentloaded" });
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth
-      );
-      expect(overflow).toBe(false);
-    }
+  test("F2: /start real 200 brief submission sends exact Policy §2 payload keys (no noticeVersion/Idempotency-Key header)", async ({
+    page,
+  }) => {
+    const captured: { body: Record<string, unknown> | null; headers: Record<string, string> | null } = {
+      body: null,
+      headers: null,
+    };
+    await page.route("**/api/contact", async (route) => {
+      captured.body = route.request().postDataJSON() as Record<string, unknown>;
+      captured.headers = route.request().headers();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          data: { accepted: true, leadId: "lead_forms01_brief_200", message: "We received your enquiry." },
+        }),
+      });
+    });
+
+    await page.goto("/start", { waitUntil: "domcontentloaded" });
+    await page.locator('label[for="businessType-shop_retail"]').click();
+    await page.getByTestId("brief-next-button").click();
+    expect(await page.evaluate(() => window.location.search)).toBe("?step=2");
+    await page.locator('label[for="service-new_website"]').click();
+    await page.locator('label[for="goals-more_enquiries"]').click();
+    await page.getByTestId("brief-next-button").click();
+    expect(await page.evaluate(() => window.location.search)).toBe("?step=3");
+    await page.locator('label[for="pages-two_to_five"]').click();
+    await page.locator('label[for="contentReadiness-partly_ready"]').click();
+    await page.getByTestId("brief-next-button").click();
+    expect(await page.evaluate(() => window.location.search)).toBe("?step=4");
+    await page.locator('label[for="budgetRange-15k_30k"]').click();
+    await page.locator('label[for="timeline-within_month"]').click();
+    await page.getByTestId("brief-next-button").click();
+    expect(await page.evaluate(() => window.location.search)).toBe("?step=5");
+
+    await page.fill("#brief-name", "Asha Rao");
+    await page.fill("#brief-email", "asha@example.invalid");
+    await page.fill("#brief-note", "Prefer morning call.");
+    await page.getByRole("button", { name: "Send my enquiry" }).click();
+
+    await expect(page.getByRole("heading", { name: "We received your enquiry." })).toBeVisible();
+    expect(captured.body).not.toBeNull();
+    expect(captured.headers?.["idempotency-key"]).toBeUndefined();
+    expect(captured.body).not.toHaveProperty("noticeVersion");
+    expect(captured.body).not.toHaveProperty("company");
+    expect(captured.body).not.toHaveProperty("preferredContactMethod");
+    expect(Object.keys(captured.body!).sort()).toEqual([
+      "budgetRange",
+      "businessType",
+      "contentReadiness",
+      "email",
+      "features",
+      "goals",
+      "honeypot",
+      "idempotencyKey",
+      "kind",
+      "name",
+      "note",
+      "pages",
+      "privacyNoticeVersion",
+      "service",
+      "timeline",
+    ]);
   });
 
-  test("pre-load state: Loading… button makes 0 requests and pre-hydration taps are kept", async ({ browser }) => {
+  test("B4 + E4: mobile 375px zero horizontal overflow (including /start Step 5 review) and >= 44px controls", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const assertMin44 = async () => {
+      const tooSmall = await page.evaluate(() => {
+        const els = Array.from(
+          document.querySelectorAll(
+            "form input:not([tabindex='-1']):not(.sr-only), form textarea, form button, form fieldset label"
+          )
+        );
+        return els
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { tag: el.tagName, text: (el.textContent || "").trim().slice(0, 30), h: r.height };
+          })
+          .filter((item) => item.h > 0 && item.h < 44);
+      });
+      expect(tooSmall).toEqual([]);
+    };
+
+    await page.goto("/contact", { waitUntil: "domcontentloaded" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await assertMin44();
+
+    await page.goto("/start", { waitUntil: "domcontentloaded" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await assertMin44();
+    await page.locator('label[for="businessType-shop_retail"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="service-new_website"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="pages-two_to_five"]').click();
+    await page.locator('label[for="contentReadiness-partly_ready"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await page.locator('label[for="budgetRange-15k_30k"]').click();
+    await page.locator('label[for="timeline-within_month"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await expect(page.getByTestId("brief-review-section")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await assertMin44();
+  });
+
+  test("E7 + pre-load: Loading… button & Enter before load make 0 requests on /contact and /start", async ({
+    browser,
+  }) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     let blocked = true;
@@ -168,6 +269,7 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await expect(preloadBtn).toHaveAttribute("aria-disabled", "true");
     await expect(preloadBtn).toContainText("Loading…");
     await page.locator('label[for="topic-website_project"]').click();
+    await page.locator("#name").press("Enter");
     await preloadBtn.click({ force: true });
     expect(postRequests).toHaveLength(0);
 
@@ -175,6 +277,20 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await Promise.all(queued.map((fn) => fn()));
     await expect(page.getByRole("button", { name: "Send my enquiry" })).toBeVisible();
     await expect(page.locator("#topic-website_project")).toBeChecked();
+
+    // Also verify /start pre-load Loading… state + Enter makes 0 requests
+    blocked = true;
+    queued.length = 0;
+    await page.goto("/start", { waitUntil: "commit" });
+    const startPreload = page.getByTestId("form-preload-button");
+    await expect(startPreload).toBeVisible();
+    await page.locator('label[for="businessType-shop_retail"]').click();
+    await startPreload.press("Enter");
+    await startPreload.click({ force: true });
+    expect(postRequests).toHaveLength(0);
+    blocked = false;
+    await Promise.all(queued.map((fn) => fn()));
+    await expect(page.getByTestId("brief-next-button")).toBeVisible();
     await ctx.close();
   });
 });
