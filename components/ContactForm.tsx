@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { FormSubmitErrorBanner, type FormSubmitErrorKind } from "./contact/FormSubmitErrorBanner";
+import { FormSuccessPanel } from "./contact/FormSuccessPanel";
 import {
   CONTACT_TOPIC_OPTIONS,
   FORMS_COPY,
@@ -42,7 +42,7 @@ const CONFLICT_MESSAGE =
 const RATE_LIMITED_MESSAGE =
   "You've sent several requests in a short time. Please try again a little later, or contact us directly by email or WhatsApp.";
 
-type SubmitErrorKind = "validation" | "conflict" | "rate_limit" | "server" | "unavailable";
+type SubmitErrorKind = FormSubmitErrorKind;
 
 interface SubmitErrorState {
   kind: SubmitErrorKind;
@@ -51,14 +51,6 @@ interface SubmitErrorState {
   focusAlert: boolean;
   focusField?: ContactFieldKey | null;
 }
-
-const ERROR_TITLES: Record<SubmitErrorKind, string> = {
-  validation: "Please check your details",
-  conflict: "Already received",
-  rate_limit: "Please wait a little",
-  server: "Not confirmed yet",
-  unavailable: "Form not available",
-};
 
 type ContactFieldKey = "topic" | "message" | "name" | "email";
 
@@ -335,11 +327,13 @@ export function ContactForm({
           });
           return;
         }
+        if (response.status === 503) {
+          rotateKeyOnNextSubmitRef.current = false;
+          showSubmitError("unavailable", PRODUCTION_FORM_UNAVAILABLE_MESSAGE);
+          return;
+        }
         rotateKeyOnNextSubmitRef.current = false;
-        showSubmitError(
-          response.status === 503 && isProductionForm ? "unavailable" : "server",
-          evaluation.errorMessage || TEMPORARY_FAILURE_MESSAGE
-        );
+        showSubmitError("server", evaluation.errorMessage || TEMPORARY_FAILURE_MESSAGE);
         return;
       }
 
@@ -360,42 +354,13 @@ export function ContactForm({
 
   if (submitSuccess) {
     return (
-      <div
-        ref={successCardRef}
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="scroll-mt-24 p-8 sm:p-10 rounded-2xl border border-status-success/30 bg-status-success/5 text-center space-y-4"
-      >
-        <div className="w-12 h-12 rounded-full bg-status-success/10 text-status-success flex items-center justify-center mx-auto">
-          <CheckCircle2 aria-hidden="true" className="w-6 h-6" />
-        </div>
-        <h3
-          ref={successHeadingRef}
-          tabIndex={-1}
-          className="scroll-mt-24 text-xl sm:text-2xl font-bold text-[var(--text-primary)] font-display focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
-        >
-          We received your enquiry.
-        </h3>
-        <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto leading-relaxed">
-          We read your note ourselves and reply by email.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-          <button
-            type="button"
-            onClick={() => setSubmitSuccess(false)}
-            className="min-h-[44px] inline-flex items-center justify-center px-3 text-xs font-semibold text-[var(--action-blue)] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
-          >
-            Send another message
-          </button>
-          <Link
-            href="/"
-            className="min-h-[44px] inline-flex items-center justify-center px-3 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
-          >
-            Back to home
-          </Link>
-        </div>
-      </div>
+      <FormSuccessPanel
+        cardRef={successCardRef}
+        headingRef={successHeadingRef}
+        heading="We received your enquiry."
+        body="We read your note ourselves and reply by email."
+        onReset={() => setSubmitSuccess(false)}
+      />
     );
   }
 
@@ -404,7 +369,7 @@ export function ContactForm({
       ref={formRef}
       method="post"
       onSubmit={handleSubmit}
-      className="space-y-6"
+      className="flex flex-col gap-6"
       noValidate
     >
       {/* Honeypot */}
@@ -425,26 +390,11 @@ export function ContactForm({
       )}
 
       {submitError && (
-        <div
-          ref={errorAlertRef}
-          tabIndex={-1}
-          role="alert"
-          aria-live="assertive"
-          aria-atomic="true"
-          className={`scroll-mt-24 p-4 rounded-xl flex items-start gap-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-            submitError.kind === "conflict" || submitError.kind === "rate_limit"
-              ? "bg-[var(--bg-card)] border border-[var(--border-strong)] text-[var(--text-primary)]"
-              : "bg-status-error/10 border border-status-error/30 text-status-error"
-          }`}
-        >
-          <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="font-semibold text-[var(--text-primary)]">
-              {ERROR_TITLES[submitError.kind]}
-            </p>
-            <p className="leading-relaxed">{submitError.message}</p>
-          </div>
-        </div>
+        <FormSubmitErrorBanner
+          kind={submitError.kind}
+          message={submitError.message}
+          alertRef={errorAlertRef}
+        />
       )}
 
       {/* 1. Topic */}

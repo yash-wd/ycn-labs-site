@@ -88,6 +88,7 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await page.locator('label[for="goals-more_enquiries"]').click();
     await page.getByTestId("brief-next-button").click();
     await expect(page).toHaveURL(/\/start\?step=3$/);
+    await expect(page.getByTestId("brief-step-heading")).toBeFocused();
 
     // Step 3: click Next with 2 missing required groups -> error summary + focus on first unanswered
     await page.getByTestId("brief-next-button").click();
@@ -99,6 +100,7 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await page.locator('label[for="contentReadiness-partly_ready"]').click();
     await page.getByTestId("brief-next-button").click();
     await expect(page).toHaveURL(/\/start\?step=4$/);
+    await expect(page.getByTestId("brief-step-heading")).toBeFocused();
 
     // Browser Back returns to Step 3 with answers preserved
     await page.goBack();
@@ -107,12 +109,14 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await expect(page.locator("#contentReadiness-partly_ready")).toBeChecked();
     await page.getByTestId("brief-next-button").click();
     await expect(page).toHaveURL(/\/start\?step=4$/);
+    await expect(page.getByTestId("brief-step-heading")).toBeFocused();
 
     // Step 4
     await page.locator('label[for="budgetRange-15k_30k"]').click();
     await page.locator('label[for="timeline-within_month"]').click();
     await page.getByTestId("brief-next-button").click();
     await expect(page).toHaveURL(/\/start\?step=5$/);
+    await expect(page.getByTestId("brief-step-heading")).toBeFocused();
     await expect(page.getByTestId("brief-review-section")).toBeVisible();
 
     // Change budget & timing -> Back to review
@@ -130,12 +134,8 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await page.getByRole("button", { name: "Send my enquiry" }).click();
 
     await expect(page.getByTestId("brief-submit-error")).toBeVisible();
-    if (process.env.NEXT_PUBLIC_SITE_ENV === "production") {
-      await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
-      await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
-    } else {
-      await expect(page.getByTestId("brief-submit-error")).toContainText("Not confirmed yet");
-    }
+    await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
+    await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
     await expect(page.locator("#brief-name")).toHaveValue("Ravi Kumar");
   });
 
@@ -297,5 +297,60 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await Promise.all(queued.map((fn) => fn()));
     await expect(page.getByTestId("brief-next-button")).toBeVisible();
     await ctx.close();
+  });
+
+  test("B5 + C3: /contact 503 shows Form not available (never raw API message) and >= 24px group spacing on /contact & /start", async ({
+    page,
+  }) => {
+    await page.route("**/api/contact", async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: false,
+          error: { code: "SERVICE_UNAVAILABLE", message: "Unavailable" },
+        }),
+      });
+    });
+
+    await page.goto("/contact", { waitUntil: "domcontentloaded" });
+    const contactGap = await page.evaluate(() => {
+      const form = document.querySelector("form");
+      const children = form ? Array.from(form.children) : [];
+      // children[0] is honeypot, children[1] may be preview notice or topic fieldset
+      const topic = document.querySelector("fieldset");
+      const messageWrap = document.querySelector("#message")?.parentElement;
+      if (!topic || !messageWrap) return -1;
+      const tRect = topic.getBoundingClientRect();
+      const mRect = messageWrap.getBoundingClientRect();
+      return Math.round(mRect.top - tRect.bottom);
+    });
+    expect(contactGap).toBeGreaterThanOrEqual(24);
+
+    await page.locator('label[for="topic-business_software"]').click();
+    await page.locator("#message").fill("Centralize incoming requests in one workflow.");
+    await page.locator("#name").fill("B5 Visitor");
+    await page.locator("#email").fill("b5@example.invalid");
+    await page.getByRole("button", { name: "Send my enquiry" }).click();
+
+    const alert = page.locator("form [role='alert']");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("Form not available");
+    await expect(alert).toContainText("Our enquiry form isn't available right now.");
+    await expect(alert).not.toContainText("Unavailable");
+
+    // C3: /start Step 2 group spacing >= 24px
+    await page.goto("/start", { waitUntil: "domcontentloaded" });
+    await page.locator('label[for="businessType-shop_retail"]').click();
+    await page.getByTestId("brief-next-button").click();
+    await expect(page).toHaveURL(/\/start\?step=2$/);
+    const startGap = await page.evaluate(() => {
+      const fieldsets = Array.from(document.querySelectorAll("fieldset"));
+      if (fieldsets.length < 2) return -1;
+      return Math.round(
+        fieldsets[1].getBoundingClientRect().top - fieldsets[0].getBoundingClientRect().bottom
+      );
+    });
+    expect(startGap).toBeGreaterThanOrEqual(24);
   });
 });

@@ -95,6 +95,8 @@ SELECT
   l.enquiry_kind,
   l.name,
   l.email,
+  l.company,
+  l.preferred_contact_method,
   l.topic,
   l.message,
   l.business_type,
@@ -117,6 +119,7 @@ SELECT
   e.event_id,
   e.purpose_code,
   e.event_action,
+  e.processing_basis_code,
   e.notice_version_id,
   e.occurred_at
 FROM leads l

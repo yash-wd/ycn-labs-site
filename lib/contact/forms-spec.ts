@@ -208,8 +208,7 @@ export const FORMS_COPY = Object.freeze({
     contentHint: "Choose one",
     contentError: "Please choose how ready your content is",
     budgetLegend: "What budget do you have in mind?",
-    budgetDescription:
-      "A rough range is fine. We agree a fixed price with you before any work starts.",
+    budgetDescription: "A rough range is fine.",
     budgetHint: "Choose one",
     budgetError: "Please choose a budget range",
     timelineLegend: "When would you like it ready?",

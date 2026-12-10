@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, Copy, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import {
   BRIEF_BUDGET_OPTIONS,
   BRIEF_BUSINESS_TYPE_OPTIONS,
@@ -28,6 +27,8 @@ import { evaluateContactResponse, generateUUID } from "@/components/ContactForm"
 import { FormOptionGroup } from "./FormOptionGroup";
 import { FormSubmitButton } from "./FormSubmitButton";
 import { ShortFormPrivacyNotice } from "./ShortFormPrivacyNotice";
+import { FormSubmitErrorBanner, type FormSubmitErrorKind } from "./FormSubmitErrorBanner";
+import { FormSuccessPanel } from "./FormSuccessPanel";
 
 const TOTAL_STEPS = 5;
 
@@ -70,21 +71,13 @@ const INITIAL_BRIEF_STATE: BriefState = {
   note: "",
 };
 
-type SubmitErrorKind = "validation" | "conflict" | "rate_limit" | "server" | "unavailable";
+type SubmitErrorKind = FormSubmitErrorKind;
 
 interface SubmitErrorState {
   kind: SubmitErrorKind;
   message: string;
   sequence: number;
 }
-
-const ERROR_TITLES: Record<SubmitErrorKind, string> = {
-  validation: "Please check your details",
-  conflict: "Already received",
-  rate_limit: "Please wait a little",
-  server: "Not confirmed yet",
-  unavailable: "Form not available",
-};
 
 const TEMPORARY_FAILURE_MESSAGE =
   "We couldn't confirm your request. Please press “Send my enquiry” again (it won't create a duplicate), or contact us by email or WhatsApp.";
@@ -425,7 +418,7 @@ export function ProjectBriefForm({
         return;
       }
 
-      if (response.status === 503 && isProduction) {
+      if (response.status === 503) {
         errorSequenceRef.current += 1;
         setSubmitError({
           kind: "unavailable",
@@ -494,33 +487,13 @@ export function ProjectBriefForm({
 
   if (submitSuccess) {
     return (
-      <div
-        ref={successCardRef}
-        data-testid="brief-form-success"
-        className="p-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center space-y-4"
-      >
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--accent-soft)] text-[var(--action-blue)] mx-auto">
-          <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
-        </div>
-        <h2
-          ref={successHeadingRef}
-          tabIndex={-1}
-          className="text-xl font-bold text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
-        >
-          {FORMS_COPY.brief.successHeading}
-        </h2>
-        <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto leading-relaxed">
-          {FORMS_COPY.brief.successBody}
-        </p>
-        <div className="pt-2">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--action-blue)] min-h-[44px]"
-          >
-            Back to home
-          </Link>
-        </div>
-      </div>
+      <FormSuccessPanel
+        cardRef={successCardRef}
+        headingRef={successHeadingRef}
+        testId="brief-form-success"
+        heading={FORMS_COPY.brief.successHeading}
+        body={FORMS_COPY.brief.successBody}
+      />
     );
   }
 
@@ -529,7 +502,7 @@ export function ProjectBriefForm({
       ref={formRef}
       method="post"
       onSubmit={handleStepNext}
-      className="space-y-6 max-w-[640px]"
+      className="flex flex-col gap-6 max-w-[640px]"
       noValidate
     >
       {/* Progress indicator (#4 §3, #4 N17): decorative 5-segment bar; step count shown once in h2 */}
@@ -572,45 +545,15 @@ export function ProjectBriefForm({
 
       {/* Submit-level error banner on Step 5 (conflict, rate limit, 503 unavailable, server) */}
       {submitError && (
-        <div
-          ref={errorAlertRef}
-          tabIndex={-1}
-          role="alert"
-          aria-live="assertive"
-          data-testid="brief-submit-error"
-          className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-3 text-sm text-red-700 dark:text-red-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-        >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-2 flex-1">
-            <p className="font-semibold text-[var(--text-primary)]">
-              {ERROR_TITLES[submitError.kind]}
-            </p>
-            <p className="leading-relaxed">{submitError.message}</p>
-            {submitError.kind === "unavailable" && (
-              <div className="pt-1 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={handleCopyAnswers}
-                  data-testid="brief-copy-answers"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--action-blue)] min-h-[44px]"
-                >
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{FORMS_COPY.copyAnswersButton}</span>
-                </button>
-                {copyStatus === "copied" && (
-                  <p role="status" className="text-xs font-medium text-[var(--text-primary)]">
-                    {FORMS_COPY.answersCopied}
-                  </p>
-                )}
-                {copyStatus === "failed" && (
-                  <p role="status" className="text-xs font-medium text-red-700 dark:text-red-300">
-                    {FORMS_COPY.answersCopyFailed}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <FormSubmitErrorBanner
+          kind={submitError.kind}
+          message={submitError.message}
+          alertRef={errorAlertRef}
+          testId="brief-submit-error"
+          onCopyAnswers={handleCopyAnswers}
+          copyStatus={copyStatus}
+          copyTestId="brief-copy-answers"
+        />
       )}
 
       {/* STEP 1 */}
@@ -634,7 +577,7 @@ export function ProjectBriefForm({
 
       {/* STEP 2 */}
       {step === 2 && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <FormOptionGroup
             name="service"
             type="radio"
@@ -666,7 +609,7 @@ export function ProjectBriefForm({
 
       {/* STEP 3 */}
       {step === 3 && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <FormOptionGroup
             name="features"
             type="checkbox"
@@ -717,7 +660,7 @@ export function ProjectBriefForm({
 
       {/* STEP 4 */}
       {step === 4 && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <FormOptionGroup
             name="budgetRange"
             type="radio"
@@ -754,7 +697,7 @@ export function ProjectBriefForm({
 
       {/* STEP 5: Details + Review */}
       {step === 5 && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="brief-name" className="block text-sm font-medium text-[var(--text-primary)]">
