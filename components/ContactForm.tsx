@@ -327,7 +327,7 @@ export function ContactForm({
           });
           return;
         }
-        if (response.status === 503) {
+        if (response.status === 503 && isProductionForm) {
           rotateKeyOnNextSubmitRef.current = false;
           showSubmitError("unavailable", PRODUCTION_FORM_UNAVAILABLE_MESSAGE);
           return;

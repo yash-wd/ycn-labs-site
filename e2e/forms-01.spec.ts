@@ -134,8 +134,12 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await page.getByRole("button", { name: "Send my enquiry" }).click();
 
     await expect(page.getByTestId("brief-submit-error")).toBeVisible();
-    await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
-    await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
+    if (process.env.NEXT_PUBLIC_SITE_ENV === "production") {
+      await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
+      await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
+    } else {
+      await expect(page.getByTestId("brief-submit-error")).toContainText("Not confirmed yet");
+    }
     await expect(page.locator("#brief-name")).toHaveValue("Ravi Kumar");
   });
 
@@ -335,9 +339,13 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
 
     const alert = page.locator("form [role='alert']");
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText("Form not available");
-    await expect(alert).toContainText("Our enquiry form isn't available right now.");
-    await expect(alert).not.toContainText("Unavailable");
+    if (process.env.NEXT_PUBLIC_SITE_ENV === "production") {
+      await expect(alert).toContainText("Form not available");
+      await expect(alert).toContainText("Our enquiry form isn't available right now.");
+      await expect(alert).not.toContainText("Unavailable");
+    } else {
+      await expect(alert).toContainText("Not confirmed yet");
+    }
 
     // C3: /start Step 2 group spacing >= 24px
     await page.goto("/start", { waitUntil: "domcontentloaded" });

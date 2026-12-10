@@ -418,7 +418,7 @@ export function ProjectBriefForm({
         return;
       }
 
-      if (response.status === 503) {
+      if (response.status === 503 && isProduction) {
         errorSequenceRef.current += 1;
         setSubmitError({
           kind: "unavailable",
@@ -532,7 +532,7 @@ export function ProjectBriefForm({
         <div
           role="alert"
           data-testid="brief-step-error-summary"
-          className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-700 dark:text-red-300 space-y-1"
+          className="p-4 rounded-xl bg-status-error/10 border border-status-error/30 text-sm text-status-error space-y-1"
         >
           <p className="font-semibold">Please check the highlighted questions below:</p>
           <ul className="list-disc pl-5 space-y-0.5">
@@ -722,7 +722,7 @@ export function ProjectBriefForm({
                 className="w-full px-4 py-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:border-[var(--action-blue)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] scroll-mt-[88px]"
               />
               {stepErrors.name && (
-                <p id="brief-name-error" role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+                <p id="brief-name-error" role="alert" className="text-xs font-medium text-status-error">
                   {stepErrors.name}
                 </p>
               )}
@@ -751,7 +751,7 @@ export function ProjectBriefForm({
                 className="w-full px-4 py-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:border-[var(--action-blue)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] scroll-mt-[88px]"
               />
               {stepErrors.email && (
-                <p id="brief-email-error" role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+                <p id="brief-email-error" role="alert" className="text-xs font-medium text-status-error">
                   {stepErrors.email}
                 </p>
               )}
@@ -788,7 +788,7 @@ export function ProjectBriefForm({
               </p>
             )}
             {stepErrors.note && (
-              <p id="brief-note-error" role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+              <p id="brief-note-error" role="alert" className="text-xs font-medium text-status-error">
                 {stepErrors.note}
               </p>
             )}

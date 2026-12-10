@@ -14,7 +14,7 @@ export type FormSubmitErrorKind =
 export const FORM_ERROR_TITLES: Record<FormSubmitErrorKind, string> = {
   validation: "Please check your details",
   conflict: "Already received",
-  rate_limit: "Too many attempts",
+  rate_limit: "Please wait a little",
   server: "Not confirmed yet",
   unavailable: "Form not available",
 };
@@ -51,7 +51,7 @@ export function FormSubmitErrorBanner({
       className={`scroll-mt-24 p-4 rounded-xl flex items-start gap-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
         isNeutral
           ? "bg-[var(--bg-card)] border border-[var(--border-strong)] text-[var(--text-primary)]"
-          : "bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300"
+          : "bg-status-error/10 border border-status-error/30 text-status-error"
       }`}
     >
       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -75,7 +75,7 @@ export function FormSubmitErrorBanner({
               </p>
             )}
             {copyStatus === "failed" && (
-              <p role="status" className="text-xs font-medium text-red-700 dark:text-red-300">
+              <p role="status" className="text-xs font-medium text-status-error">
                 {FORMS_COPY.answersCopyFailed}
               </p>
             )}

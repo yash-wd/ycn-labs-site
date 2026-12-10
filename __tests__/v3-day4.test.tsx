@@ -37,10 +37,15 @@ describe("YCN-V3-UI Day 4", () => {
   });
 
   it("contact form colours come from the status tokens, not raw palette classes", () => {
-    const form = read("components", "ContactForm.tsx");
-    expect(form).not.toMatch(/rose-|emerald-/);
-    expect(form).toContain("text-status-error");
-    expect(form).toContain("text-status-success");
+    const contactForm = read("components", "ContactForm.tsx");
+    const successPanel = read("components", "contact", "FormSuccessPanel.tsx");
+    const errorBanner = read("components", "contact", "FormSubmitErrorBanner.tsx");
+    const briefForm = read("components", "contact", "ProjectBriefForm.tsx");
+    for (const src of [contactForm, successPanel, errorBanner, briefForm]) {
+      expect(src).not.toMatch(/rose-|emerald-|red-[0-9]/);
+    }
+    expect(contactForm).toContain("text-status-error");
+    expect(successPanel).toContain("text-status-success");
   });
 
   it("form fields, FAQ questions and the Work link are at least 44 px tall (and every active-form input/textarea/button carries min-h-[44px])", () => {
