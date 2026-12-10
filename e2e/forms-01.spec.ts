@@ -130,7 +130,12 @@ test.describe("YCN-FULL-V1-M14-FORMS-01: Two Forms E2E (@forms01)", () => {
     await page.getByRole("button", { name: "Send my enquiry" }).click();
 
     await expect(page.getByTestId("brief-submit-error")).toBeVisible();
-    await expect(page.getByTestId("brief-submit-error")).toContainText("Not confirmed yet");
+    if (process.env.NEXT_PUBLIC_SITE_ENV === "production") {
+      await expect(page.getByTestId("brief-submit-error")).toContainText("Form not available");
+      await expect(page.getByTestId("brief-copy-answers")).toBeVisible();
+    } else {
+      await expect(page.getByTestId("brief-submit-error")).toContainText("Not confirmed yet");
+    }
     await expect(page.locator("#brief-name")).toHaveValue("Ravi Kumar");
   });
 
