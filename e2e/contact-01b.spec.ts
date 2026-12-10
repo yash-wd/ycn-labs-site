@@ -671,8 +671,8 @@ if (SITE_ENV === "production") {
         { id: recentContactId, createdSql: "now() - interval '18 months'", contactSql: "now() - interval '2 months'" },
       ]) {
         await sql.unsafe(
-          `INSERT INTO leads (lead_id, idempotency_key, name, email, what_to_change, last_meaningful_contact_at, created_at)
-           VALUES ('${spec.id}', '${crypto.randomUUID()}', 'Ret User', '${spec.id}@example.invalid', 'Retention check ${uniqueTag}', ${spec.contactSql}, ${spec.createdSql})`
+          `INSERT INTO leads (lead_id, idempotency_key, enquiry_kind, name, email, what_to_change, last_meaningful_contact_at, created_at)
+           VALUES ('${spec.id}', '${crypto.randomUUID()}', 'legacy', 'Ret User', '${spec.id}@example.invalid', 'Retention check ${uniqueTag}', ${spec.contactSql}, ${spec.createdSql})`
         );
         await sql`
           INSERT INTO lead_consent_events (event_id, lead_id, purpose_code, event_action, processing_basis_code, notice_version_id, occurred_at, source_channel, form_revision)
