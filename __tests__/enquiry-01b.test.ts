@@ -113,7 +113,7 @@ import {
 } from "@/lib/db/schema";
 
 const APPENDIX_B_NORMALIZED_EXPECTED_TEXT = `Terms of Service
-Version 1 · Draft · Not yet in force
+Version 1 · In force from 22 December 2026
 
 1. Who we are
 YCN Labs is the trading name of Yaseen Sayyad, a sole proprietor based in Hyderabad, India. Email: hello@ycnlabs.com.
@@ -775,7 +775,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     }
   });
 
-  it("B08: /privacy matches Policy v2 canonical snapshot and /terms matches Appendix B, contain noindex, footer links, and keep non-enforced labels", () => {
+  it("B08: /privacy matches Policy v2 canonical snapshot and /terms matches Appendix B, with launch labels and footer links", () => {
     process.env.NEXT_PUBLIC_SITE_ENV = "production";
 
     const privacyHtml = renderToString(React.createElement(PrivacyPage));
@@ -785,7 +785,7 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     const renderedPrivacyText = extractLinesFromRenderedLegalHtml(privacyHtml).join("\n");
     const expectedPrivacyCanonical = [
       "Privacy Policy",
-      "Version 2 · Final draft · Not yet in force",
+      "Version 2 · In force from 22 December 2026",
       ...FORM_NOTICE_V2_TEXT.split("\n").map((l) => l.replace(/^- /, "")),
     ]
       .map((l) => l.trim())
@@ -800,12 +800,17 @@ describe("YCN-FULL-V1-ENQUIRY-01B Verification Suite", () => {
     expect(renderedTermsText).toBe(expectedTermsCanonical);
     expect(computeNoticeContentSha256(renderedTermsText)).toBe(computeNoticeContentSha256(expectedTermsCanonical));
 
-    expect(privacyHtml).toContain("Version 2 · Final draft · Not yet in force");
-    expect(termsHtml).toContain("Version 1 · Draft · Not yet in force");
-    expect(privacyHtml).not.toContain("In force from");
-    expect(termsHtml).not.toContain("In force from");
+    expect(privacyHtml).toContain("Version 2 · In force from 22 December 2026");
+    expect(termsHtml).toContain("Version 1 · In force from 22 December 2026");
+    expect(privacyHtml).not.toContain("Not yet in force");
+    expect(termsHtml).not.toContain("Not yet in force");
     expect(termsHtml).not.toContain("Draft [date]");
 
+    expect(privacyMetadata.title).toBe("Privacy Policy");
+    expect(termsMetadata.title).toBe("Terms of Service");
+    // Metadata is evaluated at import time, before this test sets
+    // production, so this checks the fail-safe default (noindex).
+    // Production "index, follow" is asserted in e2e/contact-01b.spec.ts.
     expect(privacyMetadata.robots).toEqual({ index: false, follow: true });
     expect(termsMetadata.robots).toEqual({ index: false, follow: true });
     expect(footerHtml).toContain('href="/privacy"');

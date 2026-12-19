@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LegalStatusBadge } from "@/components/legal/LegalStatusBadge";
+import { isStaging } from "@/lib/env/staging";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — YCN Labs",
+  title: "Privacy Policy",
   description:
     "Privacy policy for YCN Labs.",
   robots: {
-    index: false,
+    index: !isStaging(),
     follow: true,
   },
   alternates: {
@@ -246,7 +247,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <LegalStatusBadge>
-          Version 2 · Final draft · Not yet in force
+          Version 2 · In force from 22 December 2026
         </LegalStatusBadge>
       </div>
 
