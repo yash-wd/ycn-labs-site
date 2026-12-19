@@ -992,3 +992,51 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
 .v3-faq details[open] summary::after { content: "–"; }
 .v3-faq summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 4px; }
 .v3-faq details p { margin-top: var(--space-1); max-width: var(--measure); color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-title > span {
+    display: block;
+    animation: cinematic-rise 540ms cubic-bezier(.2,.75,.25,1) backwards;
+  }
+  .cinematic #hero-title > span + span { animation-delay: 120ms; }
+  .cinematic #hero-title:focus > span { animation: none; }
+  @keyframes cinematic-rise {
+    from { transform: translateY(.48em); clip-path: inset(0 0 100%); }
+    to { transform: translateY(0); clip-path: inset(-10%); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-title:focus { opacity: 1 !important; transform: none !important; }
+  .cinematic .cinematic-line {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+    height: 0;
+  }
+  .cinematic .cinematic-line::after {
+    content: "";
+    display: block;
+    height: 2px;
+    background: var(--r-link);
+  }
+  .cinematic .ycnr-numbergrid li { transition: opacity 200ms ease; }
+  .cinematic .ycnr-numbergrid li[data-dim]:not(:focus) { opacity: .86; }
+  .cinematic .ycnr-numbergrid li:focus-visible {
+    outline: 3px solid var(--r-link);
+    outline-offset: -4px;
+  }
+  .cinematic .cinematic-word { position: relative; color: var(--r-secondary); }
+  .cinematic .cinematic-word > span { position: absolute; inset: 0; color: var(--r-ink); }
+}
+
+html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion-hero-support] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .cinematic .ycnr-offer { transition: rotate .24s ease, box-shadow .24s ease; }
+  .cinematic .ycnr-offer:hover:not(:focus-visible) { rotate: 1 -1 0 3deg; }
+  .cinematic .ycnr-final-actions a:focus-visible { transform: none !important; }
+}

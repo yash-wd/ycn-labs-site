@@ -10,6 +10,7 @@ gsap.registerPlugin(ScrollTrigger);
 export interface UsePageMotionOptions {
   /** Skip hero G1/G2 if an entrance animation is currently active (H7). */
   deferHero?: boolean;
+  cinematic?: boolean;
 }
 
 /**
@@ -23,7 +24,7 @@ export function usePageMotion(
   rootRef: RefObject<HTMLElement | null>,
   options: UsePageMotionOptions = {}
 ) {
-  const { deferHero = false } = options;
+  const { deferHero = false, cinematic = false } = options;
 
   useEffect(() => {
     if (!isMotionEnabled()) return;
@@ -31,6 +32,16 @@ export function usePageMotion(
     if (!root) return;
 
     let cancelled = false;
+    if (cinematic) {
+      let dispose: (() => void) | undefined;
+      void Promise.all([import("./cinematic"), document.fonts.ready]).then(([module]) => {
+        if (!cancelled) dispose = module.mountCinematic(root);
+      });
+      return () => {
+        cancelled = true;
+        dispose?.();
+      };
+    }
     const mm = gsap.matchMedia();
 
     const revealElementImmediately = (el: HTMLElement) => {
@@ -209,5 +220,5 @@ export function usePageMotion(
       root.removeEventListener("focusin", onFocusIn);
       mm.revert();
     };
-  }, [rootRef, deferHero]);
+  }, [rootRef, deferHero, cinematic]);
 }

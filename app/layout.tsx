@@ -9,7 +9,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { isMotionEnabled } from "@/lib/motion/config";
+import { isCinematicEnabled, isMotionEnabled } from "@/lib/motion/config";
 
 const MOTION_PREPAINT_SCRIPT =
   '(function(){try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){var r=document.documentElement;r.classList.add("ycn-motion-ready");setTimeout(function(){r.classList.remove("ycn-motion-ready");},1500);}}catch(e){}})();';
@@ -82,7 +82,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" suppressHydrationWarning className="scroll-smooth">
+    <html lang="en" suppressHydrationWarning className={isCinematicEnabled() ? "scroll-smooth cinematic" : "scroll-smooth"}>
       <head>
         {/* Preload the Latin files, as next/font/google did for subsets: ["latin"]. */}
         <link rel="preload" href="/fonts/inter/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

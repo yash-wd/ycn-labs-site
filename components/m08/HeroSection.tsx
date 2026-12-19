@@ -1,3 +1,4 @@
+import { isCinematicEnabled } from "@/lib/motion/config";
 import React from 'react';
 import Link from 'next/link';
 import { HeroDeviceVisual } from './HeroDeviceVisual';
@@ -9,7 +10,7 @@ export function HeroSection() {
       <div className={styles.hero}>
         <div className={styles.heroCopy}>
           <h1 id="hero-title" tabIndex={-1}>
-            Websites that earn trust.
+            {isCinematicEnabled() ? <span>Websites that earn trust.</span> : "Websites that earn trust."}
             <span className={styles.accent}>Software that saves time.</span>
           </h1>
           <p className={styles.heroLead} data-motion-hero-support style={{ "--support-index": 0 } as React.CSSProperties}>

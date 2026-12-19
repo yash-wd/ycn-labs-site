@@ -6,3 +6,7 @@
 export function isMotionEnabled(): boolean {
   return process.env.NEXT_PUBLIC_MOTION_ENABLED === "true";
 }
+
+export function isCinematicEnabled(): boolean {
+  return isMotionEnabled() && process.env.NEXT_PUBLIC_MOTION_CINEMATIC === "true";
+}
