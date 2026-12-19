@@ -1020,14 +1020,13 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
     height: 2px;
     background: var(--r-link);
   }
-  .cinematic .ycnr-numbergrid li { transition: opacity 200ms ease; }
-  .cinematic .ycnr-numbergrid li[data-dim]:not(:focus) { opacity: .86; }
   .cinematic .ycnr-numbergrid li:focus-visible {
     outline: 3px solid var(--r-link);
     outline-offset: -4px;
   }
-  .cinematic .cinematic-word { position: relative; color: var(--r-secondary); }
-  .cinematic .cinematic-word > span { position: absolute; inset: 0; color: var(--r-ink); }
+  .cinematic .cinematic-row-mask,
+  .cinematic .cinematic-row { display: block; }
+  .cinematic .cinematic-word > span { display: inline-block; }
 }
 
 html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion-hero-support] {
@@ -1037,6 +1036,34 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
   .cinematic .ycnr-offer { transition: rotate .24s ease, box-shadow .24s ease; }
-  .cinematic .ycnr-offer:hover:not(:focus-visible) { rotate: 1 -1 0 3deg; }
+  .cinematic .ycnr-offer:hover:not(:focus-visible) { rotate: 1 -1 0 6deg; }
   .cinematic .ycnr-final-actions a:focus-visible { transform: none !important; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-foundation-root:is(:focus-within, [data-past]) div:has(> #hero-title),
+  .cinematic .ycnr > section > div:focus-within,
+  .cinematic .ycnr-numbergrid li:focus {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .cinematic .ycnr-offer { transition-property: rotate, border-color, box-shadow; }
+  .cinematic .ycnr-offer:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .cinematic #hero-foundation-root:not([data-entered]) [data-device] {
+    animation: cinematic-device 900ms cubic-bezier(.2,.75,.25,1) 660ms backwards;
+  }
+  .cinematic #hero-foundation-root:not([data-entered]) [data-device="phone"] {
+    animation-delay: 810ms;
+  }
+  @keyframes cinematic-device {
+    from { transform: translateY(80px) scale(.9); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  .cinematic .ycnr-offers { perspective: 1200px; }
+  .cinematic .ycnr-numbergrid li:focus > span > span:first-child {
+    transform: scale(1.35) !important;
+  }
 }
