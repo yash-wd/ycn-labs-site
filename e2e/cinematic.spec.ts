@@ -180,8 +180,8 @@ if (isCinematicEnabled()) {
         expect(await number.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m11)).toBeCloseTo(1.6);
         for (const [i, step] of steps.entries()) {
           if (i === active) continue;
-          expect(step.opacity).toBe(.4);
-          expect(steps[active].opacity - step.opacity).toBeGreaterThanOrEqual(.55);
+          expect(step.opacity).toBe(.62);
+          expect(steps[active].opacity - step.opacity).toBeGreaterThanOrEqual(.35);
           expect(Math.abs(step.x - steps[active].x)).toBeGreaterThanOrEqual(40);
           expect(step.x).toBe(i < active ? -40 : 64);
         }
@@ -351,4 +351,87 @@ if (isCinematicEnabled()) {
       return Math.abs(rect.top + rect.height / 2 - innerHeight / 2);
     })).toBeLessThan(2);
   });
+}
+
+if (isCinematicEnabled()) {
+  for (const [width, height] of [[375, 812], [1440, 900]]) {
+    test.describe("revision 6 at " + width, () => {
+      test.use({ viewport: { width, height }, hasTouch: width === 375 });
+
+      for (const motion of ["no-preference", "reduce"] as const) {
+        test("all six options stay visible with at least 70% of each selected demo, " + motion, async ({ page }) => {
+          await expect(page.locator(".cinematic-line")).toHaveCount(1);
+          if (motion === "reduce") {
+            await page.emulateMedia({ reducedMotion: motion });
+            await expect(page.locator(".cinematic-thread")).toHaveCount(0);
+          }
+          const options = page.locator("#showroom [role=tab]");
+          await expect(options).toHaveCount(6);
+          const samples = [];
+          for (const index of [1, 2, 3, 4, 5, 0]) {
+            const tab = options.nth(index);
+            if (width === 375) await tab.tap();
+            else await tab.click();
+            await expect(tab).toBeFocused();
+            await expect(tab).toHaveAttribute("aria-selected", "true");
+            await expect(page.locator("[data-cinematic-stage]")).not.toHaveAttribute("data-phase", /in|out/);
+            const panel = page.locator("#" + await tab.getAttribute("aria-controls"));
+            await expect(panel).toBeVisible();
+            const geometry = await panel.evaluate(el => {
+              const box = el.getBoundingClientRect();
+              const options = document.querySelector("#showroom [role=tablist]")!.getBoundingClientRect();
+              const header = document.querySelector("#navbar-root")!.getBoundingClientRect();
+              const visible = Math.min(innerHeight, box.bottom) - Math.max(0, options.bottom, box.top);
+              return {
+                minTap: Math.min(...Array.from(document.querySelectorAll("#showroom [role=tab]"), tab => tab.getBoundingClientRect().height)),
+                id: el.id, top: options.top, bottom: options.bottom, header: header.bottom,
+                left: options.left, right: options.right, fraction: visible / box.height,
+              };
+            });
+            samples.push(geometry);
+            expect(geometry.minTap).toBeGreaterThanOrEqual(44);
+            expect(geometry.top).toBeGreaterThanOrEqual(Math.max(0, geometry.header));
+            expect(geometry.bottom).toBeLessThanOrEqual(height);
+            expect(geometry.left).toBeGreaterThanOrEqual(0);
+            expect(geometry.right).toBeLessThanOrEqual(width);
+            expect(geometry.fraction).toBeGreaterThanOrEqual(.7);
+          }
+          await test.info().attach("options and demo " + width + " " + motion, { body: JSON.stringify(samples) });
+        });
+      }
+
+      test("signal runs from the phone to Start, rewinds and honours reduced motion", async ({ page }) => {
+        const thread = page.locator(".cinematic-thread");
+        await expect(thread).toHaveAttribute("aria-hidden", "true");
+        await expect(thread).toHaveCSS("pointer-events", "none");
+        const path = thread.locator("path");
+        await expect(path).toHaveAttribute("d", /^M/);
+        const progress = () => path.evaluate((el: SVGPathElement) =>
+          1 - parseFloat(getComputedStyle(el).strokeDashoffset) / el.getTotalLength());
+        await expect.poll(progress).toBeCloseTo(0, 4);
+        await expect(thread.locator("circle:not(.thread-head)")).toHaveCount(5);
+        const move = (fraction: number) => page.evaluate(f =>
+          scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * f, behavior: "instant" }), fraction);
+        await move(.45);
+        await expect.poll(progress).toBeGreaterThan(0);
+        expect(await progress()).toBeLessThan(1);
+        await move(1);
+        await expect.poll(progress).toBeCloseTo(1, 4);
+        const button = page.locator("#start .ycnr-cta-primary");
+        await expect(button).toHaveAttribute("data-thread-arrived", "");
+        const gap = await path.evaluate((el: SVGPathElement) => {
+          const tip = el.getPointAtLength(el.getTotalLength()).matrixTransform(el.getScreenCTM()!);
+          const r = document.querySelector("#start .ycnr-cta-primary")!.getBoundingClientRect();
+          return Math.hypot(Math.max(r.left - tip.x, tip.x - r.right, 0), Math.max(r.top - tip.y, tip.y - r.bottom, 0));
+        });
+        await test.info().attach("thread gap " + width, { body: String(gap) });
+        expect(gap).toBeLessThanOrEqual(24);
+        await move(0);
+        await expect.poll(progress).toBeCloseTo(0, 4);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(thread).toHaveCount(0);
+        await expect(button).not.toHaveAttribute("data-thread-arrived", "");
+      });
+    });
+  }
 }

@@ -2,6 +2,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
+import { signalThread } from "./signal-thread";
 import { trackHeader, readingPauses } from "./reading";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -175,7 +176,7 @@ export function mountCinematic(root: HTMLElement) {
             const duration = index === -1 ? 0 : .42;
             gsap.to(step, {
               x: active ? 0 : i < index ? -40 : 64, y: 0,
-              opacity: active ? 1 : .4, scale: active ? 1 : .92,
+              opacity: active ? 1 : .62, scale: active ? 1 : .92,
               clipPath: clear, duration, ease: "power3.out",
             });
             gsap.to(numbers[i], { scale: i === index ? 1.6 : 1, duration, ease: "power3.out" });
@@ -337,6 +338,7 @@ export function mountCinematic(root: HTMLElement) {
       if (work) context.add(work);
       if (pending.length) frame = requestAnimationFrame(nextGroup);
     }
+    signalThread(root, phone, desktop, signal);
     if (desktop) ScrollTrigger.refresh();
     else frame = requestAnimationFrame(nextGroup);
     return () => {

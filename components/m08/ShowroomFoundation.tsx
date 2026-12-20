@@ -46,9 +46,28 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
     const { signal } = controller;
     tabRefs.current[index]?.focus({ preventScroll: true });
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const box = frame.getBoundingClientRect();
-    const delta = box.top + box.height / 2 - window.innerHeight / 2;
-    const align = Math.abs(delta) > window.innerHeight * .15;
+    // Measure the stationary wrapper, even during a rapid second selection.
+    // On short screens the options stick as the caption scrolls out of view.
+    const wrap = frame.parentElement!;
+    const controls = wrap.querySelector<HTMLElement>(".cinematic-controls")!;
+    const tabs = controls.querySelector<HTMLElement>('[role="tablist"]')!;
+    const height = window.innerHeight;
+    const stageHeight = frame.offsetHeight;
+    const gap = controls.offsetHeight;
+    const available = height - stageHeight * .7;
+    const centred = (height - stageHeight) / 2;
+    const compact = gap + 8 > Math.min(available, centred + height * .2);
+    const header = document.getElementById("navbar-root")?.offsetHeight ?? 0;
+    const belowHeader = gap + header + 8;
+    let target = compact ? tabs.offsetHeight + 1 : Math.min(belowHeader, available);
+    if (reduced.matches) {
+      // The static header stays visible. Keep the original instant centring
+      // on short desktop screens, with the sticky controls below that header.
+      target = compact ? header + tabs.offsetHeight + 2 : Math.max(centred, Math.min(available, belowHeader));
+      if (height < stageHeight + header && tabs.offsetHeight < header) target = centred;
+    }
+    const delta = wrap.getBoundingClientRect().top + frame.offsetTop - target;
+    const align = Math.abs(delta) > 1;
     setPhase(null);
     if (align) {
       window.scrollBy({ top: delta, behavior: reduced.matches ? "instant" : "smooth" });
@@ -162,9 +181,48 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
     );
   });
 
+  const selectors = (
+    <>
+      <div
+        role="tablist"
+        aria-label={SELECTOR_GROUP_LABEL}
+        className={styles.selectors}
+      >
+        {SHOWROOM_MODES.map((mode, index) => {
+          const isSelected = activeMode === mode.id;
+          return (
+            <button
+              key={mode.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              id={`tab-${mode.id}`}
+              role="tab"
+              type="button"
+              aria-selected={isSelected}
+              aria-controls={`panel-${mode.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              className={styles.selector}
+              onClick={() => choose(index)}
+              onKeyDown={(e) => handleKeyDown(e, index)}
+            >
+              {renderIcon(mode.icon)}
+              <span>{mode.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Mode Caption */}
+      <div className={styles.modeMeta}>
+        <p id="mode-caption">{activeMeta.caption}</p>
+      </div>
+    </>
+  );
+
   return (
     <section aria-labelledby="showroom-title" className={styles.showroom} id="showroom">
-      <div className={styles.showroomWrap}>
+      <div className={styles.showroomWrap} data-demo-wrap={cinematic ? "" : undefined}>
         <h2 id="showroom-title" className={styles.showroomTitle}>
           Explore what we can build
         </h2>
@@ -172,41 +230,7 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
           Pick an example and try it. Everything here is a demo.
         </p>
 
-        {/* 6-Button Accessible Selector Grid */}
-        <div
-          role="tablist"
-          aria-label={SELECTOR_GROUP_LABEL}
-          className={styles.selectors}
-        >
-          {SHOWROOM_MODES.map((mode, index) => {
-            const isSelected = activeMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                ref={(el) => {
-                  tabRefs.current[index] = el;
-                }}
-                id={`tab-${mode.id}`}
-                role="tab"
-                type="button"
-                aria-selected={isSelected}
-                aria-controls={`panel-${mode.id}`}
-                tabIndex={isSelected ? 0 : -1}
-                className={styles.selector}
-                onClick={() => choose(index)}
-                onKeyDown={(e) => handleKeyDown(e, index)}
-              >
-                {renderIcon(mode.icon)}
-                <span>{mode.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Mode Caption */}
-        <div className={styles.modeMeta}>
-          <p id="mode-caption">{activeMeta.caption}</p>
-        </div>
+        {cinematic ? <div className="cinematic-controls">{selectors}</div> : selectors}
 
         {/* Live Announcement for Screen Readers */}
         <p role="status" aria-live="polite" className={styles.srOnly} id="mode-announcement">
