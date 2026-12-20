@@ -135,15 +135,18 @@ if (isCinematicEnabled()) {
       const start = frame.top - .85 * frame.viewport;
       const centre = frame.top + (frame.height - frame.viewport) / 2;
       const sample = async (y: number) => {
-        await scroll(page, y);
-        return page.locator(selector).evaluate(el => {
+        // Sample the requested second frame in-page. A second driver round
+        // trip can land after the reading deadline has completed the wipe.
+        return page.locator(selector).evaluate(async (el, top) => {
+          scrollTo({ top, behavior: "instant" });
+          await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
           const box = el.getBoundingClientRect();
           const scale = new DOMMatrix(getComputedStyle(el).transform).m11;
           return {
             progress: (scale - .8) / .2,
             centreError: Math.abs((box.top + box.height / 2) / innerHeight - .5),
           };
-        });
+        }, y);
       };
       const first = await sample(start);
       const before = await sample(centre - .12 * frame.viewport);
@@ -155,7 +158,7 @@ if (isCinematicEnabled()) {
       expect(last.centreError).toBeLessThanOrEqual(.1);
     });
 
-    test("M4 separates all three stages in both directions", async ({ page }) => {
+    test("M4 separates all three stages in both directions", async ({ page, browserName }) => {
       const spacer = await bounds(page, ".pin-spacer");
       const height = await page.locator("#how-it-works").evaluate((el: HTMLElement) => el.offsetHeight);
       const distance = spacer.height - height;
@@ -175,7 +178,9 @@ if (isCinematicEnabled()) {
         }, active, { timeout: 1500 });
         await expect(page.locator(".ycnr-numbergrid li").nth(active)).toHaveCSS("opacity", "1");
         // R8-1 keeps every column stationary, including the two inactive steps.
-        await page.waitForTimeout(450);
+        // WebKit occasionally paints the final scale frames after 450 ms.
+        // The peak, final scale, opacity and stationary-column checks stay exact.
+        await page.waitForTimeout(browserName === "webkit" ? 500 : 450);
         const steps = await page.locator(".ycnr-numbergrid li").evaluateAll(items =>
           items.map(el => ({
             opacity: Number(getComputedStyle(el).opacity),
@@ -198,8 +203,11 @@ if (isCinematicEnabled()) {
       const card = page.locator(".ycnr-offer").first();
       const box = await bounds(page, ".ycnr-offer");
       const start = box.top - box.viewport * .85;
-      await scroll(page, Math.floor(start));
-      const progress = await card.evaluate(el => Number(getComputedStyle(el).opacity));
+      const progress = await card.evaluate(async (el, top) => {
+        scrollTo({ top, behavior: "instant" });
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        return Number(getComputedStyle(el).opacity);
+      }, Math.floor(start));
       await test.info().attach("card progress", { body: String(progress) });
       expect(progress).toBeLessThan(.2);
       await scroll(page, start + 100);

@@ -43,6 +43,7 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
   let stop = 0;
   let settle = 0;
   let finish = 0;
+  let paint = 0;
   let previous = window.scrollY;
   let lastScroll = 0;
   let quickUntil = 0;
@@ -52,7 +53,7 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
   root.addEventListener("click", event => {
     if (event.target instanceof Element && event.target.closest('a[href^="#"]')) markJump();
   }, { signal });
-  function onScroll() {
+  function onScroll(event: Event) {
     const distance = Math.abs(window.scrollY - previous);
     const now = performance.now();
     if (distance >= Math.min(120, innerHeight * .2) ||
@@ -62,6 +63,7 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
     clearTimeout(stop);
     clearTimeout(settle);
     clearTimeout(finish);
+    cancelAnimationFrame(paint);
     root.removeAttribute("data-reading");
     stop = window.setTimeout(() => {
       const track = root.querySelector<HTMLElement>(".cinematic-track");
@@ -73,10 +75,10 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
       }
       root.setAttribute("data-reading", "");
     }, 440);
-    // Fast arrivals settle by 340ms. Allow normal entrances their full
+    // Budget from the scroll event, including layout and timer delays. Allow normal entrances their full
     // duration and row stagger, even if the reader stops scrolling.
     const jump = performance.now() < quickUntil;
-    settle = window.setTimeout(() => {
+    const settleVisible = () => {
       const visible = [...reveals].filter(([el]) => {
         const box = el.getBoundingClientRect();
         // A translated card can be just outside the viewport while its
@@ -87,9 +89,17 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
       for (const [, tween] of visible) {
         if (tween.progress() < 1 && !tween.isActive()) tween.timeScale(1).play();
       }
-      finish = window.setTimeout(() => {
+      const complete = () => {
         for (const [, tween] of visible) tween.progress(1).pause();
-      }, jump ? 180 : 850);
+      };
+      const remaining = jump ? 240 - (performance.now() - event.timeStamp) : 850;
+      if (remaining <= 0) complete();
+      else finish = window.setTimeout(complete, remaining);
+    };
+    // Give the entry frame a chance to paint before advancing a scrubbed
+    // frame to rest. Count that paint time against the same jump budget.
+    settle = window.setTimeout(() => {
+      paint = requestAnimationFrame(settleVisible);
     }, jump ? 160 : 40);
   }
   window.addEventListener("scroll", onScroll, { passive: true, signal });
@@ -97,6 +107,7 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
     clearTimeout(stop);
     clearTimeout(settle);
     clearTimeout(finish);
+    cancelAnimationFrame(paint);
     root.removeAttribute("data-reading");
     root.style.removeProperty("--step-progress");
     reveals.clear();

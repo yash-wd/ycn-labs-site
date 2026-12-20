@@ -58,6 +58,8 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
     let timer = 0;
     let frame = 0;
 
+    const stage = node.querySelector<HTMLElement>("[data-cinematic-stage]")!;
+    let pressing = false;
     const shouldRun = () => {
       const fraction = coverage(node);
       const focused = node.contains(document.activeElement) ? document.activeElement : null;
@@ -65,11 +67,12 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
       // Keep keyboard and form focus protected without locking future visits.
       if (!fraction) {
         manual.current = false;
+        node.removeAttribute("data-manual");
         pointerSelection.current = focused?.matches('[role="tab"]:not(:focus-visible)') ? focused : null;
       }
       const holdFocus = focused && focused !== playback.current && (focused !== pointerSelection.current || focused.matches(":focus-visible"));
       return fraction > 0 && fraction <= .4 && !paused && !manual.current && !media.matches &&
-        !document.hidden && !holdFocus;
+        !document.hidden && !holdFocus && !pressing;
     };
     function update() {
       frame = 0;
@@ -87,6 +90,33 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
       }
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    // A touch need not focus a button. Do not advance while it is held.
+    node.addEventListener("pointerdown", event => {
+      if (!event.isPrimary) return;
+      // Preserve the actual on-screen frame, even if a scroll or reading
+      // deadline completes the entrance while the pointer is still down.
+      const panel = stage.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
+      stage.style.setProperty("--pressed-frame", getComputedStyle(panel).transform);
+      stage.setAttribute("data-pressed", "");
+      pressing = true;
+      update();
+    }, { signal, capture: true });
+    const clearFrame = () => {
+      stage.removeAttribute("data-pressed");
+      stage.style.removeProperty("--pressed-frame");
+    };
+    const release = () => {
+      if (!pressing) return;
+      pressing = false;
+      clearFrame();
+      schedule();
+    };
+    for (const type of ["pointerup", "pointercancel"] as const) {
+      window.addEventListener(type, event => {
+        if (event.isPrimary) release();
+      }, { signal });
+    }
+    window.addEventListener("blur", release, { signal });
     const resize = new ResizeObserver(schedule);
     resize.observe(node);
     for (const target of [window, window.visualViewport]) {
@@ -101,6 +131,7 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
     update();
     return () => {
       events.abort();
+      clearFrame();
       resize.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(timer);
@@ -110,10 +141,19 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
   return {
     section, running, playback, paused,
     toggle: () => {
-      if (paused) manual.current = false;
+      if (paused) {
+        manual.current = false;
+        section.current?.removeAttribute("data-manual");
+      }
       setPaused(!paused);
     },
-    stop: () => { manual.current = true; setRunning(false); },
+    stop: () => {
+      // Once selected, the demo stays stationary while the visitor aims
+      // at successive controls. Full exit or explicit Play restores entry.
+      manual.current = true;
+      section.current?.setAttribute("data-manual", "");
+      setRunning(false);
+    },
   };
 }
 

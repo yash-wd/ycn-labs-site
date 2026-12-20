@@ -1114,13 +1114,17 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     transition: transform 300ms ease-in;
   }
   .cinematic #navbar-root[data-auto-hide]:has(:focus-visible) { transition: none; }
-  /* Animate the newly selected panel only. Content and focus swap immediately. */
+  /* Never let a scroll tween change the hit target during a press. */
+  .cinematic [data-cinematic-stage][data-pressed] > [role="tabpanel"] {
+    transform: var(--pressed-frame) !important;
+  }
+  /* Crossfade without translating the live controls. */
   .cinematic [data-cinematic-stage] > [role="tabpanel"]:not([hidden]) {
     animation: showroom-arrive 620ms cubic-bezier(.25,.65,.3,1);
   }
   @keyframes showroom-arrive {
-    from { opacity: .7; translate: 0 6px; }
-    to { opacity: 1; translate: 0 0; }
+    from { opacity: .7; }
+    to { opacity: 1; }
   }
   html.cinematic #hero-foundation-root[data-entered] [data-motion-hero-support] {
     animation: none;
@@ -1147,7 +1151,7 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   .cinematic [data-reading] .cinematic-line:empty { transform: none !important; }
   .cinematic [data-reading] .ycnr-numbergrid li:not([data-inactive]) > span > span {
     transform: none !important;
-    transition: transform 180ms ease-out 100ms;
+    transition: transform 180ms ease-out;
   }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
@@ -1166,9 +1170,12 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   .cinematic .ycnr-offer[data-lit]:hover:not(:focus-visible)::after { opacity: .12; }
 }
 
+.cinematic #showroom[data-manual] [role="tabpanel"] {
+  transform: none !important;
+  clip-path: none !important;
+}
 .cinematic #showroom:has(:focus-visible, [role="tabpanel"]:focus-within) [role="tabpanel"] {
   clip-path: none !important;
-  transform: none !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -115,7 +115,7 @@ export function mountCinematic(root: HTMLElement) {
         end: () => framePoint(.5) - innerHeight * .5,
       },
     });
-    panels.forEach(panel => finishOnFocus(panel, wipe));
+    // Focusing a demo control must not complete the wipe between down and up.
     reveals.set(get("[data-cinematic-stage]"), wipe);
 
     const process = get("#how-it-works");
@@ -234,7 +234,9 @@ export function mountCinematic(root: HTMLElement) {
             // Preserve the 80ms rewind before the jump failsafe resumes reading.
             onLeaveBack: self => { self.animation?.timeScale(-.74 / .08).resume(); },
             onEnter: self => { self.animation?.timeScale(1); },
-            start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop) + " 85%)",
+            // Cross the boundary before starting. A fractional WebKit
+            // offset can otherwise start the rise on the threshold itself.
+            start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop + 1) + " 85%)",
           },
         });
         reveals.set(card, tween);

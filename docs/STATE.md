@@ -1,6 +1,6 @@
 # YCN Labs — Verified Project State
 
-- [ ] **[LOCAL-WIP]** M16 prototype · revision 13, C1–C5. Below 1280 px show the return arrow on upward scroll only, clear of controls and footer, with a 1.5 s idle delay. Keep it on calm legal pages intentionally, never on forms. Protect line descenders, rotate examples every four seconds and verify wheel and touch header behavior. Retain gates and await #4 review. No change to readiness counts.
+- [ ] **[LOCAL-WIP]** M16 prototype · revision 14, D1–D4. Keep showroom controls stationary through release and the stage height stable across all six examples. Verify motion, jumps and reading at rest in WebKit and Chromium at 393×852 and 1440×900 before each report. Retain performance gates and independent review. Draft #72 only. No change to readiness counts.
 
 **Timestamp:** 2026-10-17
 **Active Development Repository:** `https://github.com/yash-wd/ycn-labs-site`  
