@@ -672,7 +672,7 @@ export function HomepageR2() {
             <div className="ycnr-trust-feature">
               <span className="ycnr-trust-overline">Who you work with</span>
               <div className="ycnr-trust-glyph" aria-hidden="true">
-                YCN<span>•</span>
+                YCN
               </div>
               <h3>Talk directly with the person building your project.</h3>
               <p>
