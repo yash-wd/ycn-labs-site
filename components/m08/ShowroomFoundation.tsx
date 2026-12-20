@@ -27,7 +27,7 @@ import { ExampleStore } from './demos/ExampleStore';
 import { ExampleLearning } from './demos/ExampleLearning';
 import styles from './ShowroomFoundation.module.css';
 
-const rotationMs = 3000;
+const rotationMs = 4000;
 
 // The threshold is a share of the screen, even when a demo is taller than it.
 // Only the leading and trailing glimpses rotate. Stop while the visitor reads.

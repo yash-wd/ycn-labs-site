@@ -1,6 +1,6 @@
 # YCN Labs — Prioritized Delivery Backlog
 
-- [ ] **[LOCAL-WIP]** M16 prototype · revision 12, B1–B4. Keep the shop hero, three-second edge rotation and keyboard-safe header. Restore pause and play. Check arrow clearance at 320/375/414 and omit it on form routes. Keep form and legal pages calm. Retire unused H-2 artwork and retain shop tests. Verify mobile gates before #4 review. No change to readiness counts.
+- [ ] **[LOCAL-WIP]** M16 prototype · revision 13, C1–C5. Below 1280 px show the return arrow on upward scroll only, clear of controls and footer, with a 1.5 s idle delay. Keep it on calm legal pages intentionally, never on forms. Protect line descenders, rotate examples every four seconds and verify wheel and touch header behavior. Retain gates and await #4 review. No change to readiness counts.
 
 **Strategy:** Ship customer-facing functionality and verify real enquiry workflows under risk-tiered gates.  
 **Operating Principle:** Raw command evidence strictly outranks narrative summaries.  

@@ -110,20 +110,75 @@ export function SiteMotion() {
       motion?.abort();
     };
 
+    const wide = matchMedia("(min-width: 1280px)");
+    const footer = document.querySelector("footer:not(main footer)");
+    let previous = scrollY;
+    let upward = false;
+    let idle = 0;
+    let fade: Animation | undefined;
     let frame = 0;
+
+    const hide = () => {
+      fade?.cancel();
+      fade = undefined;
+      if (!control.hidden) control.hidden = true;
+      if (control.inert) control.inert = false;
+    };
+    const expire = () => {
+      if (wide.matches || control.matches(":focus-visible")) return;
+      if (control.hidden) {
+        upward = false;
+        return;
+      }
+      upward = false;
+      if (calm || reduced.matches) return hide();
+      control.inert = true;
+      fade = control.animate({ opacity: [1, 0] }, { duration: 180, fill: "forwards" });
+      fade.onfinish = hide;
+    };
     const paint = () => {
       frame = 0;
       const max = document.documentElement.scrollHeight - innerHeight;
       const focused = document.activeElement;
-      const visible = scrollY >= Math.min(560, innerHeight * .8) &&
-        !document.querySelector('#navbar-menu-capsule-button[aria-expanded="true"]') &&
-        !focused?.matches("input,textarea,select,[contenteditable=true]") && !blocked(control);
-      if (control.hidden === visible) control.hidden = !visible;
-      if (visible) control.style.setProperty("--read", String(Math.min(1, scrollY / Math.max(1, max))));
+      const narrow = !wide.matches;
+      const y = Math.max(0, Math.min(max, scrollY));
+      const moving = y !== previous;
+      if (moving) {
+        upward = narrow && y < previous;
+        previous = y;
+        clearTimeout(idle);
+        if (upward) idle = window.setTimeout(expire, 1500);
+      }
+      // Short pages may offer only a small clear gap before the footer.
+      const eligible = narrow
+        ? y > 96 && (!footer || footer.getBoundingClientRect().top >= innerHeight)
+        : y >= Math.min(560, innerHeight * .8);
+      if (!eligible || (narrow && !upward && (moving || !fade)) ||
+          document.querySelector('#navbar-menu-capsule-button[aria-expanded="true"]') ||
+          focused?.matches("input,textarea,select,[contenteditable=true]") || blocked(control)) {
+        return hide();
+      }
+      if (fade && !moving && narrow) return;
+      if (fade) hide();
+      if (control.hidden) control.hidden = false;
+      control.style.setProperty("--read", String(Math.min(1, y / Math.max(1, max))));
     };
     const update = () => { if (!frame) frame = requestAnimationFrame(paint); };
     const resize = new ResizeObserver(update);
     resize.observe(document.body);
+    control.addEventListener("blur", () => {
+      if (!wide.matches) {
+        clearTimeout(idle);
+        idle = window.setTimeout(expire, 1500);
+      }
+    }, { signal });
+    wide.addEventListener("change", () => {
+      upward = false;
+      previous = scrollY;
+      clearTimeout(idle);
+      hide();
+      update();
+    }, { signal });
     const changes = new MutationObserver(update);
     changes.observe(document.body, {
       childList: true, subtree: true, attributes: true,
@@ -142,6 +197,8 @@ export function SiteMotion() {
       motion?.abort();
       resize.disconnect();
       changes.disconnect();
+      clearTimeout(idle);
+      hide();
       cancelAnimationFrame(frame);
     };
   }, [path, calm]);

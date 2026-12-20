@@ -1026,6 +1026,12 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
     outline: 3px solid var(--r-link);
     outline-offset: -4px;
   }
+  /* Reserve the complete 18px line rise plus descenders without reflow. */
+  .cinematic .cinematic-heading-mask,
+  .cinematic .cinematic-row-mask {
+    padding-bottom: calc(18px + .24em);
+    margin-bottom: calc(-18px - .24em);
+  }
   .cinematic .cinematic-row-mask,
   .cinematic .cinematic-row { display: block; }
   .cinematic .cinematic-word > span { display: inline-block; }

@@ -348,3 +348,55 @@ if (isCinematicEnabled()) {
     });
   }
 }
+
+if (isCinematicEnabled()) {
+  for (const [width, height] of [[375, 812], [1440, 900]]) {
+    test(`C3 full glyphs fit the rising line masks at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await ready(page);
+      const result = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const heading = document.querySelector("#ycnr-process-heading")!;
+        const lines = [...heading.querySelectorAll<HTMLElement>(".cinematic-heading")];
+        const context = document.createElement("canvas").getContext("2d")!;
+        const metrics = lines.map(line => {
+          const style = getComputedStyle(line);
+          context.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+          const ink = context.measureText(line.innerText);
+          // A zero-height inline block sits exactly on the text baseline.
+          const marker = document.createElement("span");
+          marker.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+          line.appendChild(marker);
+          const baseline = marker.getBoundingClientRect().top - line.getBoundingClientRect().top;
+          marker.remove();
+          return { line, baseline, ink };
+        });
+        let minClearance = Infinity;
+        let moving = false;
+        let atRest = false;
+        const start = performance.now();
+        scrollBy({ top: heading.getBoundingClientRect().top - innerHeight * .72, behavior: "instant" });
+        do {
+          await new Promise(requestAnimationFrame);
+          for (const { line, baseline, ink } of metrics) {
+            const rect = line.getBoundingClientRect();
+            const mask = line.parentElement!.getBoundingClientRect();
+            const position = rect.top + baseline;
+            minClearance = Math.min(minClearance, position - ink.actualBoundingBoxAscent - mask.top,
+              mask.bottom - position - ink.actualBoundingBoxDescent);
+            if (line.innerText.includes("day one.")) {
+              if (rect.top > mask.top + 1) moving = true;
+              atRest = Math.abs(rect.top - mask.top) < .5 && +getComputedStyle(line).opacity === 1;
+            }
+          }
+        } while (performance.now() - start < 1150);
+        return { count: lines.length, minClearance, moving, atRest };
+      });
+      await test.info().attach("Glyph clearance", { body: JSON.stringify(result) });
+      expect(result.count).toBeGreaterThan(0);
+      expect(result.moving).toBe(true);
+      expect(result.atRest).toBe(true);
+      expect(result.minClearance).toBeGreaterThanOrEqual(0);
+    });
+  }
+}

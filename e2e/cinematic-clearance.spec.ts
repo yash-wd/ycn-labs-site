@@ -45,7 +45,12 @@ if (isCinematicEnabled()) {
     await expect(page.locator("#navbar-root")).toHaveAttribute("data-auto-hide", "");
     await page.evaluate(() => document.fonts.ready);
     for (const top of [2382, 2562]) {
-      await page.evaluate(y => scrollTo({ top: y, behavior: "instant" }), top);
+      await page.evaluate(async y => {
+        scrollTo({ top: y + 100, behavior: "instant" });
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        scrollTo({ top: y, behavior: "instant" });
+      }, top);
       const arrow = page.locator(".site-top");
       await expect(arrow).toBeVisible();
       const samples = await arrow.evaluate(async node => {
@@ -59,11 +64,35 @@ if (isCinematicEnabled()) {
         return [...positions];
       });
       expect(samples).toEqual(["12,750,true"]);
+      await expect(arrow).toBeHidden({ timeout: 1500 });
     }
   });
 
-  for (const [width, height] of [[320, 666], [375, 812], [414, 896]]) {
-    test(`B1 arrow avoids controls across all routes at ${width}px`, async ({ page }) => {
+  test("C1 scrolling down during the idle fade keeps the arrow hidden", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/blog/before-you-rebuild-your-business-website");
+    await expect(page.locator("#navbar-root")).toHaveAttribute("data-auto-hide", "");
+    await page.evaluate(() => document.fonts.ready);
+    const state = await page.locator(".site-top").evaluate(async node => {
+      if (!(node instanceof HTMLButtonElement)) throw new Error("Expected the back-to-top button");
+      const frame = () => new Promise(requestAnimationFrame);
+      scrollTo({ top: 2482, behavior: "instant" });
+      await frame();
+      await frame();
+      scrollTo({ top: 2382, behavior: "instant" });
+      const end = performance.now() + 2500;
+      while (!node.inert && performance.now() < end) await frame();
+      const fading = node.inert && !node.hidden;
+      scrollBy({ top: 1, behavior: "instant" });
+      await frame();
+      await frame();
+      return { fading, hidden: node.hidden };
+    });
+    expect(state).toEqual({ fading: true, hidden: true });
+  });
+
+  for (const [width, height] of [[320, 666], [375, 812], [414, 896], [768, 1024], [1024, 768]]) {
+    test(`C1 arrow avoids controls across all routes at ${width}px`, async ({ page }) => {
       test.setTimeout(150_000);
       await page.setViewportSize({ width, height });
       for (const route of routes) {
@@ -71,19 +100,28 @@ if (isCinematicEnabled()) {
         expect(response?.status(), route).toBe(route === "/not-a-real-path" ? 404 : 200);
         await expect(page.locator("#navbar-root")).toHaveAttribute("data-auto-hide", "");
         if (route === "/") await expect(page.locator(".cinematic-line")).toHaveCount(1);
-        const result = await page.evaluate(async () => {
+        const result = await page.evaluate(async requireVisible => {
           await document.fonts.ready;
           const arrow = document.querySelector<HTMLElement>(".site-top");
           const hits: string[] = [];
           let visible = 0;
           const end = document.documentElement.scrollHeight - innerHeight;
-          for (let i = 0; i < 20; ++i) {
-            scrollTo({ top: end * i / 19, behavior: "instant" });
+          const footer = document.querySelector("footer:not(main footer)")!;
+          async function sample(top: number, up: boolean) {
+            scrollTo({ top, behavior: "instant" });
             await new Promise(requestAnimationFrame);
             await new Promise(requestAnimationFrame);
-            if (!arrow || arrow.hidden) continue;
+            if (!arrow) return;
+            const css = getComputedStyle(arrow);
             const box = arrow.getBoundingClientRect();
+            const tappable = arrow.contains(document.elementFromPoint(box.x + 23, box.y + 23));
+            if (arrow.hidden || css.visibility !== "visible" || css.pointerEvents === "none") {
+              if (tappable) hits.push("hidden hit target");
+              return;
+            }
+            if (!up || !tappable || arrow.inert) hits.push("unexpected arrow at " + scrollY);
             if (box.right > innerWidth / 2) hits.push("badge corner");
+            if (box.bottom > footer.getBoundingClientRect().top) hits.push("footer");
             visible++;
             for (const element of document.querySelectorAll("p, h1, h2, h3, h4, h5, h6, a[href], button, input, textarea, select, label, summary, [role=button], [role=link]")) {
               if (element === arrow) continue;
@@ -92,11 +130,22 @@ if (isCinematicEnabled()) {
                   r.top < box.bottom && r.bottom > box.top) hits.push(element.tagName + " at " + scrollY);
             }
           }
-          return { exists: !!arrow, visible, hits };
-        });
+          for (let i = 0; i < 20; i++) await sample(end * i / 19, false);
+          for (let i = 19; i >= 0; i--) await sample(end * i / 19, true);
+          const visibleInSweep = visible;
+          // Even spacing can miss a narrow gap. Require a real tap target
+          // between samples too, so a permanently hidden button cannot pass.
+          if (requireVisible && !visible) {
+            const limit = footer.getBoundingClientRect().top - innerHeight;
+            await sample(end, false);
+            for (let y = Math.floor(limit); y > 96 && !visible; y -= 8) await sample(y, true);
+          }
+          return { exists: !!arrow, visible, visibleInSweep, hits };
+        }, ["/", "/work", "/privacy", "/terms", "/blog/before-you-rebuild-your-business-website"].includes(route));
+        await test.info().attach(route, { body: JSON.stringify(result) });
         expect(result.exists, route).toBe(!forms.includes(route));
         expect(result.hits, route).toEqual([]);
-        if (["/", "/work", "/blog/before-you-rebuild-your-business-website"].includes(route)) {
+        if (["/", "/work", "/privacy", "/terms", "/blog/before-you-rebuild-your-business-website"].includes(route)) {
           expect(result.visible, route).toBeGreaterThan(0);
         }
       }

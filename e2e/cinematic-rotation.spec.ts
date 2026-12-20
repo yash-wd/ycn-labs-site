@@ -18,7 +18,7 @@ if (isCinematicEnabled()) {
     await page.mouse.move(1, 1);
   });
 
-  test("X6 three-second advance keeps focus, scroll and live region quiet", async ({ page }) => {
+  test("X6 four-second advance keeps focus, scroll and live region quiet", async ({ page }) => {
     // At 1440 the first viewport already contains part of the showroom.
     // Start at rest to measure a whole cycle instead of the remainder of one.
     const bar = page.locator(progress);
@@ -27,10 +27,10 @@ if (isCinematicEnabled()) {
     await expect(page.locator(selected)).toHaveText("Websites");
     await glimpse(page);
     await expect(bar).toHaveCSS("animation-play-state", "running");
-    await expect(bar).toHaveCSS("animation-duration", "3s");
+    await expect(bar).toHaveCSS("animation-duration", "4s");
     const before = await page.evaluate(() => scrollY);
     const focus = await page.evaluateHandle(() => document.activeElement);
-    await page.waitForTimeout(2400);
+    await page.waitForTimeout(3400);
     await expect(page.locator(selected)).toHaveText("Websites");
     await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 1200 });
     await expect(page.locator("#mode-announcement")).toBeEmpty();
@@ -45,16 +45,16 @@ if (isCinematicEnabled()) {
     await expect(bar).toHaveCount(1);
     await glimpse(page, .41);
     await expect(bar).toHaveCount(0);
-    await page.waitForTimeout(3300);
+    await page.waitForTimeout(4300);
     await expect(page.locator(selected)).toHaveText("Websites");
     await glimpse(page, .35);
     await expect(bar).toHaveCount(1);
     await page.locator(selected).evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
     await expect(bar).toHaveCount(0);
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(4200);
     await expect(page.locator(selected)).toHaveText("Websites");
     await page.locator(selected).blur();
-    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4000 });
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5000 });
   });
 
   test("B3 keyboard pause persists on re-entry and play respects viewport coverage", async ({ page }) => {
@@ -74,7 +74,7 @@ if (isCinematicEnabled()) {
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     await expect(page.locator("#showroom")).not.toBeInViewport();
     await glimpse(page);
-    await page.waitForTimeout(3300);
+    await page.waitForTimeout(4300);
     await expect(page.locator(selected)).toHaveText("Websites");
     await expect(page.locator(progress)).toHaveCount(0);
     await glimpse(page, .65);
@@ -82,7 +82,7 @@ if (isCinematicEnabled()) {
     await expect(button).toBeFocused();
     await expect(page.locator(progress)).toHaveCount(0);
     await glimpse(page);
-    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4200 });
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5200 });
     await expect(button).toBeFocused();
   });
 
@@ -91,16 +91,16 @@ if (isCinematicEnabled()) {
     await page.waitForTimeout(800);
     await glimpse(page);
     for (const label of ["Web apps", "Automation", "CRM & admin", "Online store", "Learning platform", "Websites"]) {
-      await expect(page.locator(selected)).toHaveText(label, { timeout: 4100 });
+      await expect(page.locator(selected)).toHaveText(label, { timeout: 5100 });
     }
     await page.locator("#showroom").evaluate(node => node.scrollIntoView({behavior: "instant"}));
     await expect(page.locator(progress)).toHaveCount(0);
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(4200);
     await expect(page.locator(selected)).toHaveText("Websites");
     await page.locator("#showroom").evaluate(node => scrollBy({
       top: node.getBoundingClientRect().bottom - innerHeight * .35, behavior: "instant",
     }));
-    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4000 });
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5000 });
   });
 
   test("X6 manual selection holds until full exit and re-entry", async ({ page }) => {
@@ -112,14 +112,14 @@ if (isCinematicEnabled()) {
     await page.locator(selected).blur();
     await page.mouse.move(1, 1);
     await expect(page.locator(progress)).toHaveCount(0);
-    await page.waitForTimeout(6200);
+    await page.waitForTimeout(8200);
     await expect(page.locator(selected)).toHaveText("Automation");
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     await expect(page.locator("#showroom")).not.toBeInViewport();
     await expect(page.locator(progress)).toHaveCount(0);
     await glimpse(page);
     await expect(page.locator(progress)).toHaveCSS("animation-play-state", "running");
-    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 7000 });
+    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 8000 });
   });
 
   test("a clicked tab can retain pointer focus after leaving and returning", async ({ page }) => {
@@ -129,8 +129,8 @@ if (isCinematicEnabled()) {
     await expect(page.locator("#showroom")).not.toBeInViewport();
     await page.waitForTimeout(120);
     await glimpse(page);
-    await expect(page.locator(selected)).toHaveText("Automation", { timeout: 4200 });
-    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 4200 });
+    await expect(page.locator(selected)).toHaveText("Automation", { timeout: 5200 });
+    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 5200 });
   });
 
   test("X6 reduced motion permits manual selection only", async ({ page }) => {
@@ -138,7 +138,7 @@ if (isCinematicEnabled()) {
     await glimpse(page);
     await expect(page.locator(progress)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(Play|Pause) examples$/ })).toHaveCount(0);
-    await page.waitForTimeout(6200);
+    await page.waitForTimeout(8200);
     await expect(page.locator(selected)).toHaveText("Websites");
     await page.locator("#tab-store").click();
     await expect(page.locator(selected)).toHaveText("Online store");

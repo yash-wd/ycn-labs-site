@@ -62,7 +62,7 @@ export function mountCinematic(root: HTMLElement) {
       guard.observe(title);
       const label = title.innerText.replace(/\s+/g, " ");
       SplitText.create(title, {
-        type: "lines", mask: "lines", autoSplit: true,
+        type: "lines", mask: "lines", linesClass: "cinematic-heading", autoSplit: true,
         onSplit: split => rise(title, split.lines, label),
       });
     }
