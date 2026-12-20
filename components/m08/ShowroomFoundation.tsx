@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, KeyboardEvent } from 'react';
+import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import {
   Globe,
   Smartphone,
@@ -24,9 +24,66 @@ import { ExampleStore } from './demos/ExampleStore';
 import { ExampleLearning } from './demos/ExampleLearning';
 import styles from './ShowroomFoundation.module.css';
 
-export function ShowroomFoundation() {
+export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean }) {
   const [activeMode, setActiveMode] = useState<ShowroomMode>('website');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const stage = useRef<HTMLDivElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const [phase, setPhase] = useState<"out" | "in" | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  const choose = (index: number) => {
+    const mode = SHOWROOM_MODES[index].id;
+    const frame = stage.current;
+    if (!cinematic || !frame) {
+      setActiveMode(mode);
+      return;
+    }
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    tabRefs.current[index]?.focus({ preventScroll: true });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const box = frame.getBoundingClientRect();
+    const delta = box.top + box.height / 2 - window.innerHeight / 2;
+    const align = Math.abs(delta) > window.innerHeight * .15;
+    setPhase(null);
+    if (align) {
+      window.scrollBy({ top: delta, behavior: reduced.matches ? "instant" : "smooth" });
+    }
+    if (reduced.matches || mode === activeMode) {
+      setActiveMode(mode);
+      pending.current = null;
+      return;
+    }
+
+    // Native scroll duration varies by browser. Wait for it to settle, and
+    // cancel pending changes if another option is selected in the meantime.
+    let timer: number;
+    const swap = () => {
+      window.removeEventListener("scroll", settle);
+      setPhase("out");
+      timer = window.setTimeout(() => {
+        setActiveMode(mode);
+        setPhase("in");
+        timer = window.setTimeout(() => {
+          setPhase(null);
+          pending.current = null;
+        }, 450);
+      }, 250);
+    };
+    const settle = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(swap, 90);
+    };
+    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    if (align) {
+      window.addEventListener("scroll", settle, { signal, passive: true });
+      settle();
+    } else swap();
+  };
 
   const activeIndex = SHOWROOM_MODES.findIndex((m) => m.id === activeMode);
   const activeMeta = SHOWROOM_MODES[activeIndex] || SHOWROOM_MODES[0];
@@ -52,8 +109,14 @@ export function ShowroomFoundation() {
     }
 
     const nextMode = SHOWROOM_MODES[nextIndex].id;
+    if (pending.current) {
+      pending.current.abort();
+      pending.current = null;
+      setPhase(null);
+      window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    }
     setActiveMode(nextMode);
-    tabRefs.current[nextIndex]?.focus();
+    tabRefs.current[nextIndex]?.focus({ preventScroll: cinematic });
   };
 
   const renderIcon = (iconName: string) => {
@@ -74,6 +137,30 @@ export function ShowroomFoundation() {
         return <Globe className={styles.selectorIcon} aria-hidden="true" />;
     }
   };
+
+  const panels = SHOWROOM_MODES.map((mode) => {
+    const isSelected = activeMode === mode.id;
+    return (
+      <div
+        key={mode.id}
+        id={`panel-${mode.id}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${mode.id}`}
+        aria-label={mode.stageLabel}
+        hidden={!isSelected}
+        inert={cinematic && !isSelected ? true : undefined}
+        tabIndex={isSelected ? 0 : -1}
+        className={styles.stage}
+      >
+        {mode.id === 'website' && <ExampleWebsite />}
+        {mode.id === 'webapp' && <ExampleWebApp />}
+        {mode.id === 'crm' && <ExampleCrmAdmin />}
+        {mode.id === 'automation' && <ExampleAutomation />}
+        {mode.id === 'store' && <ExampleStore isActive={isSelected} />}
+        {mode.id === 'learning' && <ExampleLearning />}
+      </div>
+    );
+  });
 
   return (
     <section aria-labelledby="showroom-title" className={styles.showroom} id="showroom">
@@ -106,7 +193,7 @@ export function ShowroomFoundation() {
                 aria-controls={`panel-${mode.id}`}
                 tabIndex={isSelected ? 0 : -1}
                 className={styles.selector}
-                onClick={() => setActiveMode(mode.id)}
+                onClick={() => choose(index)}
                 onKeyDown={(e) => handleKeyDown(e, index)}
               >
                 {renderIcon(mode.icon)}
@@ -127,28 +214,11 @@ export function ShowroomFoundation() {
         </p>
 
         {/* Interactive Stage Region: Real M08-B interiors mounted in panels with persistent state */}
-        {SHOWROOM_MODES.map((mode) => {
-          const isSelected = activeMode === mode.id;
-          return (
-            <div
-              key={mode.id}
-              id={`panel-${mode.id}`}
-              role="tabpanel"
-              aria-labelledby={`tab-${mode.id}`}
-              aria-label={mode.stageLabel}
-              hidden={!isSelected}
-              tabIndex={isSelected ? 0 : -1}
-              className={styles.stage}
-            >
-              {mode.id === 'website' && <ExampleWebsite />}
-              {mode.id === 'webapp' && <ExampleWebApp />}
-              {mode.id === 'crm' && <ExampleCrmAdmin />}
-              {mode.id === 'automation' && <ExampleAutomation />}
-              {mode.id === 'store' && <ExampleStore isActive={isSelected} />}
-              {mode.id === 'learning' && <ExampleLearning />}
-            </div>
-          );
-        })}
+        {cinematic ? (
+          <div ref={stage} data-cinematic-stage="" data-phase={phase}>
+            {panels}
+          </div>
+        ) : panels}
 
         {/* Fictional Concept Disclosure Banner */}
         <div className={styles.disclosure} id="demo-disclosure">

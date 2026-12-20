@@ -1014,7 +1014,8 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
     pointer-events: none;
     height: 0;
   }
-  .cinematic .cinematic-line::after {
+  .cinematic .cinematic-line:empty::after,
+  .cinematic .cinematic-track {
     content: "";
     display: block;
     height: 2px;
@@ -1053,10 +1054,10 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
   .cinematic #hero-foundation-root:not([data-entered]) [data-device] {
-    animation: cinematic-device 900ms cubic-bezier(.2,.75,.25,1) 660ms backwards;
+    animation: cinematic-device 900ms cubic-bezier(.2,.75,.25,1) 540ms backwards;
   }
   .cinematic #hero-foundation-root:not([data-entered]) [data-device="phone"] {
-    animation-delay: 810ms;
+    animation-delay: 1320ms;
   }
   @keyframes cinematic-device {
     from { transform: translateY(80px) scale(.9); opacity: 0; }
@@ -1064,6 +1065,85 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   }
   .cinematic .ycnr-offers { perspective: 1200px; }
   .cinematic .ycnr-numbergrid li:focus > span > span:first-child {
-    transform: scale(1.35) !important;
+    transform: scale(1.6) !important;
   }
+}
+
+/* Shared layout track reserves the tallest demo without exposing inactive
+   controls to focus, pointer events or assistive technology. */
+.cinematic .ycnr [data-cinematic-stage] { display: grid; grid-template-columns: minmax(0, 1fr); }
+.cinematic .ycnr [data-cinematic-stage] > [role="tabpanel"] { grid-area: 1 / 1; }
+/* Match the layer of the framework's important [hidden] reset. */
+@layer base {
+  .cinematic .ycnr [data-cinematic-stage] > [hidden] {
+    display: flex !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+.cinematic .ycnr #mode-caption { min-height: 1lh; }
+@media (max-width: 660px) {
+  .cinematic .ycnr #mode-caption { min-height: 2lh; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #navbar-root[data-auto-hide] { transition: transform 250ms ease-out; }
+  .cinematic #navbar-root[data-scroll-away]:not(:focus-within):not(:has([aria-expanded="true"])) {
+    transform: translateY(-110%);
+    transition: transform 300ms ease-in;
+  }
+  .cinematic #navbar-root[data-auto-hide]:focus-within { transition: none; }
+  .cinematic [data-cinematic-stage][data-phase="out"] {
+    animation: showroom-out 250ms ease-in both;
+  }
+  .cinematic [data-cinematic-stage][data-phase="in"] {
+    animation: showroom-in 450ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  @keyframes showroom-out {
+    to { opacity: 0; transform: translateX(-40px) scale(.96); }
+  }
+  @keyframes showroom-in {
+    from { opacity: 0; transform: translateX(40px) scale(1.04); }
+    to { opacity: 1; transform: none; }
+  }
+  .cinematic .ycnr[data-reading] :is(.ycnr-container, #showroom > div) {
+    opacity: 1 !important;
+  }
+  html.cinematic #hero-foundation-root[data-entered] [data-motion-hero-support] {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .cinematic .cinematic-dot {
+    position: absolute;
+    top: -4px;
+    left: -5px;
+    width: 10px;
+    height: 10px;
+    background: var(--r-link);
+    border-radius: 50%;
+  }
+  .cinematic .ycnr-numbergrid li:focus { clip-path: none !important; }
+  .cinematic #start:focus-within { clip-path: none !important; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  html.cinematic #hero-foundation-root:not([data-entered]) [data-motion-hero-support] {
+    animation: ycnHeroSupportIn 600ms cubic-bezier(.22,1,.36,1) 2100ms both;
+  }
+  html.cinematic #hero-foundation-root:not([data-entered]) [data-motion-hero-support] ~ [data-motion-hero-support] {
+    animation-delay: 2580ms;
+  }
+  .cinematic .ycnr-offer::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 320px;
+    height: 320px;
+    background: radial-gradient(circle, var(--r-link), transparent 70%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .22s ease;
+    transform: translate3d(calc(var(--spot-x, 0px) - 50%), calc(var(--spot-y, 0px) - 50%), 0);
+  }
+  .cinematic .ycnr-offer[data-lit]:hover:not(:focus-visible)::after { opacity: .12; }
 }

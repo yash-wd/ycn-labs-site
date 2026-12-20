@@ -489,7 +489,7 @@ export function HomepageR2() {
       </div>
 
       {/* 2. SIX-MODE INTERACTIVE SHOWROOM */}
-      <ShowroomFoundation />
+      <ShowroomFoundation cinematic={isCinematicEnabled()} />
 
       {/* 3. WHAT WE BUILD (Bento Services) */}
       <section
