@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import postgres from "postgres";
 import { test, expect, type Page } from "@playwright/test";
+import { DIRECT_CHANNELS } from "../lib/contact/channels";
 import { parseLocalDatabaseUrl } from "../lib/contact/notices";
 
 const SITE_ENV = process.env.NEXT_PUBLIC_SITE_ENV;
@@ -93,8 +94,9 @@ function sha256(text: string): string {
   return crypto.createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-// Re-usable legal check helper verifying rendered /privacy and /terms byte-for-byte fidelity, noindex, and Draft status
+// Legal labels are identical across builds. Only production is indexable.
 async function assertLegalPages(page: Page, shotPrefix?: string) {
+  const robots = SITE_ENV === "production" ? "index, follow" : "noindex, follow";
   for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
     for (const vp of [
@@ -103,30 +105,40 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
     ]) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
-      await page.goto("/privacy", { waitUntil: "domcontentloaded" });
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      const privacyResponse = await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveTitle("Privacy Policy | YCN Labs");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", robots);
+      expect(privacyResponse?.status()).toBe(200);
+      if (SITE_ENV === "production") {
+        expect(privacyResponse?.headers()["x-robots-tag"]).toBeUndefined();
+      }
       await expect(page.getByTestId("legal-draft-status")).toHaveText(
-        "Version 2 · Final draft · Not yet in force"
+        "Version 2 · In force from 28 December 2026"
       );
       await expectVisibleBelowMenuBar(page, page.locator("h1"));
       const privacyBodyText = await page.getByTestId("legal-document").innerText();
       expect(privacyBodyText).toContain("privacy@ycnlabs.com");
       expect(privacyBodyText).not.toContain("[");
-      expect(privacyBodyText).not.toContain("In force from");
+      expect(privacyBodyText).not.toContain("Not yet in force");
       if (shotPrefix) {
         await captureProofShot(page, `${shotPrefix}-privacy-${vp.name}-${theme}.png`);
       }
 
-      await page.goto("/terms", { waitUntil: "domcontentloaded" });
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      const termsResponse = await page.goto("/terms", { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveTitle("Terms of Service | YCN Labs");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", robots);
+      expect(termsResponse?.status()).toBe(200);
+      if (SITE_ENV === "production") {
+        expect(termsResponse?.headers()["x-robots-tag"]).toBeUndefined();
+      }
       await expect(page.getByTestId("legal-draft-status")).toHaveText(
-        "Version 1 · Draft · Not yet in force"
+        "Version 1 · In force from 28 December 2026"
       );
       await expectVisibleBelowMenuBar(page, page.locator("h1"));
       const termsBodyText = await page.getByTestId("legal-document").innerText();
       expect(termsBodyText).toContain("hello@ycnlabs.com");
       expect(termsBodyText).not.toContain("Draft [date]");
-      expect(termsBodyText).not.toContain("In force from");
+      expect(termsBodyText).not.toContain("Not yet in force");
       if (shotPrefix) {
         await captureProofShot(page, `${shotPrefix}-terms-${vp.name}-${theme}.png`);
       }
@@ -187,7 +199,23 @@ if (SITE_ENV === "production") {
       await ctx.close();
     });
 
-    test("B08: /privacy and /terms render draft status and noindex in production build", async ({
+    test("the footer links to Contact and its shared phone and WhatsApp channels", async ({ page }) => {
+      await page.goto("/privacy");
+      const link = page.getByRole("contentinfo").getByRole("link", { name: "Start a Project" });
+      await expect(link).toHaveAttribute("href", "/contact");
+      await link.click();
+      await expect(page).toHaveURL(/\/contact$/);
+
+      for (const kind of ["call", "whatsapp"] as const) {
+        const channel = DIRECT_CHANNELS.find((item) => item.kind === kind);
+        if (!channel) throw new Error(`Missing direct channel: ${kind}`);
+        const target = page.getByRole("main").getByRole("link", { name: channel.value });
+        await expect(target).toBeVisible();
+        await expect(target).toHaveAttribute("href", channel.href);
+      }
+    });
+
+    test("B08: /privacy and /terms render launch labels and allow indexing in production", async ({
       browser,
     }) => {
       const ctx = await browser.newContext();
@@ -198,7 +226,7 @@ if (SITE_ENV === "production") {
   });
 } else if (SITE_ENV === "staging" || !SITE_ENV) {
   test.describe("01B Preview Mode Verification", () => {
-    test("@preview form renders draft v1 notice above disabled button and legal pages render draft status", async ({
+    test("@preview form renders draft v1 notice above disabled button and legal pages retain noindex with launch labels", async ({
       browser,
     }) => {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
