@@ -35,9 +35,11 @@ export function trackHeader(signal: AbortSignal) {
 export function readingPauses(root: HTMLElement, signal: AbortSignal) {
   const reveals = new Map<HTMLElement, gsap.core.Animation>();
   let stop = 0;
+  let settle = 0;
   let finish = 0;
   function onScroll() {
     clearTimeout(stop);
+    clearTimeout(settle);
     clearTimeout(finish);
     root.removeAttribute("data-reading");
     stop = window.setTimeout(() => {
@@ -49,6 +51,10 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
         root.style.setProperty("--step-progress", progress * 100 + "%");
       }
       root.setAttribute("data-reading", "");
+    }, 440);
+    // Give a jump one short quiet interval, then finish every visible
+    // entrance by 340ms. Keep the independent numeral rest timer above.
+    settle = window.setTimeout(() => {
       const visible = [...reveals].filter(([el]) => {
         const box = el.getBoundingClientRect();
         // A translated card can be just outside the viewport while its
@@ -61,12 +67,13 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
       }
       finish = window.setTimeout(() => {
         for (const [, tween] of visible) tween.progress(1).pause();
-      }, 260);
-    }, 440);
+      }, 180);
+    }, 160);
   }
   window.addEventListener("scroll", onScroll, { passive: true, signal });
   signal.addEventListener("abort", () => {
     clearTimeout(stop);
+    clearTimeout(settle);
     clearTimeout(finish);
     root.removeAttribute("data-reading");
     root.style.removeProperty("--step-progress");

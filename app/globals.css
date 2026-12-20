@@ -987,9 +987,9 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
 @media (prefers-reduced-motion: no-preference) {
   .cinematic #hero-title > span {
     display: block;
-    animation: cinematic-rise 540ms cubic-bezier(.2,.75,.25,1) backwards;
+    animation: cinematic-rise 400ms cubic-bezier(.2,.75,.25,1) backwards;
   }
-  .cinematic #hero-title > span + span { animation-delay: 120ms; }
+  .cinematic #hero-title > span + span { animation-delay: 70ms; }
   .cinematic #hero-title:focus > span { animation: none; }
   /* Keep G2 timing, but leave the first frame readable and in place. */
   html.cinematic.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
@@ -1061,8 +1061,9 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     animation-delay: 1320ms;
   }
   @keyframes cinematic-device {
-    from { transform: translateY(80px) scale(.9); opacity: .65; }
-    to { transform: translateY(0) scale(1); opacity: 1; }
+    /* Keep the devices at their normal coordinates above the caption. */
+    from { opacity: .65; }
+    to { opacity: 1; }
   }
   .cinematic .ycnr-offers { perspective: 1200px; }
   .cinematic .ycnr-numbergrid li:focus > span > span:first-child {
@@ -1121,7 +1122,6 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     background: var(--r-link);
     border-radius: 50%;
   }
-  .cinematic .ycnr-numbergrid li:focus { clip-path: none !important; }
   .cinematic [data-reading] .cinematic-track {
     width: var(--step-progress);
     transform: none !important;

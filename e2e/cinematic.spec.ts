@@ -174,23 +174,22 @@ if (isCinematicEnabled()) {
           return Math.abs(new DOMMatrix(getComputedStyle(el).transform).m11 - 1.6) < .005;
         }, active, { timeout: 1500 });
         await expect(page.locator(".ycnr-numbergrid li").nth(active)).toHaveCSS("opacity", "1");
-        // Revision 5 stage entrances finish independently after the scroll stops.
+        // R8-1 keeps every column stationary, including the two inactive steps.
         await page.waitForTimeout(450);
         const steps = await page.locator(".ycnr-numbergrid li").evaluateAll(items =>
           items.map(el => ({
             opacity: Number(getComputedStyle(el).opacity),
-            x: new DOMMatrix(getComputedStyle(el).transform).m41,
+            transform: getComputedStyle(el).transform,
           }))
         );
         await test.info().attach("stage " + active, { body: JSON.stringify(steps) });
         expect(steps[active].opacity).toBe(1);
         expect(await number.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m11)).toBeCloseTo(1);
         for (const [i, step] of steps.entries()) {
+          expect(step.transform).toBe("none");
           if (i === active) continue;
           expect(step.opacity).toBe(.62);
           expect(steps[active].opacity - step.opacity).toBeGreaterThanOrEqual(.35);
-          expect(Math.abs(step.x - steps[active].x)).toBeGreaterThanOrEqual(40);
-          expect(step.x).toBe(i < active ? -40 : 64);
         }
       }
     });

@@ -53,7 +53,7 @@ export function mountCinematic(root: HTMLElement) {
       // SplitText uses textContent, which omits spaces at explicit line breaks.
       title.setAttribute("aria-label", label);
       const tween = gsap.from(lines, {
-        yPercent: 110, stagger: .09, duration: .65,
+        yPercent: 110, stagger: .07, duration: .4,
         ease: "power3.out", scrollTrigger: entrance(title, "top 80%"),
       });
       reveals.set(title, tween);
@@ -86,7 +86,7 @@ export function mountCinematic(root: HTMLElement) {
         deadlines.set(title, window.setTimeout(() => {
           deadlines.delete(title);
           reveals.get(title)?.progress(1).pause();
-        }, 800));
+        }, 600));
       }
     }, { threshold: .4 });
     signal.addEventListener("abort", () => {
@@ -152,8 +152,8 @@ export function mountCinematic(root: HTMLElement) {
           return number;
         });
         let current = -1;
-        const clear = "inset(0% 0% 0% 0%)";
-        // Stage changes are discrete. Stopping mid-transition leaves one fully active step.
+        // Keep all three columns stationary inside the rounded grid. Only
+        // the number, emphasis and progress indicator follow the active step.
         function activate(index: number) {
           if (index === current) return;
           current = index;
@@ -161,18 +161,8 @@ export function mountCinematic(root: HTMLElement) {
             const active = index === i || index === -1;
             step.toggleAttribute("data-inactive", !active);
             gsap.killTweensOf([step, numbers[i]]);
-            if (i === index) {
-              if (i === 0) gsap.set(step, { y: 60 });
-              if (i === 1) gsap.set(step, { clipPath: "inset(0% 0% 0% 100%)" });
-              if (i === 2) gsap.set(step, { scale: .9 });
-            }
-            const duration = index === -1 ? 0 : .42;
-            gsap.to(step, {
-              x: active ? 0 : i < index ? -40 : 64, y: 0,
-              opacity: active ? 1 : .62, scale: active ? 1 : .92,
-              clipPath: clear, duration, ease: "power3.out",
-              onComplete: () => { step.style.removeProperty("clip-path"); },
-            });
+            const duration = index === -1 ? 0 : .4;
+            gsap.to(step, { opacity: active ? 1 : .62, duration, ease: "power3.out" });
             gsap.to(numbers[i], { scale: i === index ? 1.6 : 1, duration, ease: "power3.out" });
           });
         }
@@ -200,13 +190,13 @@ export function mountCinematic(root: HTMLElement) {
           gsap.killTweensOf([...steps, ...numbers]);
           steps.forEach(step => {
             step.removeAttribute("data-inactive");
-            gsap.set(step, { clearProps: "transform,opacity,clipPath" });
+            gsap.set(step, { clearProps: "opacity" });
           });
         }, { once: true });
       } else {
         for (const step of steps) {
           const tween = gsap.from(step, {
-            x: 56, opacity: 0, duration: .7, ease: "power3.out",
+            x: 56, opacity: 0, duration: .4, ease: "power3.out",
             scrollTrigger: entrance(step, "top 82%"),
           });
           reveals.set(step, tween);
@@ -233,8 +223,8 @@ export function mountCinematic(root: HTMLElement) {
       cards.forEach((card, index) => {
         const targets = index === cards.length - 1 ? [card, note] : [card];
         const tween = gsap.from(targets, {
-          y: 40, opacity: 0, duration: .5, ease: "power3.out",
-          delay: (index % columns) * .09,
+          y: 40, opacity: 0, duration: .4, ease: "power3.out",
+          delay: (index % columns) * .07,
           scrollTrigger: {
             ...entrance(offers, "top 85%"),
             onLeaveBack: self => { self.animation?.timeScale(-5).resume(); },
@@ -266,7 +256,7 @@ export function mountCinematic(root: HTMLElement) {
           const groups = [title, lead].map(el => split.lines.filter(line => el.contains(line)));
           const timeline = gsap.timeline({ scrollTrigger: entrance(statement, "top 78%") });
           groups.forEach((lines, i) => {
-            timeline.from(lines, { yPercent: 110, opacity: 0, duration: .7, ease: "power3.out" }, i * .14);
+            timeline.from(lines, { yPercent: 110, opacity: 0, duration: .4, ease: "power3.out" }, i * .07);
           });
           reveals.set(title, timeline);
           guard.observe(title);
@@ -278,7 +268,7 @@ export function mountCinematic(root: HTMLElement) {
       const start = get("#start");
       heading(get("#ycnr-final-heading"));
       const arrival = gsap.from(get("#start > .ycnr-container"), {
-        y: 40, opacity: 0, duration: .6, ease: "power3.out",
+        y: 40, opacity: 0, duration: .4, ease: "power3.out",
         scrollTrigger: entrance(start, "top 80%"),
       });
       reveals.set(start, arrival);
@@ -299,7 +289,10 @@ export function mountCinematic(root: HTMLElement) {
         const norm = Math.max(1, Math.hypot(x, y));
         for (const target of follow) {
           target.x(100 * x * target.radius / (norm * target.device.offsetWidth));
-          target.y(100 * y * target.radius / (norm * target.device.offsetHeight));
+          // The caption is only 10px below the phone. Never move it down
+          // past its untransformed position, even before pointerleave.
+          const dy = target.device === phone ? Math.min(y, 0) : y;
+          target.y(100 * dy * target.radius / (norm * target.device.offsetHeight));
         }
       }, { signal });
       hero.addEventListener("pointerleave", () => {

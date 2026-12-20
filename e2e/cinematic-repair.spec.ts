@@ -198,8 +198,8 @@ if (isCinematicEnabled()) {
           return { worst, closest, frames, dimmestDuration };
         });
         await test.info().attach("N3", { body: JSON.stringify(result) });
-        expect(result.worst).toBeLessThanOrEqual(600);
-        expect(result.dimmestDuration).toBeLessThanOrEqual(600);
+        expect(result.worst).toBeLessThanOrEqual(450);
+        expect(result.dimmestDuration).toBeLessThanOrEqual(450);
         expect(result.closest).toBeGreaterThanOrEqual(0);
       });
 
@@ -241,6 +241,110 @@ if (isCinematicEnabled()) {
           }
         }
       });
+    });
+  }
+}
+
+function devices() {
+  const rect = (selector: string) => {
+    const { x, y, width, height } = document.querySelector("#hero-foundation-root " + selector)!.getBoundingClientRect();
+    return { x, y, width, height };
+  };
+  const phone = rect('[data-device="phone"]');
+  const laptop = rect('[data-device="laptop"]');
+  const caption = rect('[data-device="phone"] ~ p');
+  return { phone, laptop, caption, gap: caption.y - phone.y - phone.height };
+}
+
+if (isCinematicEnabled()) {
+  for (const [width, height] of [[1440, 900], [1024, 768]]) {
+    test("N7 step text stays inside the track every 40px at " + width, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await ready(page);
+      const samples = await page.evaluate(async () => {
+        const grid = document.querySelector(".ycnr-numbergrid")!;
+        const spacer = document.querySelector(".pin-spacer")!.getBoundingClientRect();
+        const height = document.querySelector("#how-it-works")!.getBoundingClientRect().height;
+        const start = Math.round(spacer.top + scrollY + (height - innerHeight) / 2);
+        const length = Math.round(spacer.height - height);
+        const results = [];
+        for (let offset = 0; offset < length + 40; offset += 40) {
+          scrollTo({ top: start + Math.min(offset, length), behavior: "instant" });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const track = grid.getBoundingClientRect();
+          const steps = [...grid.children].map(step => {
+            const walker = document.createTreeWalker(step, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            let minGap = Infinity, count = 0;
+            for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+              if (!text.textContent?.trim()) continue;
+              range.selectNodeContents(text);
+              for (const box of range.getClientRects()) {
+                count++;
+                minGap = Math.min(minGap, box.left - Math.max(0, track.left),
+                  Math.min(innerWidth, track.right) - box.right, box.top - Math.max(0, track.top),
+                  Math.min(innerHeight, track.bottom) - box.bottom);
+              }
+            }
+            return { count, minGap, clip: getComputedStyle(step).clipPath };
+          });
+          results.push({ y: scrollY, steps });
+        }
+        return results;
+      });
+      await test.info().attach("N7 " + width, { body: JSON.stringify(samples) });
+      expect(samples).toHaveLength(Math.ceil(height / 40) + 1);
+      for (const { steps } of samples) {
+        expect(steps).toHaveLength(3);
+        for (const step of steps) {
+          expect(step.count).toBeGreaterThanOrEqual(3);
+          expect(step.minGap).toBeGreaterThan(0);
+          expect(step.clip).toBe("none");
+        }
+      }
+    });
+  }
+
+  for (const [width, height] of [[1440, 900], [1280, 800]]) {
+    test("N8 hero caption and neutral device positions at " + width, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(baseline);
+      await expect(page.locator("html")).not.toHaveClass(/cinematic/);
+      await page.evaluate(() => document.fonts.ready);
+      const reference = await page.evaluate(devices);
+      expect(reference.gap).toBeGreaterThan(0);
+      await page.addInitScript(() => {
+        const frames: DOMRect[][] = [];
+        function capture() {
+          const boxes = [...document.querySelectorAll('#hero-foundation-root :is([data-device], [data-device="phone"] ~ p)')]
+            .map(el => el.getBoundingClientRect());
+          if (boxes.length !== 3 || !boxes.every(box => box.width && box.height)) return requestAnimationFrame(capture);
+          frames.push(boxes);
+        }
+        requestAnimationFrame(capture);
+        addEventListener("load", () => setTimeout(capture, 1500), { once: true });
+        Object.assign(window, { deviceFrames: frames });
+      });
+      await ready(page);
+      await page.waitForFunction(() => Reflect.get(window, "deviceFrames").length === 2);
+      const frames = await page.evaluate(() => {
+        const frames: DOMRect[][] = Reflect.get(window, "deviceFrames");
+        return frames.map(row => row.map(({ x, y, width, height }) => ({ x, y, width, height })));
+      });
+      const corners = [];
+      for (const [x, y] of [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]]) {
+        await page.mouse.move(width / 2, height * .7);
+        await page.mouse.move(x, y, { steps: 8 });
+        await page.waitForTimeout(650);
+        corners.push(await page.evaluate(devices));
+      }
+      await test.info().attach("N8 " + width, { body: JSON.stringify({ reference, frames, corners }) });
+      for (const [laptop, phone, caption] of frames) {
+        expect(phone.y + phone.height).toBeLessThan(caption.y);
+        expect(laptop).toEqual(reference.laptop);
+        expect(phone).toEqual(reference.phone);
+      }
+      for (const corner of corners) expect(corner.gap).toBeGreaterThan(0);
     });
   }
 }
