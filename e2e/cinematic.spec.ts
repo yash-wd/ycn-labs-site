@@ -159,11 +159,20 @@ if (isCinematicEnabled()) {
       const spacer = await bounds(page, ".pin-spacer");
       const height = await page.locator("#how-it-works").evaluate((el: HTMLElement) => el.offsetHeight);
       const distance = spacer.height - height;
-      expect(distance).toBeLessThanOrEqual(2 * spacer.viewport);
+      await test.info().attach("N6 pin travel", { body: JSON.stringify({ distance, viewport: spacer.viewport }) });
+      expect(distance).toBeGreaterThan(0);
+      expect(distance).toBeLessThanOrEqual(spacer.viewport);
       const start = spacer.top + (height - spacer.viewport) / 2;
       for (const active of [0, 1, 2, 1, 0]) {
         await scroll(page, start + distance * (active + .5) / 3);
         await expect(page.locator("#how-it-works")).toHaveCSS("position", "fixed");
+        // Measure the numeral at peak emphasis, before N2 returns it to rest.
+        const number = page.locator(".ycnr-numbergrid li").nth(active).locator("> span > span").first();
+        await expect(number).toHaveCSS("display", "inline-block");
+        await page.waitForFunction(index => {
+          const el = document.querySelectorAll(".ycnr-numbergrid li > span > span:first-child")[index];
+          return Math.abs(new DOMMatrix(getComputedStyle(el).transform).m11 - 1.6) < .005;
+        }, active, { timeout: 1500 });
         await expect(page.locator(".ycnr-numbergrid li").nth(active)).toHaveCSS("opacity", "1");
         // Revision 5 stage entrances finish independently after the scroll stops.
         await page.waitForTimeout(450);
@@ -175,9 +184,7 @@ if (isCinematicEnabled()) {
         );
         await test.info().attach("stage " + active, { body: JSON.stringify(steps) });
         expect(steps[active].opacity).toBe(1);
-        const number = page.locator(".ycnr-numbergrid li").nth(active).locator("> span > span").first();
-        await expect(number).toHaveCSS("display", "inline-block");
-        expect(await number.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m11)).toBeCloseTo(1.6);
+        expect(await number.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m11)).toBeCloseTo(1);
         for (const [i, step] of steps.entries()) {
           if (i === active) continue;
           expect(step.opacity).toBe(.62);
@@ -188,10 +195,10 @@ if (isCinematicEnabled()) {
       }
     });
 
-    test("M6 cards stay below 20% at the 82% threshold and reverse", async ({ page }) => {
+    test("M6 cards stay below 20% at the 85% threshold and reverse", async ({ page }) => {
       const card = page.locator(".ycnr-offer").first();
       const box = await bounds(page, ".ycnr-offer");
-      const start = box.top - box.viewport * .82;
+      const start = box.top - box.viewport * .85;
       await scroll(page, Math.floor(start));
       const progress = await card.evaluate(el => Number(getComputedStyle(el).opacity));
       await test.info().attach("card progress", { body: String(progress) });
@@ -298,13 +305,14 @@ if (isCinematicEnabled()) {
       test.describe(action, () => {
         const mobile = action === "tap";
         test.use({ hasTouch: mobile, viewport: { width: mobile ? 375 : 1440, height: 850 } });
-        test("centres demo four, arrows keep scroll position", async ({ page }) => {
+        test("N5 demo four and arrow keys keep scroll position", async ({ page }) => {
           const tabs = page.locator("#showroom [role=tab]");
           const fourth = tabs.nth(3);
           const panel = page.locator("#panel-crm");
           const stage = page.locator("[data-cinematic-stage]");
           const height = await stage.evaluate(el => el.clientHeight);
-          await go(page, 0);
+          await fourth.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          const before = await page.evaluate(() => scrollY);
           if (action === "click") await fourth.click();
           else if (action === "tap") await fourth.tap();
           else {
@@ -316,13 +324,9 @@ if (isCinematicEnabled()) {
           await expect(panel).toBeVisible();
           await expect(fourth).toBeFocused();
           expect(await stage.evaluate(el => el.clientHeight)).toBe(height);
-          const error = await panel.evaluate(el => {
-            const box = el.getBoundingClientRect();
-            return Math.abs((box.top + box.height / 2) / innerHeight - .5);
-          });
-          await test.info().attach("centre error", { body: String(error) });
-          expect(error).toBeLessThanOrEqual(.2);
           const y = await page.evaluate(() => scrollY);
+          await test.info().attach("N5 scroll delta", { body: String(y - before) });
+          expect(Math.abs(y - before)).toBeLessThanOrEqual(2);
           for (const [key, index] of [["ArrowRight", 4], ["Home", 0], ["End", 5]] as const) {
             await page.keyboard.press(key);
             await expect(tabs.nth(index)).toBeFocused();
@@ -337,19 +341,17 @@ if (isCinematicEnabled()) {
 }
 
 if (isCinematicEnabled()) {
-  test("reduced motion centres immediately without an animated swap", async ({ page }) => {
+  test("reduced motion keeps position without an animated swap", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator(".cinematic-line")).toHaveCount(0);
     const tab = page.locator("#tab-crm");
+    const before = await page.evaluate(() => scrollY);
     await tab.evaluate((el: HTMLElement) => el.click());
     await expect(tab).toBeFocused();
     await expect(page.locator("#panel-crm")).toBeVisible();
     const stage = page.locator("[data-cinematic-stage]");
     await expect(stage).not.toHaveAttribute("data-phase", /in|out/);
-    expect(await stage.evaluate(el => {
-      const rect = el.getBoundingClientRect();
-      return Math.abs(rect.top + rect.height / 2 - innerHeight / 2);
-    })).toBeLessThan(2);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
   });
 }
 
@@ -359,7 +361,7 @@ if (isCinematicEnabled()) {
       test.use({ viewport: { width, height }, hasTouch: width === 375 });
 
       for (const motion of ["no-preference", "reduce"] as const) {
-        test("all six options stay visible with at least 70% of each selected demo, " + motion, async ({ page }) => {
+        test("all six options stay visible without moving the page, " + motion, async ({ page }) => {
           await expect(page.locator(".cinematic-line")).toHaveCount(1);
           if (motion === "reduce") {
             await page.emulateMedia({ reducedMotion: motion });
@@ -367,6 +369,9 @@ if (isCinematicEnabled()) {
           }
           const options = page.locator("#showroom [role=tab]");
           await expect(options).toHaveCount(6);
+          await page.locator("#showroom [role=tablist]").evaluate(el =>
+            el.scrollIntoView({ block: "center", behavior: "instant" }));
+          const before = await page.evaluate(() => scrollY);
           const samples = [];
           for (const index of [1, 2, 3, 4, 5, 0]) {
             const tab = options.nth(index);
@@ -394,7 +399,8 @@ if (isCinematicEnabled()) {
             expect(geometry.bottom).toBeLessThanOrEqual(height);
             expect(geometry.left).toBeGreaterThanOrEqual(0);
             expect(geometry.right).toBeLessThanOrEqual(width);
-            expect(geometry.fraction).toBeGreaterThanOrEqual(.7);
+            expect(Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(2);
+            await expect(page.locator("#showroom [role=tablist]")).not.toHaveCSS("position", "sticky");
           }
           await test.info().attach("options and demo " + width + " " + motion, { body: JSON.stringify(samples) });
         });

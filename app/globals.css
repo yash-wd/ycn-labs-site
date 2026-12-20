@@ -991,9 +991,19 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
   }
   .cinematic #hero-title > span + span { animation-delay: 120ms; }
   .cinematic #hero-title:focus > span { animation: none; }
+  /* Keep G2 timing, but leave the first frame readable and in place. */
+  html.cinematic.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
+    animation-name: cinematic-support;
+    transform: none;
+    opacity: 1;
+  }
+  @keyframes cinematic-support {
+    from { opacity: .65; }
+    to { opacity: 1; }
+  }
   @keyframes cinematic-rise {
-    from { transform: translateY(.48em); clip-path: inset(0 0 100%); }
-    to { transform: translateY(0); clip-path: inset(-10%); }
+    from { transform: translateY(.1em); }
+    to { transform: translateY(0); }
   }
 }
 
@@ -1028,7 +1038,7 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
   .cinematic .ycnr-offer { transition: rotate .24s ease, box-shadow .24s ease; }
-  .cinematic .ycnr-offer:hover:not(:focus-visible) { rotate: 1 -1 0 6deg; }
+  .cinematic .ycnr-offer:hover:not(:focus-visible) { rotate: 1 -1 0 3deg; }
   .cinematic .ycnr-final-actions a:focus-visible { transform: none !important; }
 }
 
@@ -1051,7 +1061,7 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     animation-delay: 1320ms;
   }
   @keyframes cinematic-device {
-    from { transform: translateY(80px) scale(.9); opacity: 0; }
+    from { transform: translateY(80px) scale(.9); opacity: .65; }
     to { transform: translateY(0) scale(1); opacity: 1; }
   }
   .cinematic .ycnr-offers { perspective: 1200px; }
@@ -1097,9 +1107,6 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     from { opacity: 0; transform: translateX(40px) scale(1.04); }
     to { opacity: 1; transform: none; }
   }
-  .cinematic .ycnr[data-reading] :is(.ycnr-container, #showroom > div) {
-    opacity: 1 !important;
-  }
   html.cinematic #hero-foundation-root[data-entered] [data-motion-hero-support] {
     animation: none;
     opacity: 1;
@@ -1115,15 +1122,21 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     border-radius: 50%;
   }
   .cinematic .ycnr-numbergrid li:focus { clip-path: none !important; }
-  .cinematic #start:focus-within { clip-path: none !important; }
+  .cinematic [data-reading] .cinematic-track {
+    width: var(--step-progress);
+    transform: none !important;
+  }
+  .cinematic [data-reading] .cinematic-dot {
+    left: calc(var(--step-progress) - 5px);
+    transform: none !important;
+  }
+  .cinematic [data-reading] .cinematic-line:empty { transform: none !important; }
+  .cinematic [data-reading] .ycnr-numbergrid li:not([data-inactive]) > span > span {
+    transform: none !important;
+    transition: transform 180ms ease-out 100ms;
+  }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
-  html.cinematic #hero-foundation-root:not([data-entered]) [data-motion-hero-support] {
-    animation: ycnHeroSupportIn 600ms cubic-bezier(.22,1,.36,1) 2100ms both;
-  }
-  html.cinematic #hero-foundation-root:not([data-entered]) [data-motion-hero-support] ~ [data-motion-hero-support] {
-    animation-delay: 2580ms;
-  }
   .cinematic .ycnr-offer::after {
     content: "";
     position: absolute;
@@ -1139,17 +1152,6 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   .cinematic .ycnr-offer[data-lit]:hover:not(:focus-visible)::after { opacity: .12; }
 }
 
-/* The controls stop sticking at the stage so its interactive area stays clear. */
-.cinematic [data-demo-wrap] { position: relative; }
-.cinematic .cinematic-controls { display: flow-root; }
-.cinematic .cinematic-controls [role="tablist"] {
-  position: sticky;
-  top: 1px;
-  z-index: 1;
-  margin-bottom: 0;
-  background: var(--r-canvas);
-}
-.cinematic .cinematic-controls [role="tablist"] + div { padding-top: 15px; }
 .cinematic #showroom:focus-within [role="tabpanel"] {
   clip-path: none !important;
   transform: none !important;
@@ -1191,26 +1193,6 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
     100% { opacity: 0; transform: scale(1.08, 1.3); }
   }
 }
-@media (prefers-reduced-motion: reduce) and (min-width: 600px) {
-  .cinematic .cinematic-controls:focus-within {
-    position: sticky;
-    top: 65px;
-    z-index: 1;
-    background: var(--r-canvas);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) and (max-width: 599px) {
-  .cinematic .cinematic-controls [role="tablist"] { top: 66px; }
-}
-/* Leave the stage in place while the static header shares the short viewport.
-   Three 44px rows and two 4px gaps free 21px for the sticky group. */
-@media (prefers-reduced-motion: reduce) and (max-width: 599px) and (max-height: 840px) {
-  .cinematic .cinematic-controls [role="tablist"] { row-gap: 4px; }
-  .cinematic .cinematic-controls [role="tab"] { min-height: 44px; }
-  .cinematic .cinematic-controls [role="tablist"] + div { padding-top: 36px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .v3-anim-press, .v3-anim-travel, .v3-anim-arrive,
   .v3-stage .v3-pill-new, .v3-stage .v3-pill-assigned, .v3-stage .v3-pill-sent { animation: none !important; }

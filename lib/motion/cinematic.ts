@@ -24,7 +24,6 @@ export function mountCinematic(root: HTMLElement) {
     const hero = get("#hero-foundation-root");
     const laptop = get('#hero-foundation-root [data-device="laptop"]');
     const phone = get('#hero-foundation-root [data-device="phone"]');
-    const copy = get("#hero-title").parentElement!;
 
     // The server-rendered entrance runs only until the first scroll or focus.
     const finishEntrance = () => hero.setAttribute("data-entered", "");
@@ -41,8 +40,7 @@ export function mountCinematic(root: HTMLElement) {
     });
     depth.fromTo(laptop, { y: 0, scale: 1 }, desktop ? { y: -90, scale: .9, rotationX: 6 } : { y: -35 }, 0)
       .fromTo(phone, { x: 0, y: 0, rotation: 0, scale: 1 },
-        desktop ? { x: 40, y: -280, rotation: -8 } : { y: -90 }, 0)
-      .to(copy, { y: desktop ? -140 : -50, duration: .6 }, 0);
+        desktop ? { x: 40, y: -280, rotation: -8 } : { y: -90 }, 0);
 
     // Resolve above-the-fold jumps immediately; otherwise play the timed entrance.
     function entrance(trigger: HTMLElement, start: string): ScrollTrigger.Vars {
@@ -62,6 +60,7 @@ export function mountCinematic(root: HTMLElement) {
       return tween;
     }
     function heading(title: HTMLElement) {
+      guard.observe(title);
       const label = title.innerText.replace(/\s+/g, " ");
       SplitText.create(title, {
         type: "lines", mask: "lines", autoSplit: true,
@@ -75,7 +74,26 @@ export function mountCinematic(root: HTMLElement) {
       }, { signal, once: true });
     }
 
-    heading(get("#showroom-title"));
+    // A scrolled jump or a resize can skip a threshold. Observe the stationary
+    // heading box, never the translated line inside its mask.
+    const deadlines = new Map<Element, number>();
+    const guard = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const title = entry.target as HTMLElement;
+        clearTimeout(deadlines.get(title));
+        deadlines.delete(title);
+        if (entry.intersectionRatio < .4) continue;
+        deadlines.set(title, window.setTimeout(() => {
+          deadlines.delete(title);
+          reveals.get(title)?.progress(1).pause();
+        }, 800));
+      }
+    }, { threshold: .4 });
+    signal.addEventListener("abort", () => {
+      guard.disconnect();
+      deadlines.forEach(id => clearTimeout(id));
+    }, { once: true });
+
     // The transformed frame moves by 100px. Measure from its stationary
     // layout position and share the same progress across all showroom tabs.
     const panels = all('#showroom [role="tabpanel"]');
@@ -91,6 +109,7 @@ export function mountCinematic(root: HTMLElement) {
       y: desktop ? 100 : 60, scale: desktop ? .8 : .9, clipPath: "inset(14% 10% round 24px)",
     }, {
       y: 0, scale: 1, clipPath: "inset(0% 0% round 0px)", ease: "none",
+      onComplete: () => { panels.forEach(panel => panel.style.removeProperty("clip-path")); },
       scrollTrigger: {
         trigger: get("#showroom"), scrub: true,
         start: () => framePoint(0) - innerHeight * .85,
@@ -98,6 +117,7 @@ export function mountCinematic(root: HTMLElement) {
       },
     });
     panels.forEach(panel => finishOnFocus(panel, wipe));
+    reveals.set(get("[data-cinematic-stage]"), wipe);
 
     const process = get("#how-it-works");
     const grid = get(".ycnr-numbergrid");
@@ -115,33 +135,6 @@ export function mountCinematic(root: HTMLElement) {
     };
 
     setup(() => {
-      heading(get("#ycnr-build-heading"));
-      const cards = all(".ycnr-offer");
-      const offers = get(".ycnr-offers");
-      // Offset measurements ignore transforms, even when the grid changes columns.
-      cards.forEach((card, index) => {
-        const column = index % 3;
-        const tween = gsap.from(card, {
-          x: desktop ? (column - 1) * 70 : index % 2 ? 24 : -24,
-          rotation: desktop ? (column - 1) * 3 : 0,
-          y: desktop ? (column === 1 ? 90 : 0) : 64, opacity: 0,
-          duration: desktop ? .8 : .7, ease: "power3.out",
-          delay: desktop ? column * .11 : (index % 2) * .1,
-          scrollTrigger: {
-            ...entrance(offers, "top 82%"),
-            // Rewind above the threshold before a reading pause can settle the row.
-            onLeaveBack: self => { self.animation?.timeScale(-5).resume(); },
-            onEnter: self => { self.animation?.timeScale(1); },
-            start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop) + " 82%)",
-          },
-        });
-        reveals.set(card, tween);
-        finishOnFocus(card, tween);
-      });
-    });
-
-    setup(() => {
-      heading(get("#ycnr-process-heading"));
       grid.before(line);
       steps.forEach(step => { step.tabIndex = 0; });
       if (desktop) {
@@ -178,18 +171,22 @@ export function mountCinematic(root: HTMLElement) {
               x: active ? 0 : i < index ? -40 : 64, y: 0,
               opacity: active ? 1 : .62, scale: active ? 1 : .92,
               clipPath: clear, duration, ease: "power3.out",
+              onComplete: () => { step.style.removeProperty("clip-path"); },
             });
             gsap.to(numbers[i], { scale: i === index ? 1.6 : 1, duration, ease: "power3.out" });
           });
         }
         const update = (self: ScrollTrigger) => {
+          if (self.isActive && current === -1) {
+            reveals.get(get("#ycnr-process-heading"))?.progress(1).pause();
+          }
           const focused = steps.indexOf(document.activeElement as HTMLElement);
           activate(self.isActive ? (focused < 0 ? Math.min(2, Math.floor(self.progress * 3)) : focused) : -1);
         };
         const stages = gsap.timeline({
           scrollTrigger: {
             id: "cinematic-process", trigger: process, start: "center center", pin: true, scrub: true,
-            end: () => "+=" + window.innerHeight * 1.8,
+            end: () => "+=" + window.innerHeight,
             onUpdate: update, onToggle: update, invalidateOnRefresh: true,
           },
         });
@@ -223,6 +220,34 @@ export function mountCinematic(root: HTMLElement) {
     });
 
     setup(() => {
+      heading(get("#showroom-title"));
+      heading(get("#ycnr-build-heading"));
+      heading(get("#ycnr-process-heading"));
+      const cards = all(".ycnr-offer");
+      const offers = get(".ycnr-offers");
+      // The final row has only 18px of clearance. Carry the note with
+      // its last card throughout the rise, including reverse travel.
+      const note = get("#what-we-build .ycnr-understated");
+      // Read layout before applying transforms. Stagger only within a row.
+      const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length;
+      cards.forEach((card, index) => {
+        const targets = index === cards.length - 1 ? [card, note] : [card];
+        const tween = gsap.from(targets, {
+          y: 40, opacity: 0, duration: .5, ease: "power3.out",
+          delay: (index % columns) * .09,
+          scrollTrigger: {
+            ...entrance(offers, "top 85%"),
+            onLeaveBack: self => { self.animation?.timeScale(-5).resume(); },
+            onEnter: self => { self.animation?.timeScale(1); },
+            start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop) + " 85%)",
+          },
+        });
+        reveals.set(card, tween);
+        finishOnFocus(card, tween);
+      });
+    });
+
+    setup(() => {
       const statement = get("#why-ycn .ycnr-split-head");
       const title = get("#ycnr-trust-heading");
       const label = title.innerText.replace(/\s+/g, " ");
@@ -243,27 +268,21 @@ export function mountCinematic(root: HTMLElement) {
           groups.forEach((lines, i) => {
             timeline.from(lines, { yPercent: 110, opacity: 0, duration: .7, ease: "power3.out" }, i * .14);
           });
+          reveals.set(title, timeline);
+          guard.observe(title);
           reveals.set(statement, timeline);
           return timeline;
         },
       });
 
       const start = get("#start");
-      const finalTitle = get("#ycnr-final-heading");
-      const finalLabel = finalTitle.innerText.replace(/\s+/g, " ");
-      SplitText.create(finalTitle, {
-        type: "lines", mask: "lines", autoSplit: true,
-        onSplit(split) {
-          finalTitle.setAttribute("aria-label", finalLabel);
-          const timeline = gsap.timeline({ scrollTrigger: entrance(start, "top 70%") });
-          timeline.fromTo(start, { clipPath: "circle(0% at 50% 60%)" },
-            { clipPath: "circle(140% at 50% 60%)", duration: .9, ease: "power3.out" })
-            .from(split.lines, { yPercent: 110, duration: .5, stagger: .06, ease: "power3.out" }, .28);
-          reveals.set(start, timeline);
-          finishOnFocus(start, timeline);
-          return timeline;
-        },
+      heading(get("#ycnr-final-heading"));
+      const arrival = gsap.from(get("#start > .ycnr-container"), {
+        y: 40, opacity: 0, duration: .6, ease: "power3.out",
+        scrollTrigger: entrance(start, "top 80%"),
       });
+      reveals.set(start, arrival);
+      finishOnFocus(start, arrival);
     });
 
     if (desktop) {
@@ -317,28 +336,17 @@ export function mountCinematic(root: HTMLElement) {
       }, { signal });
       button.addEventListener("pointerleave", reset, { signal });
       button.addEventListener("focus", reset, { signal });
-
-      for (const section of all(":scope > section")) {
-        const inner = section.firstElementChild as HTMLElement;
-        gsap.to(inner, {
-          y: -60, opacity: .7, ease: "none",
-          scrollTrigger: {
-            trigger: section, scrub: true,
-            start: section === process
-              ? () => ScrollTrigger.getById("cinematic-process")!.end + process.offsetHeight * .7
-              : "70% top",
-            end: section === process ? () => "+=" + process.offsetHeight * .3 : "bottom top",
-          },
-        });
-      }
     }
     let frame = 0;
     function nextGroup() {
       const work = pending.shift();
       if (work) context.add(work);
       if (pending.length) frame = requestAnimationFrame(nextGroup);
+      else ScrollTrigger.refresh();
     }
     signalThread(root, phone, desktop, signal);
+    // usePageMotion waits for document.fonts.ready. Refresh only once all
+    // split lines and the process spacer have their final layout boxes.
     if (desktop) ScrollTrigger.refresh();
     else frame = requestAnimationFrame(nextGroup);
     return () => {

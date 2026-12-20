@@ -28,15 +28,13 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
   const [activeMode, setActiveMode] = useState<ShowroomMode>('website');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const stage = useRef<HTMLDivElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [phase, setPhase] = useState<"out" | "in" | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
 
   const choose = (index: number) => {
     const mode = SHOWROOM_MODES[index].id;
-    const frame = stage.current;
-    if (!cinematic || !frame) {
+    if (!cinematic) {
       setActiveMode(mode);
       return;
     }
@@ -46,62 +44,23 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
     const { signal } = controller;
     tabRefs.current[index]?.focus({ preventScroll: true });
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    // Measure the stationary wrapper, even during a rapid second selection.
-    // On short screens the options stick as the caption scrolls out of view.
-    const wrap = frame.parentElement!;
-    const controls = wrap.querySelector<HTMLElement>(".cinematic-controls")!;
-    const tabs = controls.querySelector<HTMLElement>('[role="tablist"]')!;
-    const height = window.innerHeight;
-    const stageHeight = frame.offsetHeight;
-    const gap = controls.offsetHeight;
-    const available = height - stageHeight * .7;
-    const centred = (height - stageHeight) / 2;
-    const compact = gap + 8 > Math.min(available, centred + height * .2);
-    const header = document.getElementById("navbar-root")?.offsetHeight ?? 0;
-    const belowHeader = gap + header + 8;
-    let target = compact ? tabs.offsetHeight + 1 : Math.min(belowHeader, available);
-    if (reduced.matches) {
-      // The static header stays visible. Keep the original instant centring
-      // on short desktop screens, with the sticky controls below that header.
-      target = compact ? header + tabs.offsetHeight + 2 : Math.max(centred, Math.min(available, belowHeader));
-      if (height < stageHeight + header && tabs.offsetHeight < header) target = centred;
-    }
-    const delta = wrap.getBoundingClientRect().top + frame.offsetTop - target;
-    const align = Math.abs(delta) > 1;
     setPhase(null);
-    if (align) {
-      window.scrollBy({ top: delta, behavior: reduced.matches ? "instant" : "smooth" });
-    }
     if (reduced.matches || mode === activeMode) {
       setActiveMode(mode);
       pending.current = null;
       return;
     }
 
-    // Native scroll duration varies by browser. Wait for it to settle, and
-    // cancel pending changes if another option is selected in the meantime.
-    let timer: number;
-    const swap = () => {
-      window.removeEventListener("scroll", settle);
-      setPhase("out");
+    setPhase("out");
+    let timer = window.setTimeout(() => {
+      setActiveMode(mode);
+      setPhase("in");
       timer = window.setTimeout(() => {
-        setActiveMode(mode);
-        setPhase("in");
-        timer = window.setTimeout(() => {
-          setPhase(null);
-          pending.current = null;
-        }, 450);
-      }, 250);
-    };
-    const settle = () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(swap, 90);
-    };
+        setPhase(null);
+        pending.current = null;
+      }, 450);
+    }, 250);
     signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-    if (align) {
-      window.addEventListener("scroll", settle, { signal, passive: true });
-      settle();
-    } else swap();
   };
 
   const activeIndex = SHOWROOM_MODES.findIndex((m) => m.id === activeMode);
@@ -132,7 +91,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
       pending.current.abort();
       pending.current = null;
       setPhase(null);
-      window.scrollTo({ top: window.scrollY, behavior: "instant" });
     }
     setActiveMode(nextMode);
     tabRefs.current[nextIndex]?.focus({ preventScroll: cinematic });
@@ -222,7 +180,7 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
 
   return (
     <section aria-labelledby="showroom-title" className={styles.showroom} id="showroom">
-      <div className={styles.showroomWrap} data-demo-wrap={cinematic ? "" : undefined}>
+      <div className={styles.showroomWrap}>
         <h2 id="showroom-title" className={styles.showroomTitle}>
           Explore what we can build
         </h2>
@@ -230,7 +188,7 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
           Pick an example and try it. Everything here is a demo.
         </p>
 
-        {cinematic ? <div className="cinematic-controls">{selectors}</div> : selectors}
+        {selectors}
 
         {/* Live Announcement for Screen Readers */}
         <p role="status" aria-live="polite" className={styles.srOnly} id="mode-announcement">
@@ -239,7 +197,7 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
 
         {/* Interactive Stage Region: Real M08-B interiors mounted in panels with persistent state */}
         {cinematic ? (
-          <div ref={stage} data-cinematic-stage="" data-phase={phase}>
+          <div data-cinematic-stage="" data-phase={phase}>
             {panels}
           </div>
         ) : panels}

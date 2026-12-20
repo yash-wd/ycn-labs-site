@@ -41,10 +41,20 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
     clearTimeout(finish);
     root.removeAttribute("data-reading");
     stop = window.setTimeout(() => {
+      const track = root.querySelector<HTMLElement>(".cinematic-track");
+      if (track) {
+        // Freeze the progress indicator at the same point without keeping
+        // a composited transform on it while the reader is at rest.
+        const progress = new DOMMatrix(getComputedStyle(track).transform).a;
+        root.style.setProperty("--step-progress", progress * 100 + "%");
+      }
       root.setAttribute("data-reading", "");
       const visible = [...reveals].filter(([el]) => {
         const box = el.getBoundingClientRect();
-        return box.bottom > 0 && box.top < innerHeight;
+        // A translated card can be just outside the viewport while its
+        // stationary position is already visible.
+        const y = new DOMMatrix(getComputedStyle(el).transform).m42;
+        return box.bottom - Math.min(0, y) > 0 && box.top - Math.max(0, y) < innerHeight;
       });
       for (const [, tween] of visible) {
         if (tween.progress() < 1) tween.timeScale(1).play();
@@ -59,6 +69,7 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
     clearTimeout(stop);
     clearTimeout(finish);
     root.removeAttribute("data-reading");
+    root.style.removeProperty("--step-progress");
     reveals.clear();
   }, { once: true });
   return reveals;
