@@ -67,7 +67,7 @@ describe("Phase 9: Security & Environmental Hardening", () => {
 
     it("emits Content-Security-Policy-Report-Only in compiled staging and production builds while preserving framing enforcement and omitting it in development", async () => {
       const expectedReportOnly =
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;";
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';";
 
       for (const siteEnv of ["staging", "production"]) {
         vi.stubEnv("NODE_ENV", "production");

@@ -177,14 +177,15 @@ async function auditCspRoutes(
 
   page.on("pageerror", (e) => pageErrors.push(e.message));
   page.on("console", (msg) => {
-    if (msg.type() !== "error") return;
     const text = msg.text();
+    if (msg.type() !== "error" && !/content[- ]security[- ]policy/i.test(text)) return;
     if (
       /^The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy\.$/i.test(
         text
       )
     ) {
       routeUpgradeDiagnostics.push(text);
+      diagnostics.push(text);
       return;
     }
     const ffEval = parseFirefoxEvalConsoleDiagnostic(text);
@@ -213,18 +214,13 @@ async function auditCspRoutes(
 
     if (expectedReportOnlyExact) {
       expect(reportOnlyHeader, `${route} Report-Only CSP`).toBe(
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;"
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';"
       );
     } else {
       expect(reportOnlyHeader, `${route} Report-Only CSP`).toContain("default-src 'self'");
     }
-    if (routeUpgradeDiagnostics.length > 0) {
-      expect(reportOnlyHeader, `${route} upgrade-insecure-requests console diagnostic requires Report-Only directive`).toContain(
-        "upgrade-insecure-requests"
-      );
-      expect(routeUpgradeDiagnostics.length, `${route} duplicate upgrade-insecure-requests warnings`).toBeLessThanOrEqual(1);
-      diagnostics.push(...routeUpgradeDiagnostics);
-    }
+    expect(reportOnlyHeader, `${route} Report-Only CSP`).not.toContain("upgrade-insecure-requests");
+    expect(routeUpgradeDiagnostics, `${route} ignored directive warnings`).toEqual([]);
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
@@ -267,27 +263,52 @@ async function auditCspRoutes(
     const unexpectedEvents = sanitizedEvents.filter((ev) => !ev.matchedVerifiedBuildProbe);
     expect(unexpectedEvents, `${route} unexpected CSP events`).toEqual([]);
     const evalProbesThisRoute = sanitizedEvents.filter((ev) => ev.matchedVerifiedBuildProbe);
-    expect(evalProbesThisRoute.length, `${route} duplicate eval probes`).toBeLessThanOrEqual(1);
-
-    // C03: Correlate any browser console eval diagnostic directly to this route's verified structured Zod probe
+    expect(evalProbesThisRoute, `${route} Zod eval probes`).toEqual([]);
+    expect(routeConsoleEvalDiagnostics, `${route} console eval diagnostics`).toEqual([]);
     expect(routeUnexpectedConsoleErrors, `${route} unexpected console errors`).toEqual([]);
-    for (const cDiag of routeConsoleEvalDiagnostics) {
-      const diagSourcePath = toSanitizedSourcePath(cDiag.fileUrl, currentOrigin);
-      const matched = evalProbesThisRoute.some(
-        (p) => p.sourcePath === diagSourcePath && p.lineNumber === cDiag.line
-      );
-      expect(matched, `${route} uncorrelated console eval diagnostic: ${cDiag.text}`).toBe(true);
-    }
-    expect(
-      routeConsoleEvalDiagnostics.length,
-      `${route} extra console eval diagnostics beyond structured probe count`
-    ).toBeLessThanOrEqual(evalProbesThisRoute.length);
   }
 
   expect(perRouteTelemetry).toHaveLength(routes.length);
   expect(pageErrors).toEqual([]);
   return { ctx, page, perRouteTelemetry, diagnostics };
 }
+
+test("public pages emit no CSP diagnostics or page errors at phone and desktop widths", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const missing = "/no-such-page";
+  const routes = [...PAGES, "/start", "/blog/before-you-rebuild-your-business-website", missing];
+
+  for (const [width, height] of [[375, 812], [1440, 900]]) {
+    for (const route of routes) {
+      // Each navigation gets a fresh page so a cached schema cannot hide a first-load probe.
+      const page = await browser.newPage({ viewport: { width, height } });
+      const errors: string[] = [];
+      let expected404 = 0;
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        const text = message.text();
+        if (route === missing && message.type() === "error" && message.location().url === page.url() &&
+            text === "Failed to load resource: the server responded with a status of 404 (Not Found)") {
+          expected404++;
+          return;
+        }
+        // Chromium logs the report-only eval probe at info level.
+        if (route === missing || message.type() === "error" || /content[- ]security[- ]policy/i.test(text)) {
+          errors.push(text);
+        }
+      });
+      try {
+        const response = await page.goto(route, { waitUntil: "networkidle" });
+        const label = `${route} at ${width}px`;
+        expect(response?.status(), label).toBe(route === missing ? 404 : 200);
+        expect(expected404, label).toBeLessThanOrEqual(1);
+        expect(errors, label).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+});
 
 test.describe("every route", () => {
   for (const route of PAGES) {

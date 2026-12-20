@@ -33,7 +33,6 @@ const nextConfig = {
       "media-src 'none'",
       "worker-src 'none'",
       "manifest-src 'self'",
-      "upgrade-insecure-requests",
     ].join("; ") + ";";
 
     const securityHeaders = [
