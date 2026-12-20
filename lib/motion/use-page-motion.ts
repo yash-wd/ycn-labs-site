@@ -3,6 +3,7 @@
 import { useEffect, type RefObject } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { afterLoadIdle } from "./after-load-idle";
 import { isMotionEnabled } from "./config";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -34,12 +35,24 @@ export function usePageMotion(
     let cancelled = false;
     if (cinematic) {
       let dispose: (() => void) | undefined;
+      let cancelIdle: (() => void) | undefined;
       void Promise.all([import("./cinematic"), document.fonts.ready]).then(([module]) => {
-        if (!cancelled) dispose = module.mountCinematic(root);
+        if (cancelled) return;
+        cancelIdle = afterLoadIdle(() => {
+          root.setAttribute("data-layout-ready", "");
+          // Give the browser a rendering opportunity between restoring
+          // offscreen layout and reading all the scroll positions.
+          const frame = requestAnimationFrame(() => {
+            cancelIdle = afterLoadIdle(() => { dispose = module.mountCinematic(root); });
+          });
+          cancelIdle = () => cancelAnimationFrame(frame);
+        });
       });
       return () => {
         cancelled = true;
+        cancelIdle?.();
         dispose?.();
+        root.removeAttribute("data-layout-ready");
       };
     }
     const mm = gsap.matchMedia();

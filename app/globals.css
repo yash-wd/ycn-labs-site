@@ -1074,6 +1074,16 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   }
 }
 
+/* Let the browser skip distant sections during first paint. Native auto
+   visibility still renders content reached by an early jump or focus.
+   Restore full layout before ScrollTrigger measures pin and reveal offsets. */
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic .ycnr:not([data-layout-ready]) > section:not(#showroom) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 850px;
+  }
+}
+
 /* Shared layout track reserves the tallest demo without exposing inactive
    controls to focus, pointer events or assistive technology. */
 .cinematic .ycnr [data-cinematic-stage] { display: grid; grid-template-columns: minmax(0, 1fr); }

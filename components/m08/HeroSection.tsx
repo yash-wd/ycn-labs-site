@@ -1,10 +1,11 @@
 import { isCinematicEnabled } from "@/lib/motion/config";
 import React from 'react';
 import Link from 'next/link';
+import { HeroJourney } from './HeroJourney';
 import { HeroDeviceVisual } from './HeroDeviceVisual';
 import styles from './HeroSection.module.css';
 
-export function HeroSection() {
+export function HeroSection({ journey = false }: { journey?: boolean } = {}) {
   return (
     <section aria-labelledby="hero-title" className={styles.heroWrap} data-motion-css-hero>
       <div className={styles.hero}>
@@ -26,16 +27,15 @@ export function HeroSection() {
           </div>
           <p className={styles.reassure} data-motion-hero-support style={{ "--support-index": 2 } as React.CSSProperties}>You don’t need a technical brief to start.</p>
           <p className={styles.heroInvite} data-motion-hero-support style={{ "--support-index": 3 } as React.CSSProperties}>
-            <a href="#showroom">Explore interactive examples ↓</a>
+            <a id={journey ? "hero-examples-link" : undefined} href="#showroom">Explore interactive examples ↓</a>
           </p>
         </div>
 
-        <a
-          className={styles.heroPreview}
-          href="#showroom"
-        >
-          <HeroDeviceVisual />
-        </a>
+        {journey ? <HeroJourney /> : (
+          <a className={styles.heroPreview} href="#showroom">
+            <HeroDeviceVisual />
+          </a>
+        )}
       </div>
     </section>
   );

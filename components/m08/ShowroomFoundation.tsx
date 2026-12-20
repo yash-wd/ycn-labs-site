@@ -1,5 +1,6 @@
 'use client';
 
+import { afterLoadIdle } from '@/lib/motion/after-load-idle';
 import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import {
   Globe,
@@ -63,8 +64,9 @@ function useRotation(cinematic: boolean) {
       // A partial scroll out of view must not undo a deliberate selection.
       if (!entry.isIntersecting) setManual(false);
     }, { threshold: [0, .5] });
-    observer.observe(node);
+    const cancel = afterLoadIdle(() => observer.observe(node));
     return () => {
+      cancel();
       observer.disconnect();
       events.abort();
     };
@@ -84,7 +86,25 @@ function useRotation(cinematic: boolean) {
 }
 
 export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean }) {
-  const [activeMode, setActiveMode] = useState<ShowroomMode>('website');
+  // The visible example is server-rendered. Prime the two sizing panels
+  // before scroll measurements, then keep every visited demo mounted.
+  const [{ activeMode, visited }, setMode] = useState({
+    activeMode: 'website' as ShowroomMode,
+    visited: new Set<ShowroomMode>(['website']),
+  });
+  useEffect(() => {
+    if (!cinematic) return;
+    return afterLoadIdle(() => {
+      setMode(prev => ({
+        ...prev,
+        visited: new Set(prev.visited).add('webapp').add('automation'),
+      }));
+    });
+  }, [cinematic]);
+  const setActiveMode = (mode: ShowroomMode) => setMode(prev => ({
+    activeMode: mode,
+    visited: prev.visited.has(mode) ? prev.visited : new Set(prev.visited).add(mode),
+  }));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const rotation = useRotation(cinematic);
@@ -204,15 +224,17 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
         tabIndex={isSelected ? 0 : -1}
         className={styles.stage}
       >
-        {mode.id === 'website' && <ExampleWebsite />}
-        {mode.id === 'webapp' && <ExampleWebApp />}
-        {mode.id === 'crm' && <ExampleCrmAdmin />}
-        {mode.id === 'automation' && <ExampleAutomation />}
-        {mode.id === 'store' && <ExampleStore isActive={isSelected} />}
-        {mode.id === 'learning' && <ExampleLearning />}
+        {(!cinematic || visited.has(mode.id)) && <>
+          {mode.id === 'website' && <ExampleWebsite />}
+          {mode.id === 'webapp' && <ExampleWebApp />}
+          {mode.id === 'crm' && <ExampleCrmAdmin />}
+          {mode.id === 'automation' && <ExampleAutomation />}
+          {mode.id === 'store' && <ExampleStore isActive={isSelected} />}
+          {mode.id === 'learning' && <ExampleLearning />}
+        </>}
       </div>
     );
-  }), [activeMode, cinematic]);
+  }), [activeMode, cinematic, visited]);
 
   const selectors = (
     <>
