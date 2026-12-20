@@ -485,7 +485,7 @@ export function HomepageR2() {
     <div ref={motionRef} className="ycnr" data-ycn-prototype="R2">
       {/* 1. HERO SECTION (Approved Two-Device Hero) */}
       <div id="hero-foundation-root">
-        <HeroSection journey={isCinematicEnabled()} />
+        <HeroSection />
       </div>
 
       {/* 2. SIX-MODE INTERACTIVE SHOWROOM */}

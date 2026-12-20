@@ -1,3 +1,4 @@
+import { SiteMotion } from "@/components/motion/SiteMotion";
 import type { Metadata } from "next";
 // Fonts are self-hosted (YCN-FONTS-LOCAL-01): same files and rules next/font/google
 // produced, served from public/fonts so the build never downloads from Google.
@@ -110,6 +111,7 @@ export default function RootLayout({
             {children}
           </main>
           <Footer />
+          {isCinematicEnabled() && <SiteMotion />}
         </ThemeProvider>
       </body>
     </html>

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { isCinematicEnabled } from "../lib/motion/config";
 
-async function enter(page: Page) {
-  await page.locator("#showroom").evaluate(node => {
-    window.scrollBy({ top: node.getBoundingClientRect().top - 50, behavior: "instant" });
-  });
+async function glimpse(page: Page, fraction = .35) {
+  await page.locator("#showroom").evaluate((node, portion) => {
+    window.scrollBy({ top: Math.ceil(node.getBoundingClientRect().top - innerHeight * (1 - portion)), behavior: "instant" });
+  }, fraction);
 }
 
 const selected = "#showroom [role=tab][aria-selected=true]";
@@ -18,14 +18,19 @@ if (isCinematicEnabled()) {
     await page.mouse.move(1, 1);
   });
 
-  test("X6 idle six-second advance keeps focus, scroll and live region quiet", async ({ page }) => {
-    await enter(page);
+  test("X6 three-second advance keeps focus, scroll and live region quiet", async ({ page }) => {
+    // At 1440 the first viewport already contains part of the showroom.
+    // Start at rest to measure a whole cycle instead of the remainder of one.
     const bar = page.locator(progress);
+    await glimpse(page, .6);
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator(selected)).toHaveText("Websites");
+    await glimpse(page);
     await expect(bar).toHaveCSS("animation-play-state", "running");
-    await expect(bar).toHaveCSS("animation-duration", "6s");
+    await expect(bar).toHaveCSS("animation-duration", "3s");
     const before = await page.evaluate(() => scrollY);
     const focus = await page.evaluateHandle(() => document.activeElement);
-    await page.waitForTimeout(5500);
+    await page.waitForTimeout(2400);
     await expect(page.locator(selected)).toHaveText("Websites");
     await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 1200 });
     await expect(page.locator("#mode-announcement")).toBeEmpty();
@@ -33,32 +38,44 @@ if (isCinematicEnabled()) {
     expect(await focus.evaluate(node => node === document.activeElement)).toBe(true);
   });
 
-  test("X6 hover and focus suspend progress and pause/play works by keyboard", async ({ page }) => {
-    await enter(page);
+  test("X6 viewport coverage above 40% freezes the active demo without playback controls", async ({ page }) => {
+    await expect(page.getByRole("button", { name: /^(Play|Pause) examples$/ })).toHaveCount(0);
+    await glimpse(page, .39);
     const bar = page.locator(progress);
-    const button = page.getByRole("button", { name: "Pause examples" });
-    await page.mouse.move(200, 270);
-    await expect(bar).toHaveCSS("animation-play-state", "paused");
-    await page.waitForTimeout(6100);
-    await expect(page.locator(selected)).toHaveText("Websites");
-    await button.focus();
-    await page.mouse.move(1, 1);
-    await expect(bar).toHaveCSS("animation-play-state", "paused");
-    await page.waitForTimeout(6100);
-    await expect(page.locator(selected)).toHaveText("Websites");
-    await page.keyboard.press("Space");
-    await expect(page.getByRole("button", { name: "Play examples" })).toBeFocused();
+    await expect(bar).toHaveCount(1);
+    await glimpse(page, .41);
     await expect(bar).toHaveCount(0);
-    await page.keyboard.press("Enter");
-    await expect(button).toBeFocused();
-    await expect(bar).toHaveCSS("animation-play-state", "paused");
-    await button.blur();
-    await expect(bar).toHaveCSS("animation-play-state", "running");
-    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 7000 });
+    await page.waitForTimeout(3300);
+    await expect(page.locator(selected)).toHaveText("Websites");
+    await glimpse(page, .35);
+    await expect(bar).toHaveCount(1);
+    await page.locator(selected).evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    await expect(bar).toHaveCount(0);
+    await page.waitForTimeout(3200);
+    await expect(page.locator(selected)).toHaveText("Websites");
+    await page.locator(selected).blur();
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4000 });
+  });
+
+  test("X6 phone rotates all examples in order, stops on full view, resumes on exit edge", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.waitForTimeout(800);
+    await glimpse(page);
+    for (const label of ["Web apps", "Automation", "CRM & admin", "Online store", "Learning platform", "Websites"]) {
+      await expect(page.locator(selected)).toHaveText(label, { timeout: 4100 });
+    }
+    await page.locator("#showroom").evaluate(node => node.scrollIntoView({behavior: "instant"}));
+    await expect(page.locator(progress)).toHaveCount(0);
+    await page.waitForTimeout(3200);
+    await expect(page.locator(selected)).toHaveText("Websites");
+    await page.locator("#showroom").evaluate(node => scrollBy({
+      top: node.getBoundingClientRect().bottom - innerHeight * .35, behavior: "instant",
+    }));
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4000 });
   });
 
   test("X6 manual selection holds until full exit and re-entry", async ({ page }) => {
-    await enter(page);
+    await glimpse(page);
     await page.locator("#tab-webapp").click();
     await expect(page.locator(selected)).toHaveText("Web apps");
     await page.keyboard.press("ArrowRight");
@@ -70,15 +87,26 @@ if (isCinematicEnabled()) {
     await expect(page.locator(selected)).toHaveText("Automation");
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     await expect(page.locator("#showroom")).not.toBeInViewport();
-    await expect(page.getByRole("button", { name: "Pause examples" })).toBeAttached();
-    await enter(page);
+    await expect(page.locator(progress)).toHaveCount(0);
+    await glimpse(page);
     await expect(page.locator(progress)).toHaveCSS("animation-play-state", "running");
     await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 7000 });
   });
 
+  test("a clicked tab can retain pointer focus after leaving and returning", async ({ page }) => {
+    await glimpse(page, .8);
+    await page.locator("#tab-webapp").click();
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await expect(page.locator("#showroom")).not.toBeInViewport();
+    await page.waitForTimeout(120);
+    await glimpse(page);
+    await expect(page.locator(selected)).toHaveText("Automation", { timeout: 4200 });
+    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 4200 });
+  });
+
   test("X6 reduced motion permits manual selection only", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await enter(page);
+    await glimpse(page);
     await expect(page.locator(progress)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(Play|Pause) examples$/ })).toHaveCount(0);
     await page.waitForTimeout(6200);

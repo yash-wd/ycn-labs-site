@@ -1,5 +1,7 @@
 # YCN Labs — Prioritized Delivery Backlog
 
+- [ ] **[LOCAL-WIP]** M16 prototype · Owner revision 11. Restore shop hero. Showroom rotates every 3 seconds at >0–40% viewport height, holds above 40% or on interaction, no playback button. Shared smooth reveals, reading progress and return to top apply to existing and future public routes including 404, with reduced motion and keyboard support. Verify repeat navigation without refresh and review before publication. No change to readiness counts.
+
 **Strategy:** Ship customer-facing functionality and verify real enquiry workflows under risk-tiered gates.  
 **Operating Principle:** Raw command evidence strictly outranks narrative summaries.  
 **Governing Execution Order:** Master Plan §14.7 (`docs/YCN_MASTER_PLAN.md`).  

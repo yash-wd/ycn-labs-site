@@ -10,8 +10,6 @@ import {
   ShoppingBag,
   GraduationCap,
   Info,
-  Pause,
-  Play,
 } from 'lucide-react';
 import {
   SHOWROOM_MODES,
@@ -27,61 +25,87 @@ import { ExampleStore } from './demos/ExampleStore';
 import { ExampleLearning } from './demos/ExampleLearning';
 import styles from './ShowroomFoundation.module.css';
 
-// Automatic changes never call the tab-selection handlers. Those handlers
-// intentionally focus a tab and announce a visitor's explicit selection.
-function useRotation(cinematic: boolean) {
+const rotationMs = 3000;
+
+// The threshold is a share of the screen, even when a demo is taller than it.
+// Only the leading and trailing glimpses rotate. Stop while the visitor reads.
+function coverage(node: HTMLElement) {
+  const view = window.visualViewport;
+  const top = view?.offsetTop ?? 0;
+  const height = view?.height ?? innerHeight;
+  const box = node.getBoundingClientRect();
+  return Math.max(0, Math.min(top + height, box.bottom) - Math.max(top, box.top)) / height;
+}
+
+function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => void) {
   const section = useRef<HTMLElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [idle, setIdle] = useState(true);
-  const [manual, setManual] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [reduced, setReduced] = useState(false);
+  const manual = useRef(false);
+  const pointerSelection = useRef<Element | null>(null);
+  const [running, setRunning] = useState(false);
+  // A clock belongs to the active tab, not to a CSS animation or re-render.
+  const next = React.useEffectEvent(advance);
 
   useEffect(() => {
     const node = section.current;
-    if (!cinematic || !node) return;
+    if (!enabled || !node) return;
     const events = new AbortController();
     const { signal } = events;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    let hovering = matchMedia("(hover: hover)").matches && node.matches(":hover");
-    const update = () => {
-      setReduced(media.matches);
-      setIdle(!document.hidden && !hovering && !node.contains(document.activeElement));
+    let timer = 0;
+    let frame = 0;
+
+    const shouldRun = () => {
+      const fraction = coverage(node);
+      const focused = node.contains(document.activeElement) ? document.activeElement : null;
+      // A clicked tab can retain mouse focus through a whole scroll away.
+      // Keep keyboard and form focus protected without locking future visits.
+      if (!fraction) {
+        manual.current = false;
+        pointerSelection.current = focused?.matches('[role="tab"]:not(:focus-visible)') ? focused : null;
+      }
+      const holdFocus = focused && (focused !== pointerSelection.current || focused.matches(":focus-visible"));
+      return fraction > 0 && fraction <= .4 && !manual.current && !media.matches &&
+        !document.hidden && !holdFocus;
     };
-    node.addEventListener("pointerenter", event => {
-      hovering = event.pointerType !== "touch";
-      update();
-    }, { signal });
-    node.addEventListener("pointerleave", () => { hovering = false; update(); }, { signal });
-    node.addEventListener("focusin", update, { signal });
-    node.addEventListener("focusout", () => queueMicrotask(update), { signal });
-    document.addEventListener("visibilitychange", update, { signal });
-    media.addEventListener("change", update, { signal });
+    function update() {
+      frame = 0;
+      const play = shouldRun();
+      setRunning(play);
+      if (!play) {
+        clearTimeout(timer);
+        timer = 0;
+      } else if (!timer) {
+        timer = window.setTimeout(() => {
+          timer = 0;
+          if (shouldRun()) next();
+          else setRunning(false);
+        }, rotationMs);
+      }
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(node);
+    for (const target of [window, window.visualViewport]) {
+      target?.addEventListener("scroll", schedule, { signal, passive: true });
+      target?.addEventListener("resize", schedule, { signal });
+    }
+    window.addEventListener("pageshow", schedule, { signal });
+    node.addEventListener("focusin", () => { pointerSelection.current = null; schedule(); }, { signal });
+    node.addEventListener("focusout", schedule, { signal });
+    document.addEventListener("visibilitychange", schedule, { signal });
+    media.addEventListener("change", schedule, { signal });
     update();
-
-    const observer = new IntersectionObserver(([entry]) => {
-      setVisible(entry.intersectionRatio >= .5);
-      // A partial scroll out of view must not undo a deliberate selection.
-      if (!entry.isIntersecting) setManual(false);
-    }, { threshold: [0, .5] });
-    const cancel = afterLoadIdle(() => observer.observe(node));
     return () => {
-      cancel();
-      observer.disconnect();
       events.abort();
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
     };
-  }, [cinematic]);
+  }, [enabled, activeMode]);
 
-  const stopped = paused || manual;
   return {
-    section, stopped, idle,
-    enabled: cinematic && !reduced,
-    showProgress: cinematic && !reduced && visible && !stopped,
-    stop: () => setManual(true),
-    toggle: () => {
-      setManual(false);
-      setPaused(!stopped);
-    },
+    section, running,
+    stop: () => { manual.current = true; setRunning(false); },
   };
 }
 
@@ -107,11 +131,12 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
   }));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const rotation = useRotation(cinematic);
   const [announcement, setAnnouncement] = useState("");
-  const pending = useRef<AbortController | null>(null);
-  const [phase, setPhase] = useState<"out" | "in" | "auto" | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  const activeIndex = SHOWROOM_MODES.findIndex(mode => mode.id === activeMode);
+  const rotation = useRotation(cinematic, activeMode, () => {
+    setAnnouncement("");
+    setActiveMode(SHOWROOM_MODES[(activeIndex + 1) % SHOWROOM_MODES.length].id);
+  });
 
   const select = (index: number) => {
     setActiveMode(SHOWROOM_MODES[index].id);
@@ -119,44 +144,11 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
   };
 
   const choose = (index: number) => {
-    const mode = SHOWROOM_MODES[index].id;
-    if (!cinematic) {
-      select(index);
-      return;
+    if (cinematic) {
+      rotation.stop();
+      tabRefs.current[index]?.focus({ preventScroll: true });
     }
-    rotation.stop();
-    pending.current?.abort();
-    const controller = new AbortController();
-    pending.current = controller;
-    const { signal } = controller;
-    tabRefs.current[index]?.focus({ preventScroll: true });
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPhase(null);
-    if (reduced.matches || mode === activeMode) {
-      select(index);
-      pending.current = null;
-      return;
-    }
-
-    setPhase("out");
-    let timer = window.setTimeout(() => {
-      select(index);
-      setPhase("in");
-      timer = window.setTimeout(() => {
-        setPhase(null);
-        pending.current = null;
-      }, 400);
-    }, 400);
-    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-  };
-
-  const activeIndex = SHOWROOM_MODES.findIndex((m) => m.id === activeMode);
-  const advance = () => {
-    if (!rotation.showProgress || !rotation.idle || document.hidden ||
-        rotation.section.current?.contains(document.activeElement)) return;
-    setAnnouncement("");
-    setActiveMode(SHOWROOM_MODES[(activeIndex + 1) % SHOWROOM_MODES.length].id);
-    setPhase("auto");
+    select(index);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -180,11 +172,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
     }
 
     if (cinematic) rotation.stop();
-    if (pending.current) {
-      pending.current.abort();
-      pending.current = null;
-      setPhase(null);
-    }
     select(nextIndex);
     tabRefs.current[nextIndex]?.focus({ preventScroll: cinematic });
   };
@@ -208,7 +195,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
     }
   };
 
-  // Hover, focus and playback state only affect the timer and controls.
   // Keep the six stateful demonstrations stable until the selection changes.
   const panels = React.useMemo(() => SHOWROOM_MODES.map((mode) => {
     const isSelected = activeMode === mode.id;
@@ -263,12 +249,11 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
             >
               {renderIcon(mode.icon)}
               <span>{mode.label}</span>
-              {isSelected && rotation.showProgress && (
+              {isSelected && rotation.running && (
                 <span
                   aria-hidden="true"
                   className={styles.progress}
-                  style={{ animationPlayState: rotation.idle ? "running" : "paused" }}
-                  onAnimationEnd={advance}
+                  style={{ animationDuration: rotationMs + "ms" }}
                 />
               )}
             </button>
@@ -296,16 +281,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
         <h2 id="showroom-title" className={styles.showroomTitle}>
           Explore what we can build
         </h2>
-        {rotation.enabled && (
-          <button
-            type="button"
-            className={`${styles.selector} ${styles.playback}`}
-            aria-label={rotation.stopped ? "Play examples" : "Pause examples"}
-            onClick={rotation.toggle}
-          >
-            {rotation.stopped ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}
-          </button>
-        )}
         <p className={styles.showroomLead}>
           Pick an example and try it. Everything here is a demo.
         </p>
@@ -321,13 +296,9 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
         {cinematic ? (
           <div
             data-cinematic-stage=""
-            data-phase={phase}
             onClick={rotation.stop}
             onChange={rotation.stop}
             onKeyDown={rotation.stop}
-            onAnimationEnd={event => {
-              if (event.target === event.currentTarget && phase === "auto") setPhase(null);
-            }}
           >
             {panels}
           </div>

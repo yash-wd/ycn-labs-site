@@ -11,11 +11,17 @@ export function trackHeader(signal: AbortSignal) {
   };
   header.setAttribute("data-auto-hide", "");
   header.addEventListener("focusin", show, { signal });
+  window.addEventListener("pageshow", () => {
+    previous = Math.max(0, window.scrollY);
+    show();
+  }, { signal });
   window.addEventListener("scroll", () => {
     const y = Math.max(0, window.scrollY);
     const delta = y - previous;
     previous = y;
-    if (y <= 200 || header.matches(":focus-within") || menu?.getAttribute("aria-expanded") === "true") {
+    // A tap leaves focus on the theme toggle or menu trigger after closing.
+    // Only visible keyboard focus and an open menu should hold the bar in place.
+    if (y <= 200 || header.querySelector(":focus-visible") || menu?.getAttribute("aria-expanded") === "true") {
       show();
       return;
     }
