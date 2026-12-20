@@ -22,7 +22,7 @@ if (isCinematicEnabled()) {
     // At 1440 the first viewport already contains part of the showroom.
     // Start at rest to measure a whole cycle instead of the remainder of one.
     const bar = page.locator(progress);
-    await glimpse(page, .6);
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     await expect(bar).toHaveCount(0);
     await expect(page.locator(selected)).toHaveText("Websites");
     await glimpse(page);
@@ -38,26 +38,26 @@ if (isCinematicEnabled()) {
     expect(await focus.evaluate(node => node === document.activeElement)).toBe(true);
   });
 
-  test("X6 viewport coverage above 40% freezes the active demo with auto-rotation enabled", async ({ page }) => {
+  test("X6 crosses 40% without freezing on hover, keyboard focus pauses", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Pause examples" })).toBeVisible();
     await glimpse(page, .39);
     const bar = page.locator(progress);
     await expect(bar).toHaveCount(1);
     await glimpse(page, .41);
-    await expect(bar).toHaveCount(0);
-    await page.waitForTimeout(4300);
-    await expect(page.locator(selected)).toHaveText("Websites");
-    await glimpse(page, .35);
     await expect(bar).toHaveCount(1);
+    await glimpse(page, .9);
+    await page.locator("#tab-webapp").hover();
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5000 });
+    await page.keyboard.press("Tab");
     await page.locator(selected).evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
     await expect(bar).toHaveCount(0);
     await page.waitForTimeout(4200);
-    await expect(page.locator(selected)).toHaveText("Websites");
+    await expect(page.locator(selected)).toHaveText("Web apps");
     await page.locator(selected).blur();
-    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5000 });
+    await expect(page.locator(selected)).toHaveText("Automation", { timeout: 5000 });
   });
 
-  test("B3 keyboard pause persists on re-entry and play respects viewport coverage", async ({ page }) => {
+  test("B3 keyboard pause persists until play or full exit", async ({ page }) => {
     await glimpse(page, .65);
     const button = page.getByRole("button", { name: "Pause examples" });
     await expect(button).toHaveText("");
@@ -71,22 +71,26 @@ if (isCinematicEnabled()) {
     await expect(page.locator(selected)).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(play).toBeFocused();
-    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-    await expect(page.locator("#showroom")).not.toBeInViewport();
-    await glimpse(page);
-    await page.waitForTimeout(4300);
+    await play.blur();
+    await page.waitForTimeout(8500);
     await expect(page.locator(selected)).toHaveText("Websites");
     await expect(page.locator(progress)).toHaveCount(0);
-    await glimpse(page, .65);
+    await play.focus();
     await page.keyboard.press("Enter");
     await expect(button).toBeFocused();
     await expect(page.locator(progress)).toHaveCount(0);
+    await button.blur();
+    await expect(page.locator(progress)).toHaveCount(1);
+    await button.click();
+    await expect(play).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await expect(page.locator("#showroom")).not.toBeInViewport();
+    await expect(button).toHaveCount(1);
     await glimpse(page);
     await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5200 });
-    await expect(button).toBeFocused();
   });
 
-  test("X6 phone rotates all examples in order, stops on full view, resumes on exit edge", async ({ page }) => {
+  test("X6 phone rotates all examples in order, including full view and exit edge", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.waitForTimeout(800);
     await glimpse(page);
@@ -94,32 +98,40 @@ if (isCinematicEnabled()) {
       await expect(page.locator(selected)).toHaveText(label, { timeout: 5100 });
     }
     await page.locator("#showroom").evaluate(node => node.scrollIntoView({behavior: "instant"}));
-    await expect(page.locator(progress)).toHaveCount(0);
-    await page.waitForTimeout(4200);
-    await expect(page.locator(selected)).toHaveText("Websites");
+    await expect(page.locator(progress)).toHaveCount(1);
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5100 });
     await page.locator("#showroom").evaluate(node => scrollBy({
       top: node.getBoundingClientRect().bottom - innerHeight * .35, behavior: "instant",
     }));
-    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 5000 });
+    await expect(page.locator(selected)).toHaveText("Automation", { timeout: 5000 });
   });
 
-  test("X6 manual selection holds until full exit and re-entry", async ({ page }) => {
+  test("X6 manual selection holds while engaged and resumes after idle", async ({ page }) => {
     await glimpse(page);
     await page.locator("#tab-webapp").click();
     await expect(page.locator(selected)).toHaveText("Web apps");
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(selected)).toHaveText("Automation");
     await page.locator(selected).blur();
-    await page.mouse.move(1, 1);
-    await expect(page.locator(progress)).toHaveCount(0);
+    await page.locator("#tab-automation").hover();
     await page.waitForTimeout(8200);
-    await expect(page.locator(selected)).toHaveText("Automation");
-    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-    await expect(page.locator("#showroom")).not.toBeInViewport();
     await expect(page.locator(progress)).toHaveCount(0);
-    await glimpse(page);
+    await expect(page.locator(selected)).toHaveText("Automation");
+    await page.mouse.move(1, 1);
     await expect(page.locator(progress)).toHaveCSS("animation-play-state", "running");
-    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 8000 });
+    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 5200 });
+  });
+
+  test("a demo action gets eight seconds after disengagement before restarting the clock", async ({ page }) => {
+    await page.locator("#tab-automation").click();
+    await page.waitForTimeout(1200);
+    await page.locator('#panel-automation [data-action="auto-run"]').click();
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(7200);
+    await expect(page.locator(progress)).toHaveCount(0);
+    await expect(page.locator(selected)).toHaveText("Automation");
+    await expect(page.locator(progress)).toHaveCount(1, { timeout: 2000 });
+    await expect(page.locator(selected)).toHaveText("CRM & admin", { timeout: 5200 });
   });
 
   test("a clicked tab can retain pointer focus after leaving and returning", async ({ page }) => {

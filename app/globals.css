@@ -1242,8 +1242,9 @@ html.cinematic.ycn-motion-ready main:not(:has(.ycnr)) [data-motion-hero-support]
 }
 .site-top {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left));
-  bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+  right: max(12px, env(safe-area-inset-right));
+  /* Leave 64px for the host badge plus a 16px gap above the safe area. */
+  bottom: calc(var(--space-5) + var(--space-2) + env(safe-area-inset-bottom));
   z-index: 30;
   display: grid;
   place-items: center;
@@ -1279,4 +1280,83 @@ html.cinematic.ycn-motion-ready main:not(:has(.ycnr)) [data-motion-hero-support]
   .site-top:not([data-calm]):hover > .lucide { translate: 0 -3px; }
   .site-top:not([data-calm]):active > .lucide { translate: 0 1px; }
   @keyframes top-arrive { from { opacity: 0; } }
+}
+
+/* Prototype comparison only. Keep the headline and both actions readable from paint one. */
+.cinematic[data-hero-preview] #hero-title > span,
+html.cinematic[data-hero-preview] [data-motion-css-hero] [data-motion-hero-support],
+.cinematic[data-hero-preview] #hero-foundation-root:not([data-entered]) [data-device] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Composite both devices together so the laptop never shows through the phone. */
+  html.cinematic[data-hero-preview="2"] #hero-foundation-root:not([data-entered]) div:has(> [data-device]) {
+    animation: hero-settle 700ms cubic-bezier(.22,.68,.28,1) backwards;
+  }
+  @keyframes hero-settle {
+    from { scale: .97; opacity: .35; }
+    to { scale: 1; opacity: 1; }
+  }
+  .cinematic[data-hero-preview="3"] #hero-foundation-root { position: relative; }
+  .cinematic .hero-bridge {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--signal-cyan);
+    stroke-linecap: round;
+    stroke-width: 2;
+    stroke-dasharray: 1;
+    animation: bridge-draw 900ms ease-in-out both;
+  }
+  @keyframes bridge-draw {
+    from { stroke-dashoffset: 1; }
+    80% { opacity: 1; }
+    to { stroke-dashoffset: 0; opacity: 0; }
+  }
+  .cinematic .ycnr-trust-feature a {
+    display: inline-block;
+    padding-block: var(--space-1);
+    text-decoration: none;
+  }
+  .cinematic .ycnr-trust-feature a::after {
+    bottom: 4px;
+    transition-duration: 300ms;
+  }
+  .cinematic .ycnr-faq-mini summary::after { transition: transform 300ms ease; }
+}
+.cinematic .ycnr-faq-mini summary::-webkit-details-marker { display: none; }
+.cinematic #why-ycn .ycnr-faq-mini details summary::after {
+  content: "";
+  width: var(--space-1);
+  height: var(--space-1);
+  flex: none;
+  margin-inline: var(--space-1);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.cinematic #why-ycn .ycnr-faq-mini details[open]:not([data-closing]) summary::after {
+  transform: rotate(225deg);
+}
+.cinematic .ycnr-final-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cinematic .ycnr-final-box { grid-template-columns: 1fr minmax(420px, 44%); }
+.cinematic .ycnr-final-actions .ycnr-cta {
+  padding: var(--space-2);
+  height: 100%;
+  text-align: center;
+}
+@media (max-width: 1050px) {
+  .cinematic .ycnr-final-box { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .cinematic .ycnr-final-actions { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
 }

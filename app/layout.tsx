@@ -13,7 +13,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { isCinematicEnabled, isMotionEnabled } from "@/lib/motion/config";
 
 const MOTION_PREPAINT_SCRIPT =
-  '(function(){try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){var r=document.documentElement;r.classList.add("ycn-motion-ready");setTimeout(function(){r.classList.remove("ycn-motion-ready");},1500);}}catch(e){}})();';
+  '(function(){try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){var r=document.documentElement;r.classList.add("ycn-motion-ready");if(r.classList.contains("cinematic")){var hero=new URLSearchParams(location.search).get("hero");if(/^[123]$/.test(hero))r.dataset.heroPreview=hero;}setTimeout(function(){r.classList.remove("ycn-motion-ready");},1500);}}catch(e){}})();';
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://ycnlabs.com"),

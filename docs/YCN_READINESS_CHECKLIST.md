@@ -1,6 +1,6 @@
 # YCN Labs — Project Control & Evidence Readiness Checklist
 
-- [ ] **[LOCAL-WIP]** M16 prototype · revision 14, D1–D4. Keep showroom controls stationary through release and the stage height stable across all six examples. Verify motion, jumps and reading at rest in WebKit and Chromium at 393×852 and 1440×900 before each report. Retain performance gates and independent review. Draft #72 only. No change to readiness counts.
+- [ ] **[LOCAL-WIP]** M16 prototype · revision 15, draft #72 only. Rotate visible examples until engagement, preserve stable presses, raise the right-side return arrow, align closing actions, animate founder and FAQ, and compare three hero entrances. Check both engines, reduced motion, reading at rest and performance gates. Header, wider button system and FAQ copy await separate review. No change to readiness counts.
 
 **Document Identifier:** `docs/YCN_READINESS_CHECKLIST.md`  
 **Effective Date:** 2026-10-17  

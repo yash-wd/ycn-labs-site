@@ -44,7 +44,8 @@ if (isCinematicEnabled()) {
     await page.goto("/blog/before-you-rebuild-your-business-website");
     await expect(page.locator("#navbar-root")).toHaveAttribute("data-auto-hide", "");
     await page.evaluate(() => document.fonts.ready);
-    for (const top of [2382, 2562]) {
+    // Both edges of the clear gap on the right at the raised offset.
+    for (const top of [2446, 2430]) {
       await page.evaluate(async y => {
         scrollTo({ top: y + 100, behavior: "instant" });
         await new Promise(requestAnimationFrame);
@@ -63,7 +64,7 @@ if (isCinematicEnabled()) {
         } while (performance.now() < end);
         return [...positions];
       });
-      expect(samples).toEqual(["12,750,true"]);
+      expect(samples).toEqual(["317,686,true"]);
       await expect(arrow).toBeHidden({ timeout: 1500 });
     }
   });
@@ -76,10 +77,10 @@ if (isCinematicEnabled()) {
     const state = await page.locator(".site-top").evaluate(async node => {
       if (!(node instanceof HTMLButtonElement)) throw new Error("Expected the back-to-top button");
       const frame = () => new Promise(requestAnimationFrame);
-      scrollTo({ top: 2482, behavior: "instant" });
+      scrollTo({ top: 2546, behavior: "instant" });
       await frame();
       await frame();
-      scrollTo({ top: 2382, behavior: "instant" });
+      scrollTo({ top: 2446, behavior: "instant" });
       const end = performance.now() + 2500;
       while (!node.inert && performance.now() < end) await frame();
       const fading = node.inert && !node.hidden;
@@ -120,7 +121,7 @@ if (isCinematicEnabled()) {
               return;
             }
             if (!up || !tappable || arrow.inert) hits.push("unexpected arrow at " + scrollY);
-            if (box.right > innerWidth / 2) hits.push("badge corner");
+            if (box.left < innerWidth / 2 || box.bottom > innerHeight - 80) hits.push("badge clearance");
             if (box.bottom > footer.getBoundingClientRect().top) hits.push("footer");
             visible++;
             for (const element of document.querySelectorAll("p, h1, h2, h3, h4, h5, h6, a[href], button, input, textarea, select, label, summary, [role=button], [role=link]")) {

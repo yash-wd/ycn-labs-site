@@ -41,6 +41,7 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
   let anchors: { y: number; length: number }[] = [];
   let length = 0;
   let arrived = false;
+  let founderReached = false;
   let source: { x: number; y: number; tail: string };
   let extension = 0;
   function draw() {
@@ -71,6 +72,14 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
     head.style.transform = "translate(" + point.x + "px," + point.y + "px)";
     head.style.opacity = drawn > 0 ? "1" : "0";
     for (const stop of stops) stop.node.style.opacity = drawn >= stop.length ? "1" : "0";
+    const founder = stops[3];
+    const reached = drawn >= founder.length;
+    if (reached && !founderReached) {
+      founder.node.animate([{ r: "4px" }, { r: "7px" }, { r: "4px" }], {
+        duration: 380, easing: "ease-out",
+      });
+    }
+    founderReached = reached;
     if (!arrived && drawn >= length) {
       arrived = true;
       button.setAttribute("data-thread-arrived", "");

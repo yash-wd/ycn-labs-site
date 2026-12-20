@@ -28,55 +28,62 @@ import { ExampleLearning } from './demos/ExampleLearning';
 import styles from './ShowroomFoundation.module.css';
 
 const rotationMs = 4000;
+const idleMs = 8000;
 
-// The threshold is a share of the screen, even when a demo is taller than it.
-// Only the leading and trailing glimpses rotate. Stop while the visitor reads.
-function coverage(node: HTMLElement) {
+function onScreen(node: HTMLElement) {
   const view = window.visualViewport;
   const top = view?.offsetTop ?? 0;
-  const height = view?.height ?? innerHeight;
   const box = node.getBoundingClientRect();
-  return Math.max(0, Math.min(top + height, box.bottom) - Math.max(top, box.top)) / height;
+  return box.bottom > top && box.top < top + (view?.height ?? innerHeight);
 }
 
-function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => void) {
+function useRotation(enabled: boolean, advance: () => void) {
   const section = useRef<HTMLElement>(null);
-  const manual = useRef(false);
   const playback = useRef<HTMLButtonElement>(null);
   const [paused, setPaused] = useState(false);
-  const pointerSelection = useRef<Element | null>(null);
   const [running, setRunning] = useState(false);
-  // A clock belongs to the active tab, not to a CSS animation or re-render.
   const next = React.useEffectEvent(advance);
 
   useEffect(() => {
     const node = section.current;
-    if (!enabled || !node) return;
+    const button = playback.current;
+    if (!enabled || !node || !button) return;
     const events = new AbortController();
     const { signal } = events;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    let timer = 0;
-    let frame = 0;
-
     const stage = node.querySelector<HTMLElement>("[data-cinematic-stage]")!;
+    let timer = 0;
+    let idle = 0;
+    let frame = 0;
     let pressing = false;
-    const shouldRun = () => {
-      const fraction = coverage(node);
-      const focused = node.contains(document.activeElement) ? document.activeElement : null;
-      // A clicked tab can retain mouse focus through a whole scroll away.
-      // Keep keyboard and form focus protected without locking future visits.
-      if (!fraction) {
-        manual.current = false;
-        node.removeAttribute("data-manual");
-        pointerSelection.current = focused?.matches('[role="tab"]:not(:focus-visible)') ? focused : null;
-      }
-      const holdFocus = focused && focused !== playback.current && (focused !== pointerSelection.current || focused.matches(":focus-visible"));
-      return fraction > 0 && fraction <= .4 && !paused && !manual.current && !media.matches &&
-        !document.hidden && !holdFocus && !pressing;
+    let inside = false;
+    let manual = false;
+    let explicit = false;
+    let lastInteraction = 0;
+
+    const resume = () => {
+      clearTimeout(idle);
+      manual = false;
+      explicit = false;
+      setPaused(false);
+      node.removeAttribute("data-manual");
     };
-    function update() {
-      frame = 0;
-      const play = shouldRun();
+    const update = () => {
+      const visible = onScreen(node);
+      const focus = document.activeElement;
+      const keyboard = focus && node.contains(focus) && focus.matches(":focus-visible");
+      if (!visible && (manual || explicit)) resume();
+      // Hover alone never locks playback. After engagement the visitor gets
+      // at least eight seconds, and as long as they keep pointing or reading.
+      if (manual && !inside && !pressing && !keyboard && !explicit) {
+        const remaining = lastInteraction + idleMs - performance.now();
+        if (remaining <= 0) resume();
+        else {
+          clearTimeout(idle);
+          idle = window.setTimeout(update, remaining);
+        }
+      }
+      const play = visible && !keyboard && !explicit && !manual && !pressing && !media.matches && !document.hidden;
       setRunning(play);
       if (!play) {
         clearTimeout(timer);
@@ -84,12 +91,41 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
       } else if (!timer) {
         timer = window.setTimeout(() => {
           timer = 0;
-          if (shouldRun()) next();
-          else setRunning(false);
+          if (update()) next();
         }, rotationMs);
       }
-    }
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+      return play;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; update(); });
+    };
+    const engage = (event: Event) => {
+      if (!(event.target instanceof Element) || button.contains(event.target)) return;
+      if (!event.target.closest('[role="tab"], [role="tabpanel"]')) return;
+      lastInteraction = performance.now();
+      manual = true;
+      node.setAttribute("data-manual", "");
+      update();
+    };
+    button.addEventListener("click", () => {
+      if (explicit) resume();
+      else {
+        explicit = true;
+        setPaused(true);
+      }
+      update();
+    }, { signal });
+    node.addEventListener("click", engage, { signal, capture: true });
+    node.addEventListener("input", engage, { signal });
+    node.addEventListener("change", engage, { signal });
+    node.addEventListener("keydown", event => {
+      if (event.key !== "Tab") engage(event);
+      schedule();
+    }, { signal });
+    node.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "touch") inside = true;
+    }, { signal });
+    node.addEventListener("pointerleave", () => { inside = false; schedule(); }, { signal });
     // A touch need not focus a button. Do not advance while it is held.
     node.addEventListener("pointerdown", event => {
       if (!event.isPrimary) return;
@@ -124,7 +160,7 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
       target?.addEventListener("resize", schedule, { signal });
     }
     window.addEventListener("pageshow", schedule, { signal });
-    node.addEventListener("focusin", () => { pointerSelection.current = null; schedule(); }, { signal });
+    node.addEventListener("focusin", schedule, { signal });
     node.addEventListener("focusout", schedule, { signal });
     document.addEventListener("visibilitychange", schedule, { signal });
     media.addEventListener("change", schedule, { signal });
@@ -135,26 +171,11 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
       resize.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      clearTimeout(idle);
     };
-  }, [enabled, activeMode, paused]);
+  }, [enabled]);
 
-  return {
-    section, running, playback, paused,
-    toggle: () => {
-      if (paused) {
-        manual.current = false;
-        section.current?.removeAttribute("data-manual");
-      }
-      setPaused(!paused);
-    },
-    stop: () => {
-      // Once selected, the demo stays stationary while the visitor aims
-      // at successive controls. Full exit or explicit Play restores entry.
-      manual.current = true;
-      section.current?.setAttribute("data-manual", "");
-      setRunning(false);
-    },
-  };
+  return { section, running, playback, paused };
 }
 
 export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean }) {
@@ -181,7 +202,7 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
 
   const [announcement, setAnnouncement] = useState("");
   const activeIndex = SHOWROOM_MODES.findIndex(mode => mode.id === activeMode);
-  const rotation = useRotation(cinematic, activeMode, () => {
+  const rotation = useRotation(cinematic, () => {
     setAnnouncement("");
     setActiveMode(SHOWROOM_MODES[(activeIndex + 1) % SHOWROOM_MODES.length].id);
   });
@@ -193,7 +214,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
 
   const choose = (index: number) => {
     if (cinematic) {
-      rotation.stop();
       tabRefs.current[index]?.focus({ preventScroll: true });
     }
     select(index);
@@ -219,7 +239,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
       return;
     }
 
-    if (cinematic) rotation.stop();
     select(nextIndex);
     tabRefs.current[nextIndex]?.focus({ preventScroll: cinematic });
   };
@@ -336,7 +355,6 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
               type="button"
               className={styles.playback}
               aria-label={rotation.paused ? "Play examples" : "Pause examples"}
-              onClick={rotation.toggle}
             >
               {rotation.paused ? <Play aria-hidden="true" size={16} /> : <Pause aria-hidden="true" size={16} />}
             </button>
@@ -355,12 +373,7 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
 
         {/* Interactive Stage Region: Real M08-B interiors mounted in panels with persistent state */}
         {cinematic ? (
-          <div
-            data-cinematic-stage=""
-            onClick={rotation.stop}
-            onChange={rotation.stop}
-            onKeyDown={rotation.stop}
-          >
+          <div data-cinematic-stage="">
             {panels}
           </div>
         ) : panels}

@@ -27,6 +27,9 @@ export function mountCinematic(root: HTMLElement) {
     // The server-rendered entrance runs only until the first scroll or focus.
     const finishEntrance = () => hero.setAttribute("data-entered", "");
     hero.addEventListener("focusin", finishEntrance, { signal });
+    if (document.documentElement.dataset.heroPreview === "3" && !scrollY && !hero.matches(":focus-within")) {
+      bridgeEntrance(hero, laptop, signal);
+    }
     const depth = gsap.timeline({
       defaults: { duration: 1, ease: "none" },
       scrollTrigger: {
@@ -68,7 +71,9 @@ export function mountCinematic(root: HTMLElement) {
     }
     function finishOnFocus(target: HTMLElement, tween: gsap.core.Animation) {
       target.addEventListener("focusin", () => {
-        tween.scrollTrigger?.kill(false);
+        // Detach the trigger without killing the tween mid-fade. Keyboard
+        // focus must be able to finish it even on the first painted frame.
+        tween.scrollTrigger?.kill(false, true);
         tween.progress(1).pause();
       }, { signal, once: true });
     }
@@ -272,6 +277,23 @@ export function mountCinematic(root: HTMLElement) {
         },
       });
 
+      const feature = get(".ycnr-trust-feature");
+      [feature, ...all(".ycnr-trust-notes > div")].forEach((item, index) => {
+        const tween = gsap.from(item, {
+          y: 12, opacity: .35, duration: .54, delay: desktop ? index * .085 : 0,
+          ease: "power2.out", scrollTrigger: entrance(item, "top 90%"),
+        });
+        reveals.set(item, tween);
+        finishOnFocus(item, tween);
+      });
+      gsap.fromTo(get(".ycnr-trust-glyph"), { y: -4 }, {
+        y: 6, ease: "none",
+        scrollTrigger: { trigger: feature, start: "top bottom", end: "bottom top", scrub: true },
+      });
+      for (const details of root.querySelectorAll<HTMLDetailsElement>(".ycnr-faq-mini details")) {
+        animateAnswer(details, signal);
+      }
+
       const start = get("#start");
       heading(get("#ycnr-final-heading"));
       const arrival = gsap.from(get("#start > .ycnr-container"), {
@@ -359,4 +381,75 @@ export function mountCinematic(root: HTMLElement) {
     };
   }, root);
   return () => media.revert();
+}
+
+// Keep native summary activation (including Space and Enter). The answer
+// stays in flow during close and can reverse from its current height.
+function animateAnswer(details: HTMLDetailsElement, signal: AbortSignal) {
+  const summary = details.querySelector("summary")!;
+  const answer = details.querySelector("p")!;
+  let height: Animation | undefined;
+  let fade: Animation | undefined;
+  const finish = () => {
+    if (details.hasAttribute("data-closing")) details.open = false;
+    details.removeAttribute("data-closing");
+    height?.cancel();
+    fade?.cancel();
+    details.style.removeProperty("overflow");
+  };
+  summary.addEventListener("click", event => {
+    event.preventDefault();
+    const opening = !details.open || details.hasAttribute("data-closing");
+    const from = details.getBoundingClientRect().height;
+    const opacity = details.open ? Number(getComputedStyle(answer).opacity) : 0;
+    height?.cancel();
+    fade?.cancel();
+    details.open = opening;
+    const to = details.getBoundingClientRect().height;
+    details.open = true;
+    details.toggleAttribute("data-closing", !opening);
+    details.style.overflow = "clip";
+    const timing = { duration: 300, easing: "cubic-bezier(.22,.68,.28,1)", fill: "both" as const };
+    height = details.animate({ height: [from + "px", to + "px"] }, timing);
+    fade = answer.animate({ opacity: [opacity, opening ? 1 : 0] }, timing);
+    height.onfinish = finish;
+  }, { signal });
+  signal.addEventListener("abort", finish, { once: true });
+}
+
+// Route the one-shot accent through empty space, around the outside of
+// the copy on stacked layouts. Never delay the artwork or steal a tap.
+function bridgeEntrance(hero: HTMLElement, laptop: HTMLElement, signal: AbortSignal) {
+  const accent = hero.querySelector("#hero-title > span:last-child")!.getBoundingClientRect();
+  const box = hero.getBoundingClientRect();
+  const device = laptop.getBoundingClientRect();
+  const y = accent.bottom - box.top + 8;
+  const x = accent.left - box.left;
+  const turn = box.width - 10;
+  const end = device.top - box.top - 10;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const line = document.createElementNS(svg.namespaceURI, "path");
+  line.setAttribute("d", device.top > accent.bottom
+    ? `M${x},${y} H${turn - 8} q8,0 8,8 V${end - 8} q0,8 -8,8 H${box.width / 2}`
+    : `M${x},${y} H${device.left - box.left - 8}`);
+  line.setAttribute("pathLength", "1");
+  svg.classList.add("hero-bridge");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(line);
+  hero.append(svg);
+  const settle = laptop.parentElement!.animate(
+    { scale: [1, 1.012, 1] },
+    { delay: 900, duration: 480, easing: "ease-in-out" },
+  );
+  const done = new AbortController();
+  const stop = () => {
+    done.abort();
+    svg.remove();
+    settle.cancel();
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  for (const type of ["scroll", "resize", "focusin"]) {
+    window.addEventListener(type, stop, { once: true, signal: done.signal });
+  }
+  settle.onfinish = stop;
 }
