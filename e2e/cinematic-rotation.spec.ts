@@ -38,8 +38,8 @@ if (isCinematicEnabled()) {
     expect(await focus.evaluate(node => node === document.activeElement)).toBe(true);
   });
 
-  test("X6 viewport coverage above 40% freezes the active demo without playback controls", async ({ page }) => {
-    await expect(page.getByRole("button", { name: /^(Play|Pause) examples$/ })).toHaveCount(0);
+  test("X6 viewport coverage above 40% freezes the active demo with auto-rotation enabled", async ({ page }) => {
+    await expect(page.getByRole("button", { name: "Pause examples" })).toBeVisible();
     await glimpse(page, .39);
     const bar = page.locator(progress);
     await expect(bar).toHaveCount(1);
@@ -55,6 +55,35 @@ if (isCinematicEnabled()) {
     await expect(page.locator(selected)).toHaveText("Websites");
     await page.locator(selected).blur();
     await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4000 });
+  });
+
+  test("B3 keyboard pause persists on re-entry and play respects viewport coverage", async ({ page }) => {
+    await glimpse(page, .65);
+    const button = page.getByRole("button", { name: "Pause examples" });
+    await expect(button).toHaveText("");
+    const box = await button.boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+    await button.focus();
+    await page.keyboard.press("Space");
+    const play = page.getByRole("button", { name: "Play examples" });
+    await expect(play).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(selected)).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(play).toBeFocused();
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await expect(page.locator("#showroom")).not.toBeInViewport();
+    await glimpse(page);
+    await page.waitForTimeout(3300);
+    await expect(page.locator(selected)).toHaveText("Websites");
+    await expect(page.locator(progress)).toHaveCount(0);
+    await glimpse(page, .65);
+    await page.keyboard.press("Enter");
+    await expect(button).toBeFocused();
+    await expect(page.locator(progress)).toHaveCount(0);
+    await glimpse(page);
+    await expect(page.locator(selected)).toHaveText("Web apps", { timeout: 4200 });
+    await expect(button).toBeFocused();
   });
 
   test("X6 phone rotates all examples in order, stops on full view, resumes on exit edge", async ({ page }) => {

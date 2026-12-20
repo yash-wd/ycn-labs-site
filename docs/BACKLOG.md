@@ -1,6 +1,6 @@
 # YCN Labs — Prioritized Delivery Backlog
 
-- [ ] **[LOCAL-WIP]** M16 prototype · Owner revision 11. Restore shop hero. Showroom rotates every 3 seconds at >0–40% viewport height, holds above 40% or on interaction, no playback button. Shared smooth reveals, reading progress and return to top apply to existing and future public routes including 404, with reduced motion and keyboard support. Verify repeat navigation without refresh and review before publication. No change to readiness counts.
+- [ ] **[LOCAL-WIP]** M16 prototype · revision 12, B1–B4. Keep the shop hero, three-second edge rotation and keyboard-safe header. Restore pause and play. Check arrow clearance at 320/375/414 and omit it on form routes. Keep form and legal pages calm. Retire unused H-2 artwork and retain shop tests. Verify mobile gates before #4 review. No change to readiness counts.
 
 **Strategy:** Ship customer-facing functionality and verify real enquiry workflows under risk-tiered gates.  
 **Operating Principle:** Raw command evidence strictly outranks narrative summaries.  

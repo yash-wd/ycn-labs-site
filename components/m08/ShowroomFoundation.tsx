@@ -10,6 +10,8 @@ import {
   ShoppingBag,
   GraduationCap,
   Info,
+  Pause,
+  Play,
 } from 'lucide-react';
 import {
   SHOWROOM_MODES,
@@ -40,6 +42,8 @@ function coverage(node: HTMLElement) {
 function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => void) {
   const section = useRef<HTMLElement>(null);
   const manual = useRef(false);
+  const playback = useRef<HTMLButtonElement>(null);
+  const [paused, setPaused] = useState(false);
   const pointerSelection = useRef<Element | null>(null);
   const [running, setRunning] = useState(false);
   // A clock belongs to the active tab, not to a CSS animation or re-render.
@@ -63,8 +67,8 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
         manual.current = false;
         pointerSelection.current = focused?.matches('[role="tab"]:not(:focus-visible)') ? focused : null;
       }
-      const holdFocus = focused && (focused !== pointerSelection.current || focused.matches(":focus-visible"));
-      return fraction > 0 && fraction <= .4 && !manual.current && !media.matches &&
+      const holdFocus = focused && focused !== playback.current && (focused !== pointerSelection.current || focused.matches(":focus-visible"));
+      return fraction > 0 && fraction <= .4 && !paused && !manual.current && !media.matches &&
         !document.hidden && !holdFocus;
     };
     function update() {
@@ -101,10 +105,14 @@ function useRotation(enabled: boolean, activeMode: ShowroomMode, advance: () => 
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [enabled, activeMode]);
+  }, [enabled, activeMode, paused]);
 
   return {
-    section, running,
+    section, running, playback, paused,
+    toggle: () => {
+      if (paused) manual.current = false;
+      setPaused(!paused);
+    },
     stop: () => { manual.current = true; setRunning(false); },
   };
 }
@@ -278,9 +286,22 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
   return (
     <section ref={rotation.section} aria-labelledby="showroom-title" className={styles.showroom} id="showroom">
       <div className={styles.showroomWrap}>
-        <h2 id="showroom-title" className={styles.showroomTitle}>
-          Explore what we can build
-        </h2>
+        <div className={styles.titleRow}>
+          <h2 id="showroom-title" className={styles.showroomTitle}>
+            Explore what we can build
+          </h2>
+          {cinematic && (
+            <button
+              ref={rotation.playback}
+              type="button"
+              className={styles.playback}
+              aria-label={rotation.paused ? "Play examples" : "Pause examples"}
+              onClick={rotation.toggle}
+            >
+              {rotation.paused ? <Play aria-hidden="true" size={16} /> : <Pause aria-hidden="true" size={16} />}
+            </button>
+          )}
+        </div>
         <p className={styles.showroomLead}>
           Pick an example and try it. Everything here is a demo.
         </p>

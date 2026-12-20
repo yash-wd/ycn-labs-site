@@ -60,14 +60,37 @@ function revealContent(main: HTMLElement, signal: AbortSignal) {
   }, { once: true });
 }
 
+// Include native controls, custom controls, and labels that forward taps.
+const keepClear = [
+  "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd", "figcaption", "blockquote",
+  "a[href]", "button", "input", "textarea", "select", "label", "summary", "iframe",
+  "[contenteditable=true]", "[role=button]", "[role=link]", "[role=tab]", "[tabindex]:not([tabindex='-1'])",
+].join(",");
+
+function blocked(control: HTMLElement) {
+  const box = control.getBoundingClientRect();
+  // Allow space for the focus outline and the last few pixels of a reveal.
+  const sideGap = 8;
+  const verticalGap = 12;
+  for (const target of document.querySelectorAll(keepClear)) {
+    if (target === control || target.contains(control)) continue;
+    const rect = target.getBoundingClientRect();
+    if (rect.width && rect.height && rect.right > box.left - sideGap && rect.left < box.right + sideGap &&
+        rect.bottom > box.top - verticalGap && rect.top < box.bottom + verticalGap) return true;
+  }
+  return false;
+}
+
 export function SiteMotion() {
   const path = usePathname();
+  const form = path === "/contact" || path === "/start";
+  const calm = form || path === "/privacy" || path === "/terms";
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const main = document.getElementById("main-content");
     const control = button.current;
-    if (!main || !control) return;
+    if (!main) return;
     const events = new AbortController();
     const { signal } = events;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -77,29 +100,39 @@ export function SiteMotion() {
       if (reduced.matches) return;
       motion = new AbortController();
       trackHeader(motion.signal);
-      if (path !== "/") revealContent(main, motion.signal);
+      if (!calm && path !== "/") revealContent(main, motion.signal);
     };
     start();
     reduced.addEventListener("change", start, { signal });
+
+    if (!control) return () => {
+      events.abort();
+      motion?.abort();
+    };
 
     let frame = 0;
     const paint = () => {
       frame = 0;
       const max = document.documentElement.scrollHeight - innerHeight;
       const focused = document.activeElement;
-      const activeBox = focused && focused !== control && focused !== document.body && focused !== main
-        ? focused.getBoundingClientRect() : null;
-      const coversFocus = activeBox && activeBox.bottom > innerHeight - 72 &&
-        activeBox.top < innerHeight && activeBox.right > innerWidth - 66;
-      const visible = !coversFocus && scrollY >= Math.min(560, innerHeight * .8) &&
+      const visible = scrollY >= Math.min(560, innerHeight * .8) &&
         !document.querySelector('#navbar-menu-capsule-button[aria-expanded="true"]') &&
-        !focused?.matches("input,textarea,select,[contenteditable=true]");
+        !focused?.matches("input,textarea,select,[contenteditable=true]") && !blocked(control);
       if (control.hidden === visible) control.hidden = !visible;
       if (visible) control.style.setProperty("--read", String(Math.min(1, scrollY / Math.max(1, max))));
     };
     const update = () => { if (!frame) frame = requestAnimationFrame(paint); };
     const resize = new ResizeObserver(update);
     resize.observe(document.body);
+    const changes = new MutationObserver(update);
+    changes.observe(document.body, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ["hidden", "open", "aria-expanded", "inert", "href", "tabindex"],
+    });
+    for (const event of ["transitionend", "animationend", "load"]) {
+      document.addEventListener(event, update, { capture: true, signal });
+    }
+    window.visualViewport?.addEventListener("resize", update, { signal });
     for (const event of ["scroll", "resize", "pageshow", "focusin", "focusout", "click", "keyup"]) {
       window.addEventListener(event, update, { passive: true, signal });
     }
@@ -108,19 +141,22 @@ export function SiteMotion() {
       events.abort();
       motion?.abort();
       resize.disconnect();
+      changes.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [path]);
+  }, [path, calm]);
+
+  if (form) return null;
 
   function goTop() {
     const main = document.getElementById("main-content");
     main?.setAttribute("tabindex", "-1");
     main?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    window.scrollTo({ top: 0, behavior: calm || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
   return (
-    <button ref={button} hidden type="button" aria-label="Back to top" className="site-top" onClick={goTop}>
+    <button ref={button} hidden data-calm={calm || undefined} type="button" aria-label="Back to top" className="site-top" onClick={goTop}>
       <svg aria-hidden="true" viewBox="0 0 48 48" className="site-top-ring">
         <circle cx="24" cy="24" r="22" pathLength="1" />
       </svg>
