@@ -939,6 +939,38 @@ test.describe("Integrated Homepage Hero & Six-Mode Showroom", () => {
     }
   });
 
+  test("founder card mark stays clear of the text without horizontal overflow", async ({ browser }) => {
+    for (const theme of ["light", "dark"] as const) {
+      const { ctx, page } = await open(browser, "/", { theme, reduced: true });
+      try {
+        await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
+        await page.evaluate(() => document.fonts.ready);
+        const card = page.locator("#why-ycn .ycnr-trust-feature");
+        const mark = card.locator(".ycnr-trust-glyph");
+        await expect(mark).toHaveAttribute("aria-hidden", "true");
+        for (const width of [320, 360, 375, 414, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          const label = `${theme} at ${width}px`;
+          const { overlaps, overflow } = await card.evaluate((el) => {
+            const glyph = el.querySelector(".ycnr-trust-glyph")!.getBoundingClientRect();
+            const overlaps = [".ycnr-trust-overline", "h3", "p", "a"].filter((selector) => {
+              const text = el.querySelector(selector)!.getBoundingClientRect();
+              return glyph.left < text.right && glyph.right > text.left &&
+                glyph.top < text.bottom && glyph.bottom > text.top;
+            });
+            return { overlaps, overflow: document.documentElement.scrollWidth > window.innerWidth };
+          });
+          await expect(mark, label).toBeVisible();
+          expect(overlaps, label).toEqual([]);
+          expect(overflow, label).toBe(false);
+        }
+        await expect(mark).toHaveText("YCN");
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
+
   test("Keyboard navigation and reduced motion compliance on integrated homepage", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/", { reduced: true });
     const tabWebsite = page.locator("#tab-website");
