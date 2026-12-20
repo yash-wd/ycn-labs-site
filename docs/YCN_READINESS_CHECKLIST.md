@@ -224,8 +224,8 @@
 
 - **`DECISION-065`:** Neon backup plan A (free; weekly manual snapshot plus Monday undelivered-enquiries check after launch).
 - **`DECISION-066`:** Resend free plan plus weekly check.
-- **`DECISION-067`:** Netlify function region **Singapore** (set at launch; Privacy Policy v2 depends on it).
+- **`DECISION-073` (Owner, 20 Dec 2026)** supersedes `DECISION-067`. Hosting stays on Netlify Free. Server functions run in US East (Ohio). Privacy Policy v2 rev 3 says “United States”. Launch step 4 requires no action.
 - **`DECISION-068`:** Design, fonts, features, and GSAP motion work **after launch** as milestone **M16** (Owner, 9 Dec 2026).
 - **`DECISION-069`:** Encrypted vault backup to Owner's personal Google Drive (Jio offer ends about early May 2027; reminder mid-April 2027).
 - **Data Custody Rule:** The vault and Google Drive must never hold production enquiry data. The weekly database copy is a Neon snapshot in Singapore.
-- **Ordered Launch Steps:** (1) Run `check-notice-scope-default` (read-only) on production Neon -> (2) Run `db/production/insert-notice-v2.sql` -> (3) Confirm `snapshot_hash_ok = true` -> (4) Set Netlify function region = **Singapore** -> (5) Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`D2`) -> (6) Merge the label change to `"Version 2 · In force from <date>"` and decide `noindex` -> (7) Deploy -> (8) Run M15 live checks, including Seat #5's data-statement check (`L3`).
+- **Ordered Launch Steps:** (1) Run `check-notice-scope-default` (read-only) on production Neon -> (2) Run `db/production/insert-notice-v2.sql` -> (3) Confirm `snapshot_hash_ok = true` -> (4) No action (`DECISION-073`) -> (5) Keep production `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` **UNSET** (`D2`) -> (6) Merge the label change to `"Version 2 · In force from <date>"` and decide `noindex` -> (7) Deploy -> (8) Run M15 live checks, including Seat #5's data-statement check (`L3`).

@@ -97,7 +97,7 @@ We use these service providers. Each receives only what it needs:
 - Resend: sends us a notification of your enquiry and tries to send you a short confirmation. If that email fails, your enquiry is still saved.
 - Zoho Mail: our business mailbox, where notifications, replies to our confirmation email and your direct emails arrive.
 - WhatsApp (Meta): only if you choose to contact us on WhatsApp.
-Some of this processing happens outside India. The forms, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.
+Some of this processing happens outside India. The forms run in the United States, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.
 We do not share your information with anyone else unless the law requires it.
 
 6. How long we keep it
@@ -132,7 +132,7 @@ YCN Labs works with businesses. Our services are not directed at people under 18
 We handle personal information under India's Information Technology Act, 2000 and its rules and, as its provisions come into force, the Digital Personal Data Protection Act, 2023 and its rules. When this policy changes, we publish a new version with a new number and date, and keep a copy of earlier versions.`;
 
 export const FORM_NOTICE_V2_SHA256 =
-  "7673bc69881b2abe39287838bf74ea4631d19825a45d33d4dbf17908b78afb5e";
+  "b393966f4a7d45a01f365ea731ee749c09f99a358f66942e950f601267437c49";
 
 export const FORM_NOTICE_V2: EnquiryNoticeRecordSpec = Object.freeze({
   versionId: FORM_NOTICE_V2_VERSION_ID,

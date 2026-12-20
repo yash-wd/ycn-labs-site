@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LegalStatusBadge } from "@/components/legal/LegalStatusBadge";
+import { isStaging } from "@/lib/env/staging";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — YCN Labs",
+  title: "Terms of Service",
   description:
     "Terms of service for YCN Labs.",
   robots: {
-    index: false,
+    index: !isStaging(),
     follow: true,
   },
   alternates: {
@@ -163,7 +164,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <LegalStatusBadge>
-          Version 1 · Draft · Not yet in force
+          Version 1 · In force from 28 December 2026
         </LegalStatusBadge>
       </div>
 
