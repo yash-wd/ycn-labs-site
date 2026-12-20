@@ -37,7 +37,22 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
   let stop = 0;
   let settle = 0;
   let finish = 0;
+  let previous = window.scrollY;
+  let lastScroll = 0;
+  let quickUntil = 0;
+  const markJump = () => { quickUntil = performance.now() + 220; };
+  window.addEventListener("keydown", markJump, { signal });
+  window.addEventListener("hashchange", markJump, { signal });
+  root.addEventListener("click", event => {
+    if (event.target instanceof Element && event.target.closest('a[href^="#"]')) markJump();
+  }, { signal });
   function onScroll() {
+    const distance = Math.abs(window.scrollY - previous);
+    const now = performance.now();
+    if (distance >= Math.min(120, innerHeight * .2) ||
+        distance > 2.4 * Math.max(16, now - lastScroll)) markJump();
+    lastScroll = now;
+    previous = window.scrollY;
     clearTimeout(stop);
     clearTimeout(settle);
     clearTimeout(finish);
@@ -52,8 +67,9 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
       }
       root.setAttribute("data-reading", "");
     }, 440);
-    // Give a jump one short quiet interval, then finish every visible
-    // entrance by 340ms. Keep the independent numeral rest timer above.
+    // Fast arrivals settle by 340ms. Allow normal entrances their full
+    // duration and row stagger, even if the reader stops scrolling.
+    const jump = performance.now() < quickUntil;
     settle = window.setTimeout(() => {
       const visible = [...reveals].filter(([el]) => {
         const box = el.getBoundingClientRect();
@@ -63,12 +79,12 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
         return box.bottom - Math.min(0, y) > 0 && box.top - Math.max(0, y) < innerHeight;
       });
       for (const [, tween] of visible) {
-        if (tween.progress() < 1) tween.timeScale(1).play();
+        if (tween.progress() < 1 && !tween.isActive()) tween.timeScale(1).play();
       }
       finish = window.setTimeout(() => {
         for (const [, tween] of visible) tween.progress(1).pause();
-      }, 180);
-    }, 160);
+      }, jump ? 180 : 850);
+    }, jump ? 160 : 40);
   }
   window.addEventListener("scroll", onScroll, { passive: true, signal });
   signal.addEventListener("abort", () => {

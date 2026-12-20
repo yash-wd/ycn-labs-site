@@ -987,9 +987,9 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
 @media (prefers-reduced-motion: no-preference) {
   .cinematic #hero-title > span {
     display: block;
-    animation: cinematic-rise 400ms cubic-bezier(.2,.75,.25,1) backwards;
+    animation: cinematic-rise 600ms cubic-bezier(.165,.84,.44,1) backwards;
   }
-  .cinematic #hero-title > span + span { animation-delay: 70ms; }
+  .cinematic #hero-title > span + span { animation-delay: 100ms; }
   .cinematic #hero-title:focus > span { animation: none; }
   /* Keep G2 timing, but leave the first frame readable and in place. */
   html.cinematic.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
@@ -1053,18 +1053,21 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   .cinematic .ycnr-offer:hover { transform: none; }
 }
 
-@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+@media (prefers-reduced-motion: no-preference) {
   .cinematic #hero-foundation-root:not([data-entered]) [data-device] {
-    animation: cinematic-device 900ms cubic-bezier(.2,.75,.25,1) 540ms backwards;
+    animation: cinematic-device 1000ms cubic-bezier(.165,.84,.44,1) 0ms backwards;
   }
   .cinematic #hero-foundation-root:not([data-entered]) [data-device="phone"] {
-    animation-delay: 1320ms;
+    animation-delay: 200ms;
   }
   @keyframes cinematic-device {
     /* Keep the devices at their normal coordinates above the caption. */
     from { opacity: .65; }
     to { opacity: 1; }
   }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
   .cinematic .ycnr-offers { perspective: 1200px; }
   .cinematic .ycnr-numbergrid li:focus > span > span:first-child {
     transform: scale(1.6) !important;
@@ -1096,16 +1099,19 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   }
   .cinematic #navbar-root[data-auto-hide]:focus-within { transition: none; }
   .cinematic [data-cinematic-stage][data-phase="out"] {
-    animation: showroom-out 250ms ease-in both;
+    animation: showroom-out 400ms ease-in both;
   }
   .cinematic [data-cinematic-stage][data-phase="in"] {
-    animation: showroom-in 450ms cubic-bezier(.2,.75,.25,1) both;
+    animation: showroom-in 400ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .cinematic [data-cinematic-stage][data-phase="auto"] {
+    animation: showroom-in 800ms cubic-bezier(.165,.84,.44,1) both;
   }
   @keyframes showroom-out {
-    to { opacity: 0; transform: translateX(-40px) scale(.96); }
+    to { opacity: 0; transform: translateX(-28px) scale(.98); }
   }
   @keyframes showroom-in {
-    from { opacity: 0; transform: translateX(40px) scale(1.04); }
+    from { opacity: 0; transform: translateX(28px) scale(1.02); }
     to { opacity: 1; transform: none; }
   }
   html.cinematic #hero-foundation-root[data-entered] [data-motion-hero-support] {

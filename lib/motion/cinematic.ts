@@ -53,7 +53,7 @@ export function mountCinematic(root: HTMLElement) {
       // SplitText uses textContent, which omits spaces at explicit line breaks.
       title.setAttribute("aria-label", label);
       const tween = gsap.from(lines, {
-        yPercent: 110, stagger: .07, duration: .4,
+        y: 28, opacity: 0, stagger: .1, duration: .6,
         ease: "power3.out", scrollTrigger: entrance(title, "top 80%"),
       });
       reveals.set(title, tween);
@@ -196,7 +196,7 @@ export function mountCinematic(root: HTMLElement) {
       } else {
         for (const step of steps) {
           const tween = gsap.from(step, {
-            x: 56, opacity: 0, duration: .4, ease: "power3.out",
+            x: 28, opacity: 0, duration: .65, ease: "power3.out",
             scrollTrigger: entrance(step, "top 82%"),
           });
           reveals.set(step, tween);
@@ -223,11 +223,12 @@ export function mountCinematic(root: HTMLElement) {
       cards.forEach((card, index) => {
         const targets = index === cards.length - 1 ? [card, note] : [card];
         const tween = gsap.from(targets, {
-          y: 40, opacity: 0, duration: .4, ease: "power3.out",
-          delay: (index % columns) * .07,
+          y: 28, opacity: 0, duration: .65, ease: "power3.out",
+          delay: (index % columns) * .1,
           scrollTrigger: {
             ...entrance(offers, "top 85%"),
-            onLeaveBack: self => { self.animation?.timeScale(-5).resume(); },
+            // Preserve the 80ms rewind before the jump failsafe resumes reading.
+            onLeaveBack: self => { self.animation?.timeScale(-.65 / .08).resume(); },
             onEnter: self => { self.animation?.timeScale(1); },
             start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop) + " 85%)",
           },
@@ -256,7 +257,7 @@ export function mountCinematic(root: HTMLElement) {
           const groups = [title, lead].map(el => split.lines.filter(line => el.contains(line)));
           const timeline = gsap.timeline({ scrollTrigger: entrance(statement, "top 78%") });
           groups.forEach((lines, i) => {
-            timeline.from(lines, { yPercent: 110, opacity: 0, duration: .4, ease: "power3.out" }, i * .07);
+            timeline.from(lines, { y: 28, opacity: 0, duration: .6, ease: "power3.out" }, i * .1);
           });
           reveals.set(title, timeline);
           guard.observe(title);
@@ -268,7 +269,7 @@ export function mountCinematic(root: HTMLElement) {
       const start = get("#start");
       heading(get("#ycnr-final-heading"));
       const arrival = gsap.from(get("#start > .ycnr-container"), {
-        y: 40, opacity: 0, duration: .4, ease: "power3.out",
+        y: 28, opacity: 0, duration: .65, ease: "power3.out",
         scrollTrigger: entrance(start, "top 80%"),
       });
       reveals.set(start, arrival);

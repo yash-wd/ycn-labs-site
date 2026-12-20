@@ -198,8 +198,8 @@ if (isCinematicEnabled()) {
           return { worst, closest, frames, dimmestDuration };
         });
         await test.info().attach("N3", { body: JSON.stringify(result) });
-        expect(result.worst).toBeLessThanOrEqual(450);
-        expect(result.dimmestDuration).toBeLessThanOrEqual(450);
+        expect(result.worst).toBeLessThanOrEqual(650);
+        expect(result.dimmestDuration).toBeLessThanOrEqual(650);
         expect(result.closest).toBeGreaterThanOrEqual(0);
       });
 

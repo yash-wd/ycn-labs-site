@@ -338,3 +338,57 @@
     transition: none !important;
   }
 }
+
+/* Reserve the longest caption so rotation never shifts the document. */
+.captions {
+  display: grid;
+  flex: 1;
+}
+
+.captions p {
+  grid-area: 1 / 1;
+}
+
+.captions [aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.showroomWrap:has(.playback) {
+  position: relative;
+}
+
+.showroomTitle:has(+ .playback) {
+  padding-inline-end: 56px;
+}
+
+.selector.playback {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 44px;
+  min-height: 44px;
+  color: var(--r-link);
+}
+
+.selector:has(.progress) {
+  position: relative;
+  box-shadow: none;
+}
+
+.progress {
+  position: absolute;
+  inset: auto var(--space-2) 0;
+  height: 3px;
+  border-radius: var(--space-1);
+  background: var(--r-link);
+  transform-origin: left;
+  animation: example-progress 6s linear both;
+}
+
+@keyframes example-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playback, .progress { display: none; }
+}
