@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page, type Request } from "@playwright/test";
 
 // YCN-V3 & R2 browser regressions suite. Runs against a local production build.
 // Contact form tests mock /api/contact to verify UI behavior, recovery and idempotency.
@@ -273,12 +273,14 @@ async function auditCspRoutes(
   return { ctx, page, perRouteTelemetry, diagnostics };
 }
 
-test("public pages emit no CSP diagnostics or page errors at phone and desktop widths", async ({ browser }) => {
-  test.setTimeout(120_000);
-  const missing = "/no-such-page";
-  const routes = [...PAGES, "/start", "/blog/before-you-rebuild-your-business-website", missing];
+for (const [width, height] of [[375, 812], [393, 852], [1440, 900]]) {
+  test(`public pages emit no CSP diagnostics or page errors at ${width}x${height}`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const missing = "/no-such-page";
+    const routes = width === 393
+      ? ["/"]
+      : [...PAGES, "/start", "/blog/before-you-rebuild-your-business-website", missing];
 
-  for (const [width, height] of [[375, 812], [1440, 900]]) {
     for (const route of routes) {
       // Each navigation gets a fresh page so a cached schema cannot hide a first-load probe.
       const page = await browser.newPage({ viewport: { width, height } });
@@ -300,6 +302,30 @@ test("public pages emit no CSP diagnostics or page errors at phone and desktop w
       try {
         const response = await page.goto(route, { waitUntil: "networkidle" });
         const label = `${route} at ${width}px`;
+        if (route === "/") {
+          // The initial load already reached networkidle. Track new requests as
+          // "What we build" comes into view and Next.js prefetches /contact.
+          const pending = new Set<Request>();
+          let lastActivity = Date.now();
+          const finished = (request: Request) => {
+            pending.delete(request);
+            lastActivity = Date.now();
+          };
+          page.on("request", request => pending.add(request));
+          page.on("requestfinished", finished);
+          page.on("requestfailed", finished);
+          await page.evaluate(async () => {
+            const bottom = document.documentElement.scrollHeight - innerHeight;
+            for (let y = 0; y < bottom; y += innerHeight / 2) {
+              window.scrollTo({ top: y + innerHeight / 2, behavior: "instant" });
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+          });
+          lastActivity = Date.now();
+          await expect.poll(() => pending.size === 0 && Date.now() - lastActivity >= 500).toBe(true);
+          expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY), label)
+            .toBeLessThanOrEqual(1);
+        }
         expect(response?.status(), label).toBe(route === missing ? 404 : 200);
         expect(expected404, label).toBeLessThanOrEqual(1);
         expect(errors, label).toEqual([]);
@@ -307,8 +333,8 @@ test("public pages emit no CSP diagnostics or page errors at phone and desktop w
         await page.close();
       }
     }
-  }
-});
+  });
+}
 
 test.describe("every route", () => {
   for (const route of PAGES) {
