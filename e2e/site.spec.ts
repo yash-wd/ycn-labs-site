@@ -132,7 +132,7 @@ async function auditCspRoutes(
   browser: Browser,
   browserName: string,
   routes: string[],
-  expectedReportOnlyExact: boolean
+  expectReportOnly: boolean
 ) {
   const verifiedZodProbe = resolveVerifiedZodEvalProbe();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -210,16 +210,16 @@ async function auditCspRoutes(
     const currentOrigin = new URL(page.url()).origin;
     const headers = res?.headers() ?? {};
     expect(headers["content-security-policy"], `${route} enforced CSP`).toBe("frame-ancestors 'none';");
-    const reportOnlyHeader = headers["content-security-policy-report-only"] ?? "";
+    const reportOnlyHeader = headers["content-security-policy-report-only"];
 
-    if (expectedReportOnlyExact) {
+    if (expectReportOnly) {
       expect(reportOnlyHeader, `${route} Report-Only CSP`).toBe(
         "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';"
       );
+      expect(reportOnlyHeader, `${route} Report-Only CSP`).not.toContain("upgrade-insecure-requests");
     } else {
-      expect(reportOnlyHeader, `${route} Report-Only CSP`).toContain("default-src 'self'");
+      expect(reportOnlyHeader, `${route} Report-Only CSP`).toBeUndefined();
     }
-    expect(reportOnlyHeader, `${route} Report-Only CSP`).not.toContain("upgrade-insecure-requests");
     expect(routeUpgradeDiagnostics, `${route} ignored directive warnings`).toEqual([]);
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
@@ -285,13 +285,14 @@ for (const [width, height] of [[375, 812], [393, 852], [1440, 900]]) {
       // Each navigation gets a fresh page so a cached schema cannot hide a first-load probe.
       const page = await browser.newPage({ viewport: { width, height } });
       const errors: string[] = [];
-      let expected404 = 0;
+      const expected404: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("console", (message) => {
         const text = message.text();
-        if (route === missing && message.type() === "error" && message.location().url === page.url() &&
+        if (route === missing && message.type() === "error" &&
             text === "Failed to load resource: the server responded with a status of 404 (Not Found)") {
-          expected404++;
+          // WebKit can report the navigation failure before page.url() commits.
+          expected404.push(message.location().url);
           return;
         }
         // Chromium logs the report-only eval probe at info level.
@@ -327,7 +328,8 @@ for (const [width, height] of [[375, 812], [393, 852], [1440, 900]]) {
             .toBeLessThanOrEqual(1);
         }
         expect(response?.status(), label).toBe(route === missing ? 404 : 200);
-        expect(expected404, label).toBeLessThanOrEqual(1);
+        expect(expected404.length, label).toBeLessThanOrEqual(1);
+        for (const url of expected404) expect(url, label).toBe(page.url());
         expect(errors, label).toEqual([]);
       } finally {
         await page.close();
@@ -1816,7 +1818,7 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
 });
 
 test.describe("M13-CSP-HEADERS-02A Report-Only headers and CSP-R01 theme persistence", () => {
-  test("emits Report-Only candidate alongside enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser, browserName }, testInfo) => {
+  test("omits Report-Only and keeps enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser, browserName }, testInfo) => {
     const { ctx, perRouteTelemetry, diagnostics } = await auditCspRoutes(
       browser,
       browserName,
@@ -1827,7 +1829,7 @@ test.describe("M13-CSP-HEADERS-02A Report-Only headers and CSP-R01 theme persist
         "/blog/before-you-rebuild-your-business-website",
         "/contact",
       ],
-      true
+      false
     );
     await testInfo.attach("production-csp-per-route-telemetry", {
       body: JSON.stringify({ perRouteTelemetry, diagnostics }, null, 2),
