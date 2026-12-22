@@ -56,3 +56,9 @@
 @media(forced-colors:active){.card,.example,.empty,.context,.resource{border:1px solid CanvasText}}
 
 .thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:11px;border:1px solid var(--border-subtle);background:var(--bg-section, var(--bg-surface))}
+
+:global(.dark) .button {
+  --action-blue: var(--ycn-logo-cyan);
+  --action-blue-hover: var(--ycn-logo-cyan);
+  --text-on-action: #071018;
+}

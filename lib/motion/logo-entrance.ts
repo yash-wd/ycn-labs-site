@@ -11,19 +11,41 @@ function previewLogo() {
   const events = new AbortController();
   const signal = events.signal;
   let flight: Animation | undefined;
-  let timer = 0;
+  let firstFrame: number | undefined;
+  let artwork: HTMLImageElement | undefined;
+  // Fetch the full-resolution CSS replacement as soon as the theme is
+  // known. In WebKit the second rendering opportunity can be much later.
+  function prepareArtwork() {
+    if (artwork || signal.aborted) return;
+    artwork = new Image();
+    artwork.fetchPriority = "high";
+    artwork.addEventListener("load", () => {
+      if (firstFrame !== undefined) begin();
+    }, { once: true, signal });
+    artwork.src = "/brand/ycn-logo-" + (root.classList.contains("dark") ? "dark" : "light") + "-transparent-448.png";
+    theme.disconnect();
+  }
+  const theme = new MutationObserver(() => {
+    if (root.matches(".light, .dark")) prepareArtwork();
+  });
+  theme.observe(root, { attributes: true, attributeFilter: ["class"] });
   function finish() {
+    theme.disconnect();
     events.abort();
-    clearTimeout(timer);
     flight?.cancel();
     delete root.dataset.logoFlight;
   }
   function begin() {
-    if (signal.aborted) return;
+    if (signal.aborted || flight) return;
+    // Paint Timing is unavailable in some engines. Use the first rendering
+    // opportunity there. The deadline applies only before the entrance.
+    firstFrame ??= performance.now();
+    const paint = performance.getEntriesByName("first-paint")[0]?.startTime ?? firstFrame;
+    if (performance.now() - paint > 400) return finish();
     const mark = document.getElementById("navbar-logo-image");
-    if (!mark) {
-      if (document.readyState === "loading") requestAnimationFrame(begin);
-      else finish();
+    if (mark) prepareArtwork();
+    if (!mark || !artwork?.complete || !artwork.naturalWidth || !mark.offsetWidth) {
+      requestAnimationFrame(begin);
       return;
     }
     const box = mark.getBoundingClientRect();
@@ -37,21 +59,30 @@ function previewLogo() {
       const y = dy * (1 - u) - Math.sin(u * Math.PI) * innerHeight * .085;
       return {
         transform: "translate3d(" + x + "px," + y + "px,0) scale(" + Math.pow(scale, 1 - u) + ")",
-        offset: .42 + t * .46, opacity: 1,
+        offset: .60 + t * .32, opacity: 1,
       };
     });
     flight = mark.animate([
       { ...frames[0], offset: 0, opacity: 0 },
       { ...frames[0], offset: .22 },
       ...frames,
-      // Land before the backdrop starts revealing the headline at 89%.
+      // Land before the backdrop starts revealing the headline at 92%.
       { ...frames[40], offset: 1 },
-    ], { duration: 1050, fill: "both" });
+    ], { duration: 2050, fill: "both" });
     flight.onfinish = finish;
     root.dataset.logoFlight = "";
+    // WebKit can defer the animation's implicit start by another frame
+    // after the image load event. Give both layers one explicit origin.
+    // Before first paint in Paint Timing engines keep their native start.
+    if (!("PerformancePaintTiming" in window) || performance.getEntriesByName("first-paint").length) {
+      const start = performance.now();
+      flight.startTime = start;
+      for (const layer of document.querySelector(".logo-field")?.getAnimations() ?? []) {
+        layer.startTime = start;
+      }
+    }
   }
   root.dataset.heroPreview = "4";
-  timer = window.setTimeout(finish, 1270);
   for (const event of ["wheel", "touchstart", "pointerdown", "keydown", "focusin", "pagehide", "resize"]) {
     window.addEventListener(event, finish, { capture: true, passive: true, signal });
   }

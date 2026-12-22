@@ -76,7 +76,7 @@ if (isCinematicEnabled()) {
         });
         expect(result.hits).toEqual([true, true, true]);
         expect(Math.max(Math.abs(result.dx), Math.abs(result.dy))).toBeLessThanOrEqual(1);
-        expect(result.time).toBeLessThanOrEqual(1500);
+        expect(result.time).toBeLessThanOrEqual(2500);
       }
     }
   });

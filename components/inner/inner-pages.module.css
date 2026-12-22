@@ -655,6 +655,12 @@
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
+:global(.dark) .ctaButton,
+:global(.dark) .simBtnActive {
+  --action-blue: var(--ycn-logo-cyan);
+  --text-on-action: #071018;
+}
+
 :global(.dark) .ctaButton {
   background: var(--action-blue, #02C1F7);
   color: var(--text-on-action, #071018);

@@ -691,14 +691,14 @@ export function HomepageR2() {
               </Link>
             </div>
             <div className="ycnr-trust-notes">
-              <div>
+              <div tabIndex={0}>
                 <span>01</span>
                 <div>
                   <h3>Agree on the scope.</h3>
                   <p>Know what is included before development begins.</p>
                 </div>
               </div>
-              <div>
+              <div tabIndex={0}>
                 <span>02</span>
                 <div>
                   <h3>Review the work.</h3>
@@ -708,7 +708,7 @@ export function HomepageR2() {
                   </p>
                 </div>
               </div>
-              <div>
+              <div tabIndex={0}>
                 <span>03</span>
                 <div>
                   <h3>See honest examples.</h3>

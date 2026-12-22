@@ -1369,27 +1369,39 @@ html.cinematic[data-hero-preview] [data-motion-css-hero] [data-motion-hero-suppo
     height: 100dvh;
     pointer-events: none;
     background: radial-gradient(ellipse closest-side, var(--r-soft-cyan, #dcf6ff), var(--bg-canvas) 90%);
-    animation: logo-field-out 1050ms both;
+    animation: logo-field-out 2050ms both;
   }
   .dark[data-logo-flight] .logo-field {
     background: radial-gradient(ellipse closest-side, #092334, var(--bg-canvas) 90%);
   }
   [data-logo-flight] .logo-field path {
     fill: none;
-    stroke: var(--link-text);
-    stroke-width: 1.4;
+    stroke: var(--orbit-ink);
+    vector-effect: non-scaling-stroke;
+    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-dasharray: 1;
-    animation: logo-trace 460ms ease-in-out both;
+    animation: logo-trace 960ms cubic-bezier(.3,0,.22,1) both;
+  }
+  [data-logo-flight] .logo-field ellipse {
+    fill: var(--ycn-logo-cyan);
+    transform-origin: center;
+    animation: logo-pulse 660ms 480ms ease-out both;
+    filter: blur(38px);
   }
   [data-logo-flight] #navbar-logo-slot { z-index: 46; }
   [data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-light-transparent-448.png"); }
   .dark[data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-dark-transparent-448.png"); }
-  @keyframes logo-field-out { 0%, 89% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes logo-field-out { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes logo-trace {
-    from { stroke-dashoffset: 1; opacity: 0; }
-    38% { opacity: .72; }
+    from { stroke-dashoffset: 1; }
+    68% { stroke-dashoffset: 0; opacity: 1; }
     to { stroke-dashoffset: 0; opacity: 0; }
+  }
+  @keyframes logo-pulse {
+    from { transform: scale(.35); opacity: 0; }
+    32% { opacity: .18; }
+    to { transform: scale(1.15); opacity: 0; }
   }
 }
 
@@ -1431,3 +1443,70 @@ html.cinematic[data-hero-preview] [data-motion-css-hero] [data-motion-hero-suppo
 .cinematic .ycnr-numbergrid li[data-inactive] :is(h3,p,span) { color: var(--text-primary); }
 .cinematic .ycnr-numbergrid li[data-inactive] { background: var(--bg-canvas); }
 .cinematic .ycnr-numbergrid li:not([data-inactive]) > span { color: var(--r-link); }
+
+/* Use a deeper blue on pale surfaces, with a cyan core on dark ones. */
+:root { --orbit-ink: var(--ycn-brand-800); }
+:root.dark { --orbit-ink: var(--ycn-logo-cyan); }
+#navbar-root [data-signal-perimeter][data-running] {
+  opacity: 1;
+  transition: none;
+}
+#navbar-root [data-tail] { stroke: var(--orbit-ink); }
+#navbar-root .ycn-navbar-perimeter-orbit {
+  stroke: var(--orbit-ink);
+  filter: drop-shadow(0 0 1px white);
+}
+/* Separate the leading glint from the solid button on either canvas. */
+.dark #navbar-root .ycn-navbar-perimeter-orbit,
+#navbar-root #navbar-right-cta .ycn-navbar-perimeter-orbit {
+  stroke: white;
+  filter: drop-shadow(0 0 1px #071018) drop-shadow(0 0 2px var(--ycn-logo-cyan));
+}
+html.light #navbar-root #navbar-right-cta .ycn-navbar-perimeter-orbit {
+  stroke: #071018;
+  filter: drop-shadow(0 0 1px white);
+}
+.dark #navbar-root [class~="bg-[var(--action-blue)]"],
+.dark #navbar-root[data-prototype] ~ main a[class~="bg-[var(--action-blue)]"] {
+  --action-blue: var(--ycn-logo-cyan);
+  --action-blue-hover: var(--ycn-logo-cyan);
+  --text-on-action: #071018;
+}
+#navbar-logo-slot > a { min-height: 44px; }
+.light footer .type-caption { color: var(--text-muted); }
+footer a[href="/work"] { display: inline-flex; min-width: 44px; }
+footer a:is(:hover, :focus-visible) {
+  color: var(--link-text);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+.light.cinematic .ycnr-numbergrid:has([data-inactive]) > li:not([data-inactive]) {
+  background: var(--r-section);
+  box-shadow: inset 0 -3px var(--r-btn);
+}
+.light.cinematic .cinematic-track { height: 3px; }
+.cinematic .ycnr-trust-notes > div:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--orbit-ink);
+  background: var(--r-surface);
+}
+.cinematic .ycnr-trust-notes > div:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic .ycnr-trust-notes > div {
+    transition: translate 180ms ease-out, box-shadow 180ms ease-out;
+  }
+  /* GSAP normalizes individual translate to inline "none" during the
+     entrance. Lift independently of its animated transform. */
+  .cinematic .ycnr-trust-notes > div:focus-visible { translate: 0 -3px !important; }
+  @media (hover: hover) {
+    .cinematic .ycnr-trust-notes > div:hover { translate: 0 -3px !important; }
+  }
+}
+.cinematic .ycnr-faq-mini summary:is(:hover, :focus-visible) { color: var(--r-link); }
+.cinematic .ycnr-faq-mini details[open]:not([data-closing]) {
+  box-shadow: inset 0 -2px var(--orbit-ink);
+}

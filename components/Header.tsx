@@ -535,6 +535,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
     >
       {isCinematicEnabled() && pathname === "/" && (
         <svg className="logo-field" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+          <ellipse cx="500" cy="500" rx="240" ry="240" />
           <path pathLength="1" d="M70 700 C260 700 248 430 463 430" />
           <path pathLength="1" d="M930 260 C720 260 756 570 536 570" />
         </svg>

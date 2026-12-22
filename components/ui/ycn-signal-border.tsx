@@ -165,10 +165,11 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
     // while the pill morphs, and travel in CSS pixels at each steady size.
     const TARGET_SPEED_PX_PER_SEC = 80;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const hero = isAccent ? document.querySelector('#hero-foundation-root a[href="/contact"]') : null;
     const mobile = !!wrapper.closest("#mobile-nav-sheet");
     const el = orbitRectRef.current;
-    let inView = false, heroVisible = !!hero, first = true;
+    // The hero CTA is static. Both header lights can run together.
+    const tail = svg.querySelectorAll<SVGRectElement>("[data-tail]");
+    let inView = false, first = true;
     let started = 0, last = 0, duration = 0, priorLength = 0;
     let resetTimer = 0;
     const stopTicker = () => {
@@ -196,10 +197,15 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       el.setAttribute("stroke-dashoffset", offset);
       const fade = Math.min(1, (duration - elapsed) / 260);
       el.style.opacity = String(fade);
+      // Taper from the back of the head in physical pixels, even as Menu expands.
+      tail.forEach((part, index) => {
+        part.style.strokeDashoffset = String(-posUnits + (index + 1) * 500 / L);
+        part.style.opacity = String(fade * (1 - (index + 1) / (tail.length + 1)));
+      });
     }
     function eligible() {
       return inView && !document.hidden && !reduced.matches &&
-        (mobile || (!heroVisible && !header?.querySelector("#mobile-nav-sheet")));
+        (mobile || (!header?.querySelector("#mobile-nav-sheet")));
     }
     function start() {
       if (!eligible() || started) return;
@@ -218,13 +224,11 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
     }
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.target === hero) heroVisible = entry.isIntersecting;
-        else inView = entry.isIntersecting;
+        inView = entry.isIntersecting;
       }
       update();
     });
     observer.observe(svg);
-    if (hero) observer.observe(hero);
     const sheet = new MutationObserver(update);
     sheet.observe(header, { childList: true });
     const focus = (event: FocusEvent) => {
@@ -276,6 +280,18 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
           viewBox={`0 0 ${Math.max(1, orbitSize.width)} ${Math.max(1, orbitSize.height)}`}
           preserveAspectRatio="none"
         >
+          {hasSize && [0, 1, 2, 3, 4, 5].map(index => (
+            <rect
+              key={index}
+              data-tail=""
+              x={1.25} y={1.25} width={rectW} height={rectH} rx={rectRx}
+              pathLength={100}
+              fill="none"
+              strokeWidth={2.25 - index * .25}
+              strokeDasharray={`${510 / length} ${100 - 510 / length}`}
+              opacity={0}
+            />
+          ))}
           {hasSize && (
             <rect
               ref={orbitRectRef}

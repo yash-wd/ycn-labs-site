@@ -278,10 +278,11 @@ export function mountCinematic(root: HTMLElement) {
       });
 
       const feature = get(".ycnr-trust-feature");
+      const notes = get(".ycnr-trust-notes");
       [feature, ...all(".ycnr-trust-notes > div")].forEach((item, index) => {
         const tween = gsap.from(item, {
-          y: 12, opacity: .35, duration: .54, delay: desktop ? index * .085 : 0,
-          ease: "power2.out", scrollTrigger: entrance(item, "top 90%"),
+          y: 12, opacity: .35, duration: .54, delay: index * .1,
+          ease: "power2.out", scrollTrigger: entrance(item === feature ? feature : notes, "top 90%"),
         });
         reveals.set(item, tween);
         finishOnFocus(item, tween);
@@ -411,7 +412,10 @@ function animateAnswer(details: HTMLDetailsElement, signal: AbortSignal) {
     details.style.overflow = "clip";
     const timing = { duration: 300, easing: "cubic-bezier(.22,.68,.28,1)", fill: "both" as const };
     height = details.animate({ height: [from + "px", to + "px"] }, timing);
-    fade = answer.animate({ opacity: [opacity, opening ? 1 : 0] }, timing);
+    fade = answer.animate({
+      opacity: [opacity, opening ? 1 : 0],
+      transform: ["translateY(" + (1 - opacity) * 8 + "px)", opening ? "translateY(0)" : "translateY(8px)"],
+    }, { ...timing, duration: 240 });
     height.onfinish = finish;
   }, { signal });
   signal.addEventListener("abort", finish, { once: true });

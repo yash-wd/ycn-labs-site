@@ -92,15 +92,28 @@ export function readingPauses(root: HTMLElement, signal: AbortSignal) {
       const complete = () => {
         for (const [, tween] of visible) tween.progress(1).pause();
       };
-      const remaining = jump ? 240 - (performance.now() - event.timeStamp) : 850;
+      const remaining = jump ? 200 - (performance.now() - event.timeStamp) : 850;
       if (remaining <= 0) complete();
       else finish = window.setTimeout(complete, remaining);
     };
     // Give the entry frame a chance to paint before advancing a scrubbed
     // frame to rest. Count that paint time against the same jump budget.
+    // A full-screen jump can cost hundreds of milliseconds per frame in
+    // WebKit. Resolve crossed entrances in the scroll event itself, using
+    // ScrollTrigger's cached bounds instead of forcing another layout.
+    // Leave scrubbed artwork and cards short of their threshold alone.
+    if (jump && distance >= innerHeight * .8) {
+      const y = window.scrollY;
+      for (const tween of reveals.values()) {
+        const trigger = tween.scrollTrigger;
+        if (trigger && !trigger.vars.scrub && y >= trigger.start && y < trigger.end) {
+          tween.progress(1).pause();
+        }
+      }
+    }
     settle = window.setTimeout(() => {
       paint = requestAnimationFrame(settleVisible);
-    }, jump ? 160 : 40);
+    }, jump ? 100 : 40);
   }
   window.addEventListener("scroll", onScroll, { passive: true, signal });
   signal.addEventListener("abort", () => {
