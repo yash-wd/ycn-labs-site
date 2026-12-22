@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
+import { isCinematicEnabled } from "@/lib/motion/config";
 import { gsap } from "gsap";
 import { isDevIntroReplay } from "@/components/homepage/vnext/entrance-diagnostics";
 import { ENTRANCE_INTERIM_BYPASS } from "@/components/homepage/vnext/entrance-interim";
@@ -54,6 +55,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
   const isNavigatingFromMenuRef = useRef(false);
 
   const pathname = usePathname();
+  const calm = ["/contact", "/start", "/privacy", "/terms"].includes(pathname);
   const [takeoverMode, setTakeoverMode] = useState(false);
 
   // Entrance Takeover Synchronization
@@ -309,7 +311,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         setIsRailVisible(true);
         gsap.set(trigger, { opacity: 0, pointerEvents: "none" });
         gsap.set(rail, { opacity: 1, pointerEvents: "auto" });
-        gsap.set(shell, { width: 484 });
+        gsap.set(shell, { width: Math.max(484, Math.ceil(rail.scrollWidth) + 4) });
       } else {
         setIsRailVisible(false);
         if (shellViewportRef.current) shellViewportRef.current.scrollLeft = 0;
@@ -328,11 +330,12 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
 
       // Calculate required expanded width dynamically from rail's scrollWidth
       const targetExpandedWidth = Math.max(484, Math.ceil(rail.scrollWidth) + 4);
-      const collapsedWidth = 104;
+      // A reopen in mid-collapse starts at the painted width.
+      const collapsedWidth = shell.getBoundingClientRect().width;
 
       if (shellViewportRef.current) shellViewportRef.current.scrollLeft = 0;
       gsap.set(rail, { opacity: 1, pointerEvents: "auto" });
-      gsap.set(items, { opacity: 0, x: -8 });
+      if (!isRailVisible) gsap.set(items, { opacity: 0, x: -8 });
 
       const tl = gsap.timeline();
       desktopTimelineRef.current = tl;
@@ -374,7 +377,6 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
     } else if (hasDesktopOpenedRef.current) {
       gsap.killTweensOf([shell, trigger, rail, items]);
 
-      const currentWidth = shell.getBoundingClientRect().width || 484;
       const collapsedWidth = 104;
 
       const tl = gsap.timeline({
@@ -449,13 +451,14 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
     }
 
     const items = sheet.querySelectorAll("nav > a, #mobile-menu-cta-wrapper");
+    const tl = gsap.timeline();
 
     if (isMenuOpen) {
       setIsSheetVisible(true);
-      gsap.killTweensOf([sheet, items]);
-      gsap.set(sheet, { opacity: 0, y: -10, scale: 0.95, transformOrigin: "top center" });
-
-      const tl = gsap.timeline();
+      if (!isSheetVisible) {
+        gsap.set(sheet, { opacity: 0, y: -10, scale: 0.95, transformOrigin: "top center" });
+        gsap.set(items, { opacity: 0, y: 8 });
+      }
       tl.to(sheet, {
         opacity: 1,
         y: 0,
@@ -463,9 +466,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         duration: 0.52, // 520ms deliberate opening
         ease: "power3.out",
       });
-      tl.fromTo(
+      tl.to(
         items,
-        { opacity: 0, y: 8 },
         {
           opacity: 1,
           y: 0,
@@ -476,11 +478,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         0.08 // 80ms delay
       );
     } else if (isSheetVisible) {
-      gsap.killTweensOf([sheet, items]);
-      const tl = gsap.timeline({
-        onComplete: () => {
-          setIsSheetVisible(false);
-        },
+      tl.eventCallback("onComplete", () => {
+        setIsSheetVisible(false);
       });
       tl.to(items, {
         opacity: 0,
@@ -501,7 +500,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         0.06
       );
     }
-  }, [isMenuOpen, isSheetVisible]);
+    return () => { tl.kill(); };
+  }, [isMenuOpen]);
 
   const activeTakeover = isTakeoverActive || takeoverMode;
   const isExpandedAny = isDesktopExpanded || isMenuOpen;
@@ -530,8 +530,15 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
   return (
     <header
       id="navbar-root"
+      data-prototype={isCinematicEnabled() && !calm ? "" : undefined}
       className="fixed top-0 left-0 right-0 z-50 h-16 bg-transparent border-transparent shadow-none pointer-events-none transition-opacity duration-250"
     >
+      {isCinematicEnabled() && pathname === "/" && (
+        <svg className="logo-field" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+          <path pathLength="1" d="M-10 700 C260 700 248 430 463 430" />
+          <path pathLength="1" d="M1010 260 C720 260 756 570 536 570" />
+        </svg>
+      )}
       {/* Full-Navbar Backdrop Blur Layer (POLISH-NAV-05 & Claude E1/E2) */}
       <div
         id="navbar-backdrop"

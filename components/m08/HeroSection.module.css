@@ -66,10 +66,10 @@ a.btn {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  padding: 10px 17px;
-  min-height: 44px;
+  padding: 10px var(--space-3);
+  min-height: 48px;
   border: 1px solid var(--r-line, #D7E1EB);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   font-weight: 650;
   font-size: 13px;
   text-decoration: none;
@@ -147,11 +147,12 @@ a.btnPrimary:focus-visible,
 }
 
 .heroInvite {
-  margin-top: 20px;
+  margin-top: 8px;
   font-size: 13px;
 }
 
 .heroInvite a {
+  min-height: 44px;
   display: inline-flex;
   gap: 7px;
   align-items: center;
@@ -593,7 +594,7 @@ a.btnPrimary:focus-visible,
 /* Media Queries */
 @media (min-width: 1200px) {
   .heroSceneShop {
-    height: 485px;
+    height: 495px;
   }
   .heroSceneShop .heroLaptop {
     top: 72px;
@@ -679,10 +680,10 @@ a.btnPrimary:focus-visible,
     margin-top: 21px;
   }
   .ctas .btn {
-    min-height: 44px;
+    min-height: 48px;
   }
   .heroSceneShop {
-    height: 480px;
+    height: 490px;
     width: 100%;
     max-width: 410px;
     padding: 0;
@@ -838,7 +839,7 @@ a.btnPrimary:focus-visible,
     font-size: 34px;
   }
   .heroSceneShop {
-    height: 471px;
+    height: 481px;
   }
   .heroSceneShop .heroLaptop {
     top: 22px;

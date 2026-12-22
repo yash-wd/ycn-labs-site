@@ -26,10 +26,10 @@ export default function WorkPage() {
             One project we are building. Three original, interactive concepts. See the decisions behind useful digital experiences—not invented client success stories.
           </p>
           <div className={styles.heroActions}>
-            <a href="#work-studies" className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--w-accent)] px-5 py-2.5 font-semibold text-[var(--w-actionText)] transition hover:opacity-90">
+            <a href="#work-studies" className={styles.primaryAction}>
               Explore the work <ArrowDownRight size={16} strokeWidth={1.9} className="inline ml-1" aria-hidden="true" />
             </a>
-            <Link href="/contact" className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--w-line)] bg-[var(--w-paper)] px-5 py-2.5 font-semibold text-[var(--w-ink)] transition hover:bg-[var(--w-surface)]">
+            <Link href="/contact" className={styles.secondaryAction}>
               Start a Project
             </Link>
           </div>
@@ -135,7 +135,7 @@ export default function WorkPage() {
                 Not every business needs a custom system. A clearer page, a better spreadsheet or one well-designed workflow may be the right first step.
               </p>
             </div>
-            <Link className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--w-accent)] px-6 py-3 font-semibold text-[var(--w-actionText)] transition hover:opacity-90" href="/contact">
+            <Link className={styles.primaryAction} href="/contact">
               Start a Project <ArrowUpRight size={16} strokeWidth={1.9} className="inline ml-1" aria-hidden="true" />
             </Link>
           </div>

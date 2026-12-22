@@ -21,7 +21,7 @@ export default function NotFound() {
         <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href="/"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] type-control text-xs font-semibold normal-case tracking-[0.01em] transition-colors min-h-[44px]"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[var(--radius-control)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] type-control text-xs font-semibold normal-case tracking-[0.01em] transition-colors min-h-[48px]"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Home</span>
@@ -29,7 +29,7 @@ export default function NotFound() {
 
           <Link
             href="/work"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] type-control text-xs font-semibold normal-case tracking-[0.01em] transition-colors min-h-[44px]"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[var(--radius-control)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] type-control text-xs font-semibold normal-case tracking-[0.01em] transition-colors min-h-[48px]"
           >
             <Briefcase className="w-3.5 h-3.5" />
             <span>Work</span>
@@ -37,7 +37,7 @@ export default function NotFound() {
 
           <Link
             href="/contact"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] type-control text-xs font-semibold normal-case tracking-[0.01em] transition-colors min-h-[44px] shadow-xs"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[var(--radius-control)] bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] type-control text-xs font-semibold normal-case tracking-[0.01em] transition-colors min-h-[48px] shadow-xs"
           >
             <span>Start a Project</span>
             <ArrowRight className="w-3.5 h-3.5" />

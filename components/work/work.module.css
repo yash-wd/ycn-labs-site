@@ -12,7 +12,7 @@
 .hero h1 em{color:var(--w-accent);font-style:normal}
 .heroLead{font-size:clamp(1.05rem,1.55vw,1.32rem);line-height:1.65;max-width:760px;color:var(--w-muted);margin:24px 0 0}
 .heroActions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:30px}
-.primaryAction,.secondaryAction{display:inline-flex;justify-content:center;align-items:center;gap:18px;min-height:48px;border-radius:10px;text-decoration:none;font-weight:650;padding:12px 19px;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.primaryAction,.secondaryAction{display:inline-flex;justify-content:center;align-items:center;gap:18px;min-height:48px;border-radius:var(--radius-control);text-decoration:none;font-weight:650;padding:12px var(--space-3);transition:transform .18s ease,background .18s ease,border-color .18s ease}
 .primaryAction{background:var(--w-accent);color:var(--w-actionText);border:1px solid transparent}
 .secondaryAction{border:1px solid var(--w-line);color:var(--w-ink);background:var(--w-paper)}
 .primaryAction:hover,.secondaryAction:hover{transform:translateY(-2px)}

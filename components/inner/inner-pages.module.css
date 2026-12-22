@@ -532,6 +532,7 @@
 }
 
 .simBtn {
+  min-height: 44px;
   border: 1px solid var(--border-subtle, #D7E1EB);
   border-radius: 8px;
   background: var(--bg-canvas, #FFFFFF);
@@ -644,8 +645,8 @@
   justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 12px 24px;
-  border-radius: 10px;
+  padding: 12px var(--space-3);
+  border-radius: var(--radius-control);
   background: var(--action-blue, #0470B4);
   color: var(--text-on-action, #FFFFFF);
   text-decoration: none;

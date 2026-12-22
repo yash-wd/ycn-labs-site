@@ -1,3 +1,4 @@
+import { logoEntrance } from "@/lib/motion/logo-entrance";
 import { SiteMotion } from "@/components/motion/SiteMotion";
 import type { Metadata } from "next";
 // Fonts are self-hosted (YCN-FONTS-LOCAL-01): same files and rules next/font/google
@@ -90,7 +91,9 @@ export default function RootLayout({
         <link rel="preload" href="/fonts/space-grotesk/space-grotesk-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <JsonLd data={orgSchema} />
         {isMotionEnabled() && (
-          <script dangerouslySetInnerHTML={{ __html: MOTION_PREPAINT_SCRIPT }} />
+          <script dangerouslySetInnerHTML={{
+            __html: MOTION_PREPAINT_SCRIPT + (isCinematicEnabled() ? logoEntrance : ""),
+          }} />
         )}
       </head>
       <body className="ycn-font-vars font-sans antialiased min-h-screen flex flex-col">

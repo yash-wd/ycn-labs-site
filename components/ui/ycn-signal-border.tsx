@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, forwardRef } from "react";
 import { gsap } from "gsap";
+import { usePathname } from "next/navigation";
 
 export interface YcnSignalBorderProps {
   children: React.ReactNode;
@@ -55,6 +56,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
     },
     ref
   ) {
+  const path = usePathname();
   const [mounted, setMounted] = useState(false);
   const [supportsAdvancedAnimation, setSupportsAdvancedAnimation] = useState(false);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
@@ -64,9 +66,11 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
   // luminous dash traverse the *entire* rounded perimeter on every viewport.
   const orbitSvgRef = useRef<SVGSVGElement>(null);
   const orbitRectRef = useRef<SVGRectElement>(null);
+  const gradientRef = useRef<HTMLSpanElement>(null);
   const actualPerimeterRef = useRef<number>(250.38);
   const distanceRef = useRef<number>(0);
   const [orbitSize, setOrbitSize] = useState({ width: 0, height: 0 });
+  const hasSize = orbitSize.width > 4 && orbitSize.height > 4;
 
   useEffect(() => {
     setMounted(true);
@@ -91,10 +95,11 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
   }, [mode]);
 
   useEffect(() => {
-    if (!mounted || mode !== "continuous") return;
+    if (!mounted || (mode !== "continuous" && mode !== "accent")) return;
     const svg = orbitSvgRef.current;
     if (!svg) return;
 
+    if (mode === "accent" && !svg.closest("#navbar-root[data-prototype]")) return;
     const measure = () => {
       const rect = svg.getBoundingClientRect();
       const width = Math.max(0, Math.round(rect.width * 10) / 10);
@@ -112,7 +117,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       observer?.disconnect();
       if (!observer) window.removeEventListener("resize", measure);
     };
-  }, [mounted, mode]);
+  }, [mounted, mode, path]);
 
   // Animation timing & intensity per mode
   const isContinuous = mode === "continuous";
@@ -124,14 +129,15 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
   // <rect x={1.25} y={1.25} width={rectW} height={rectH} rx={rectRx} strokeWidth={2.25} />
   const rectW = Math.max(0, orbitSize.width - 2.5);
   const rectH = Math.max(0, orbitSize.height - 2.5);
-  const rectRx = Math.max(0, rectH / 2);
+  const rectRx = Math.min(rectH / 2, borderRadius);
   const straightLen = Math.max(0, rectW - 2 * rectRx);
   const perimeter = Math.max(10, 2 * straightLen + Math.PI * rectH);
   const dashPct = Math.min(45, Math.max(2, (24 / perimeter) * 100));
   const strokeDasharray = `${dashPct.toFixed(2)} ${(100 - dashPct).toFixed(2)}`;
 
   // Keep actualPerimeterRef in sync with measured inset perimeter
-  actualPerimeterRef.current = perimeter;
+  const length = isContinuous ? perimeter : 2 * (rectW + rectH - 4 * rectRx) + 2 * Math.PI * rectRx;
+  actualPerimeterRef.current = length;
 
   // NAV-07 / Gate B2: Shared rAF Ticker & Monotonic Distance-Based Phase Engine
   // Target physical travel speed: 80 px/s (±5%).
@@ -140,87 +146,104 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
   // Preserves exact travel distance through resize/morph (no position jumps).
   // Automatically suspends decorative ticker when hidden (visibilitychange) or off-screen (IntersectionObserver).
   useEffect(() => {
-    if (!mounted || mode !== "continuous") return;
+    if (!mounted || (mode !== "continuous" && mode !== "accent")) return;
     const svg = orbitSvgRef.current;
     if (!svg) return;
 
+    const wrapper = svg.parentElement!;
+    const header = wrapper.closest("#navbar-root[data-prototype]");
+    // Preserve the default static state before enabling the finite prototype pass.
     if (isReducedMotion || !SIGNAL_LOOPING) {
-      // Gate B2: Static composed frame (no ticker, visible static highlight). Used under
-      // prefers-reduced-motion and, since 13 Nov 2026, for everyone (SIGNAL_LOOPING = false).
       if (orbitRectRef.current) {
         orbitRectRef.current.style.strokeDashoffset = "0";
         orbitRectRef.current.setAttribute("stroke-dashoffset", "0");
       }
-      return;
     }
+    if (!header || !orbitRectRef.current) return;
 
+    // A single pass, never an autonomous loop. Keep the phase proportional
+    // while the pill morphs, and travel in CSS pixels at each steady size.
     const TARGET_SPEED_PX_PER_SEC = 80;
-    let isRunning = false;
-
-    const onTick = (_time: number, deltaTime: number) => {
-      const el = orbitRectRef.current;
-      if (!el) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const hero = isAccent ? document.querySelector('#hero-foundation-root a[href="/contact"]') : null;
+    const mobile = !!wrapper.closest("#mobile-nav-sheet");
+    const el = orbitRectRef.current;
+    let inView = false, heroVisible = !!hero, first = true;
+    let started = 0, last = 0, duration = 0, priorLength = 0;
+    let resetTimer = 0;
+    const stopTicker = () => {
+      gsap.ticker.remove(onTick);
+      clearTimeout(resetTimer);
+      started = 0;
+      el.style.strokeDashoffset = "0";
+      el.setAttribute("stroke-dashoffset", "0");
+      el.style.removeProperty("opacity");
+      gradientRef.current?.style.removeProperty("opacity");
+    };
+    function onTick() {
+      const now = performance.now();
+      const elapsed = now - started;
+      if (elapsed >= duration) return stopTicker();
       const L = actualPerimeterRef.current;
-      if (L <= 0) return;
-      const dtSec = Math.min(0.1, Math.max(0, deltaTime / 1000));
+      if (priorLength !== L) distanceRef.current *= L / priorLength;
+      priorLength = L;
+      const dtSec = (now - last) / 1000;
+      last = now;
       distanceRef.current = (distanceRef.current + dtSec * TARGET_SPEED_PX_PER_SEC) % L;
       const posUnits = (distanceRef.current / L) * 100;
       const offset = (-posUnits).toFixed(3);
       el.style.strokeDashoffset = offset;
       el.setAttribute("stroke-dashoffset", offset);
-    };
-
-    const startTicker = () => {
-      if (isRunning) return;
-      isRunning = true;
+      const fade = Math.min(1, (duration - elapsed) / 260);
+      el.style.opacity = String(fade);
+      if (gradientRef.current) gradientRef.current.style.opacity = String(1 - fade);
+    }
+    function eligible() {
+      return inView && !document.hidden && !reduced.matches &&
+        (mobile || (!heroVisible && !header?.querySelector("#mobile-nav-sheet")));
+    }
+    function start() {
+      if (!eligible() || started) return;
+      first = false;
+      started = last = performance.now();
+      priorLength = actualPerimeterRef.current;
+      distanceRef.current = 0;
+      duration = Math.min(4200, priorLength / TARGET_SPEED_PX_PER_SEC * 1000);
+      resetTimer = window.setTimeout(stopTicker, duration);
       gsap.ticker.add(onTick);
-    };
-
-    const stopTicker = () => {
-      if (!isRunning) return;
-      isRunning = false;
-      gsap.ticker.remove(onTick);
-    };
-
-    // Off-screen pause via IntersectionObserver
-    let isIntersecting = true;
-    let isDocVisible = typeof document !== "undefined" ? !document.hidden : true;
-
-    const updatePlayState = () => {
-      if (isIntersecting && isDocVisible) {
-        startTicker();
-      } else {
-        stopTicker();
+    }
+    function update() {
+      if (!eligible()) stopTicker();
+      else if (first) start();
+    }
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.target === hero) heroVisible = entry.isIntersecting;
+        else inView = entry.isIntersecting;
       }
+      update();
+    });
+    observer.observe(svg);
+    if (hero) observer.observe(hero);
+    const sheet = new MutationObserver(update);
+    sheet.observe(header, { childList: true });
+    const focus = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches(":focus-visible")) start();
     };
-
-    const observer = typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            isIntersecting = entry.isIntersecting;
-            updatePlayState();
-          }
-        }, { threshold: 0.01 })
-      : null;
-
-    observer?.observe(svg);
-
-    // Tab visibility pause
-    const handleVisibility = () => {
-      isDocVisible = typeof document !== "undefined" ? !document.hidden : true;
-      updatePlayState();
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    // Call updatePlayState() at start, not startTicker() blindly
-    updatePlayState();
-
+    wrapper.addEventListener("pointerenter", start);
+    wrapper.addEventListener("focusin", focus);
+    document.addEventListener("visibilitychange", update);
+    reduced.addEventListener("change", update);
     return () => {
       stopTicker();
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", handleVisibility);
+      observer.disconnect();
+      sheet.disconnect();
+      wrapper.removeEventListener("pointerenter", start);
+      wrapper.removeEventListener("focusin", focus);
+      document.removeEventListener("visibilitychange", update);
+      reduced.removeEventListener("change", update);
     };
-  }, [mounted, mode, isReducedMotion]);
+  }, [mounted, mode, isReducedMotion, isAccent, path, hasSize]);
 
   return (
     <div
@@ -241,7 +264,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
           expanded/collapsed menu width, including 375px mobile layouts.
           Dynamic dash calculation keeps the highlight ~24px long at any width.
           Shared gsap.ticker drives monotonic distance-based phase at 80 px/s. */}
-      {mounted && isContinuous && (
+      {mounted && (isContinuous || (isAccent && !["/contact", "/start", "/terms", "/privacy"].includes(path))) && (
         <svg
           ref={orbitSvgRef}
           aria-hidden="true"
@@ -252,7 +275,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
           viewBox={`0 0 ${Math.max(1, orbitSize.width)} ${Math.max(1, orbitSize.height)}`}
           preserveAspectRatio="none"
         >
-          {supportsAdvancedAnimation && orbitSize.width > 4 && orbitSize.height > 4 && (
+          {hasSize && (
             <rect
               ref={orbitRectRef}
               x={1.25}
@@ -266,7 +289,8 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
               pathLength={100}
-              strokeDasharray={strokeDasharray}
+              strokeDasharray={isAccent ? `${2400 / length} ${100 - 2400 / length}` : strokeDasharray}
+              opacity={isAccent ? 0 : 1}
               strokeDashoffset={0}
               style={{
                 animation: "none",
@@ -282,6 +306,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       {mounted && supportsAdvancedAnimation && !isContinuous && (
         <span
           aria-hidden="true"
+          ref={gradientRef}
           className={`absolute -inset-[150%] pointer-events-none transition-opacity duration-400 motion-reduce:hidden ${
             isAmbient
               ? `opacity-80 ${SIGNAL_LOOPING ? "animate-[spin_8s_linear_infinite]" : ""}`

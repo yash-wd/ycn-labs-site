@@ -745,6 +745,22 @@ export function HomepageR2() {
                   approaches, not completed client work.
                 </p>
               </details>
+              <details>
+                <summary>How do we agree on the timeline?</summary>
+                <p>
+                  We agree it in writing once the scope is clear. It also depends on
+                  receiving your content, access and feedback on time.
+                </p>
+              </details>
+              <details>
+                <summary>What support do I get after launch?</summary>
+                <p>
+                  For 30 days after launch, we fix anything in our own work that does
+                  not match the agreed specification, free of charge. Changes, new
+                  features and content updates are quoted separately or covered by
+                  optional maintenance.
+                </p>
+              </details>
             </div>
           </div>
         </div>
