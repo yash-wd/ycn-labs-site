@@ -18,7 +18,7 @@ function offset(el: HTMLElement, axis: "x" | "y") {
   return result;
 }
 
-export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boolean, signal: AbortSignal) {
+export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boolean, signal: AbortSignal, highlightNotes: boolean) {
   // Leave the phone on the right of the centred mobile example disclaimer,
   // then turn into the left gutter below the text.
   const attachment = desktop ? .5 : .85;
@@ -38,6 +38,11 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
 
   // Map the path length between landmarks to the corresponding scroll distance.
   // Otherwise wide horizontal runs push the glowing point outside the viewport.
+  // Use the actual moving point, including on reverse scroll. Measure the
+  // stationary rows only during layout refresh, never on each scroll.
+  const notes = highlightNotes ? Array.from(root.querySelectorAll<HTMLElement>(".ycnr-trust-notes > div"),
+    el => ({ el, top: 0, bottom: 0 })) : [];
+  let lit: HTMLElement | undefined;
   let anchors: { y: number; length: number }[] = [];
   let length = 0;
   let arrived = false;
@@ -72,6 +77,14 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
     head.style.transform = "translate(" + point.x + "px," + point.y + "px)";
     head.style.opacity = drawn > 0 ? "1" : "0";
     for (const stop of stops) stop.node.style.opacity = drawn >= stop.length ? "1" : "0";
+    if (highlightNotes) {
+      const next = notes.find(row => point.y >= row.top && point.y < row.bottom)?.el;
+      if (next !== lit) {
+        lit?.removeAttribute("data-lit-note");
+        next?.setAttribute("data-lit-note", "");
+        lit = next;
+      }
+    }
     const founder = stops[3];
     const reached = drawn >= founder.length;
     if (reached && !founderReached) {
@@ -91,6 +104,11 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
     const edge = desktop ? Math.max(9, (width - 1216) / 4) : 7;
     const top = offset(root, "y");
     const left = offset(root, "x");
+    notes.forEach((row, index) => {
+      row.top = offset(row.el, "y") - top;
+      row.bottom = row.top + row.el.offsetHeight;
+      if (index) notes[index - 1].bottom = row.top;
+    });
     const px = offset(phone, "x") - left + phone.offsetWidth * attachment;
     const py = offset(phone, "y") - top + phone.offsetHeight;
     const bx = offset(button, "x") - left;
@@ -160,6 +178,7 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
     observer.disconnect();
     ScrollTrigger.removeEventListener("refresh", schedule);
     cancelAnimationFrame(frame);
+    lit?.removeAttribute("data-lit-note");
     svg.remove();
     button.removeAttribute("data-thread-arrived");
   }, { once: true });

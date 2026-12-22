@@ -2,6 +2,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
+import { founderMotion } from "./founder";
 import { signalThread } from "./signal-thread";
 import { readingPauses } from "./reading";
 
@@ -19,6 +20,7 @@ export function mountCinematic(root: HTMLElement) {
     const { signal } = events;
     const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
     const all = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
+    const founder = new URLSearchParams(location.search).get("founder");
     const reveals = readingPauses(root, signal);
     const hero = get("#hero-foundation-root");
     const laptop = get('#hero-foundation-root [data-device="laptop"]');
@@ -152,7 +154,8 @@ export function mountCinematic(root: HTMLElement) {
           const number = SplitText.create(step.querySelector("span")!, {
             type: "words", tag: "span", aria: "none",
           }).words[0];
-          gsap.set(number, { display: "inline-block", transformOrigin: "center" });
+          // Scale away from the slash, keeping the original space on its left.
+          gsap.set(number, { display: "inline-block", transformOrigin: "right center" });
           return number;
         });
         let current = -1;
@@ -250,47 +253,51 @@ export function mountCinematic(root: HTMLElement) {
     });
 
     setup(() => {
-      const statement = get("#why-ycn .ycnr-split-head");
-      const title = get("#ycnr-trust-heading");
-      const label = title.innerText.replace(/\s+/g, " ");
-      const lead = get("#why-ycn .ycnr-section-lead");
-      SplitText.create([title, lead], {
-        type: "lines,words", mask: "lines", wordsClass: "cinematic-word", tag: "span",
-        linesClass: "cinematic-row", autoSplit: true,
-        onSplit(split) {
-          title.setAttribute("aria-label", label);
-          // Keep the inner text span for the existing visibility and reflow checks.
-          for (const word of split.words) {
-            const inner = document.createElement("span");
-            inner.textContent = word.textContent;
-            word.replaceChildren(inner);
-          }
-          const groups = [title, lead].map(el => split.lines.filter(line => el.contains(line)));
-          const timeline = gsap.timeline({ scrollTrigger: entrance(statement, "top 78%") });
-          groups.forEach((lines, i) => {
-            timeline.from(lines, { y: 18, opacity: 0, duration: .72, ease: "power2.out" }, i * .1);
-          });
-          reveals.set(title, timeline);
-          guard.observe(title);
-          reveals.set(statement, timeline);
-          return timeline;
-        },
-      });
-
-      const feature = get(".ycnr-trust-feature");
-      const notes = get(".ycnr-trust-notes");
-      [feature, ...all(".ycnr-trust-notes > div")].forEach((item, index) => {
-        const tween = gsap.from(item, {
-          y: 12, opacity: .35, duration: .54, delay: index * .1,
-          ease: "power2.out", scrollTrigger: entrance(item === feature ? feature : notes, "top 90%"),
+      if (founder === "1" || founder === "2") {
+        founderMotion(get("#why-ycn"), founder, desktop, signal);
+      } else {
+        const statement = get("#why-ycn .ycnr-split-head");
+        const title = get("#ycnr-trust-heading");
+        const label = title.innerText.replace(/\s+/g, " ");
+        const lead = get("#why-ycn .ycnr-section-lead");
+        SplitText.create([title, lead], {
+          type: "lines,words", mask: "lines", wordsClass: "cinematic-word", tag: "span",
+          linesClass: "cinematic-row", autoSplit: true,
+          onSplit(split) {
+            title.setAttribute("aria-label", label);
+            // Keep the inner text span for the existing visibility and reflow checks.
+            for (const word of split.words) {
+              const inner = document.createElement("span");
+              inner.textContent = word.textContent;
+              word.replaceChildren(inner);
+            }
+            const groups = [title, lead].map(el => split.lines.filter(line => el.contains(line)));
+            const timeline = gsap.timeline({ scrollTrigger: entrance(statement, "top 78%") });
+            groups.forEach((lines, i) => {
+              timeline.from(lines, { y: 18, opacity: 0, duration: .72, ease: "power2.out" }, i * .1);
+            });
+            reveals.set(title, timeline);
+            guard.observe(title);
+            reveals.set(statement, timeline);
+            return timeline;
+          },
         });
-        reveals.set(item, tween);
-        finishOnFocus(item, tween);
-      });
-      gsap.fromTo(get(".ycnr-trust-glyph"), { y: -4 }, {
-        y: 6, ease: "none",
-        scrollTrigger: { trigger: feature, start: "top bottom", end: "bottom top", scrub: true },
-      });
+
+        const feature = get(".ycnr-trust-feature");
+        const notes = get(".ycnr-trust-notes");
+        [feature, ...all(".ycnr-trust-notes > div")].forEach((item, index) => {
+          const tween = gsap.from(item, {
+            y: 12, opacity: .35, duration: .54, delay: index * .1,
+            ease: "power2.out", scrollTrigger: entrance(item === feature ? feature : notes, "top 90%"),
+          });
+          reveals.set(item, tween);
+          finishOnFocus(item, tween);
+        });
+        gsap.fromTo(get(".ycnr-trust-glyph"), { y: -4 }, {
+          y: 6, ease: "none",
+          scrollTrigger: { trigger: feature, start: "top bottom", end: "bottom top", scrub: true },
+        });
+      }
       for (const details of root.querySelectorAll<HTMLDetailsElement>(".ycnr-faq-mini details")) {
         animateAnswer(details, signal);
       }
@@ -367,7 +374,7 @@ export function mountCinematic(root: HTMLElement) {
       if (pending.length) frame = requestAnimationFrame(nextGroup);
       else ScrollTrigger.refresh();
     }
-    signalThread(root, phone, desktop, signal);
+    signalThread(root, phone, desktop, signal, founder === "2");
     // usePageMotion waits for document.fonts.ready. Refresh only once all
     // split lines and the process spacer have their final layout boxes.
     if (desktop) ScrollTrigger.refresh();
