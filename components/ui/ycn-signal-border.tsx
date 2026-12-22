@@ -37,8 +37,8 @@ export interface YcnSignalBorderProps {
  */
 /**
  * Owner decision 13 Nov 2026 (accessibility exception to the NAV-07 motion freeze, WCAG 2.2.2):
- * signal borders no longer loop. The same border, colours and highlight are shown in a fixed
- * position. Set to true only with a visitor-facing pause control that covers every instance.
+ * Signal borders no longer loop. The prototype only shows the header highlight during a pass.
+ * Set to true only with a visitor-facing pause control that covers every instance.
  */
 const SIGNAL_LOOPING = false;
 
@@ -66,7 +66,6 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
   // luminous dash traverse the *entire* rounded perimeter on every viewport.
   const orbitSvgRef = useRef<SVGSVGElement>(null);
   const orbitRectRef = useRef<SVGRectElement>(null);
-  const gradientRef = useRef<HTMLSpanElement>(null);
   const actualPerimeterRef = useRef<number>(250.38);
   const distanceRef = useRef<number>(0);
   const [orbitSize, setOrbitSize] = useState({ width: 0, height: 0 });
@@ -152,7 +151,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
 
     const wrapper = svg.parentElement!;
     const header = wrapper.closest("#navbar-root[data-prototype]");
-    // Preserve the default static state before enabling the finite prototype pass.
+    // Reset the phase before a finite pass. At rest the ordinary border stands alone.
     if (isReducedMotion || !SIGNAL_LOOPING) {
       if (orbitRectRef.current) {
         orbitRectRef.current.style.strokeDashoffset = "0";
@@ -160,6 +159,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       }
     }
     if (!header || !orbitRectRef.current) return;
+    const perimeterSvg = svg;
 
     // A single pass, never an autonomous loop. Keep the phase proportional
     // while the pill morphs, and travel in CSS pixels at each steady size.
@@ -177,8 +177,8 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       started = 0;
       el.style.strokeDashoffset = "0";
       el.setAttribute("stroke-dashoffset", "0");
-      el.style.removeProperty("opacity");
-      gradientRef.current?.style.removeProperty("opacity");
+      el.style.opacity = "0";
+      delete perimeterSvg.dataset.running;
     };
     function onTick() {
       const now = performance.now();
@@ -196,7 +196,6 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       el.setAttribute("stroke-dashoffset", offset);
       const fade = Math.min(1, (duration - elapsed) / 260);
       el.style.opacity = String(fade);
-      if (gradientRef.current) gradientRef.current.style.opacity = String(1 - fade);
     }
     function eligible() {
       return inView && !document.hidden && !reduced.matches &&
@@ -210,6 +209,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       distanceRef.current = 0;
       duration = Math.min(4200, priorLength / TARGET_SPEED_PX_PER_SEC * 1000);
       resetTimer = window.setTimeout(stopTicker, duration);
+      perimeterSvg.dataset.running = "";
       gsap.ticker.add(onTick);
     }
     function update() {
@@ -267,6 +267,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       {mounted && (isContinuous || (isAccent && !["/contact", "/start", "/terms", "/privacy"].includes(path))) && (
         <svg
           ref={orbitSvgRef}
+          data-signal-perimeter=""
           aria-hidden="true"
           focusable="false"
           className={`absolute inset-0 z-20 h-full w-full pointer-events-none transition-opacity duration-300 ${
@@ -290,7 +291,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
               vectorEffect="non-scaling-stroke"
               pathLength={100}
               strokeDasharray={isAccent ? `${2400 / length} ${100 - 2400 / length}` : strokeDasharray}
-              opacity={isAccent ? 0 : 1}
+              opacity={0}
               strokeDashoffset={0}
               style={{
                 animation: "none",
@@ -306,7 +307,7 @@ export const YcnSignalBorder = forwardRef<HTMLDivElement, YcnSignalBorderProps>(
       {mounted && supportsAdvancedAnimation && !isContinuous && (
         <span
           aria-hidden="true"
-          ref={gradientRef}
+          data-signal-gradient=""
           className={`absolute -inset-[150%] pointer-events-none transition-opacity duration-400 motion-reduce:hidden ${
             isAmbient
               ? `opacity-80 ${SIGNAL_LOOPING ? "animate-[spin_8s_linear_infinite]" : ""}`

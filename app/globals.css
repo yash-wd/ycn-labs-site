@@ -1349,6 +1349,14 @@ html.cinematic[data-hero-preview] [data-motion-css-hero] [data-motion-hero-suppo
   .cinematic .ycnr-final-actions { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
 }
 
+/* Header CTA and Menu share the SVG pass. Never expose the older gradient
+   or a stationary segment when the ticker stops, including on calm routes. */
+#navbar-root [data-signal-gradient],
+#navbar-root [data-signal-perimeter]:not([data-running]) {
+  opacity: 0;
+  transition: none;
+}
+
 /* Prototype 4. No field until the actual header mark is animating. */
 .logo-field { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -1377,7 +1385,7 @@ html.cinematic[data-hero-preview] [data-motion-css-hero] [data-motion-hero-suppo
   [data-logo-flight] #navbar-logo-slot { z-index: 46; }
   [data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-light-transparent-448.png"); }
   .dark[data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-dark-transparent-448.png"); }
-  @keyframes logo-field-out { 0%, 61% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes logo-field-out { 0%, 89% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes logo-trace {
     from { stroke-dashoffset: 1; opacity: 0; }
     38% { opacity: .72; }

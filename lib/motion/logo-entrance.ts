@@ -37,13 +37,15 @@ function previewLogo() {
       const y = dy * (1 - u) - Math.sin(u * Math.PI) * innerHeight * .085;
       return {
         transform: "translate3d(" + x + "px," + y + "px,0) scale(" + Math.pow(scale, 1 - u) + ")",
-        offset: .42 + t * .58, opacity: 1,
+        offset: .42 + t * .46, opacity: 1,
       };
     });
     flight = mark.animate([
       { ...frames[0], offset: 0, opacity: 0 },
       { ...frames[0], offset: .22 },
       ...frames,
+      // Land before the backdrop starts revealing the headline at 89%.
+      { ...frames[40], offset: 1 },
     ], { duration: 1050, fill: "both" });
     flight.onfinish = finish;
     root.dataset.logoFlight = "";

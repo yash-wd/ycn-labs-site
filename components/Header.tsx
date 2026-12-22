@@ -535,8 +535,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
     >
       {isCinematicEnabled() && pathname === "/" && (
         <svg className="logo-field" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-          <path pathLength="1" d="M-10 700 C260 700 248 430 463 430" />
-          <path pathLength="1" d="M1010 260 C720 260 756 570 536 570" />
+          <path pathLength="1" d="M70 700 C260 700 248 430 463 430" />
+          <path pathLength="1" d="M930 260 C720 260 756 570 536 570" />
         </svg>
       )}
       {/* Full-Navbar Backdrop Blur Layer (POLISH-NAV-05 & Claude E1/E2) */}
