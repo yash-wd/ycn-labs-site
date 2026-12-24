@@ -253,7 +253,7 @@ export function mountCinematic(root: HTMLElement) {
     });
 
     setup(() => {
-      if (founder === "1" || founder === "2") {
+      if (founder === "1" || founder === "2" || founder === "3") {
         founderMotion(get("#why-ycn"), founder, desktop, signal);
       } else {
         const statement = get("#why-ycn .ycnr-split-head");
@@ -374,7 +374,7 @@ export function mountCinematic(root: HTMLElement) {
       if (pending.length) frame = requestAnimationFrame(nextGroup);
       else ScrollTrigger.refresh();
     }
-    signalThread(root, phone, desktop, signal, founder === "2");
+    signalThread(root, phone, desktop, signal, founder === "2" || founder === "3");
     // usePageMotion waits for document.fonts.ready. Refresh only once all
     // split lines and the process spacer have their final layout boxes.
     if (desktop) ScrollTrigger.refresh();

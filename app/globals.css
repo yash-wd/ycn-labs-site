@@ -1524,11 +1524,11 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
     animation: founder-rise 500ms cubic-bezier(.22,.68,.28,1) backwards;
   }
   #why-ycn[data-founder] .ycnr-trust-feature { perspective: 680px; }
-  #why-ycn[data-founder] .ycnr-trust-glyph {
+  #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-glyph {
     color: color-mix(in srgb, var(--orbit-ink) 42%, transparent);
     transition: rotate 160ms ease-out;
   }
-  #why-ycn[data-founder="2"] .ycnr-trust-glyph {
+  #why-ycn:is([data-founder="2"], [data-founder="3"]) .ycnr-trust-glyph {
     background: linear-gradient(110deg, transparent 38%, var(--ycn-logo-cyan) 49%, transparent 60%) 0 0 / 300% 100%;
     background-clip: text;
   }
@@ -1584,17 +1584,52 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
   #why-ycn .ycnr-trust-notes[data-arriving] > div::before { animation-name: founder-rule; }
   #why-ycn[data-founder] .ycnr-trust-notes > div:nth-child(2) { --stagger: 140ms; }
   #why-ycn[data-founder] .ycnr-trust-notes > div:nth-child(3) { --stagger: 280ms; }
-  #why-ycn[data-founder] .ycnr-trust-notes > div:is([data-lit-note], :focus-visible, :hover) {
+  #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-notes > div:is([data-lit-note], :focus-visible, :hover) {
     background: var(--r-surface);
     box-shadow: inset 0 0 0 1px var(--orbit-ink), 0 6px 22px -5px var(--note-glow);
   }
   #why-ycn[data-founder] .ycnr-trust-notes > div[data-lit-note] { translate: 0 -2px; }
-  #why-ycn[data-founder] .ycnr-trust-notes > div:focus-visible { translate: 0 -4px !important; }
+  #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-notes > div:focus-visible { translate: 0 -4px !important; }
   @media (hover: hover) {
-    #why-ycn[data-founder] .ycnr-trust-notes > div:hover { translate: 0 -4px !important; }
+    #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-notes > div:hover { translate: 0 -4px !important; }
   }
   @media (max-width: 600px) {
     #why-ycn[data-founder] .ycnr-trust-notes > div { padding: 18px 10px 18px 14px; }
+  }
+  /* Keep the original watermark at rest. Touch never latches a hover glow. */
+  #why-ycn[data-founder="3"] {
+    --note-glow: color-mix(in srgb, var(--r-link) 21%, transparent);
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-glyph {
+    transition: rotate 160ms ease-out, color 180ms ease-out, text-shadow 180ms ease-out;
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-feature:is([data-hovered], [data-glow], :has(:focus-visible)) .ycnr-trust-glyph {
+    color: color-mix(in srgb, var(--r-link) 64%, transparent);
+    text-shadow: 0 0 12px color-mix(in srgb, var(--orbit-ink) 40%, transparent), 0 0 22px var(--note-glow);
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div {
+    transition: translate 180ms ease-out, background-color 180ms ease-out;
+  }
+  /* Finish the outgoing fade before revealing the next bar, even in reverse. */
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div::before {
+    animation: none;
+    opacity: 0;
+    transition: opacity 80ms ease-out;
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div[data-lit-note]::before {
+    opacity: 1;
+    transition-delay: 90ms;
+    animation: founder-rule 260ms 90ms ease-out backwards;
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div:is([data-lit-note], :focus-visible) {
+    background: var(--r-surface);
+    box-shadow: 0 6px 22px -5px var(--note-glow);
+  }
+  @media (hover: hover) {
+    #why-ycn[data-founder="3"] .ycnr-trust-notes > div:hover {
+      background: var(--r-surface);
+      box-shadow: 0 6px 22px -5px var(--note-glow);
+    }
   }
   @keyframes founder-rise { from { transform: translateY(24px); opacity: 0; } }
   @keyframes founder-trace {
