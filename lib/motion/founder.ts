@@ -69,7 +69,9 @@ export function founderMotion(section: HTMLElement, variant: "1" | "2" | "3", de
       }
     }
   });
-  for (const region of [heading, feature, notes]) observer.observe(region);
+  observer.observe(heading);
+  observer.observe(feature);
+  if (!section.hasAttribute("data-sequence")) observer.observe(notes);
 
   if (variant !== "1") {
     gsap.fromTo(mark, { y: -8 }, {

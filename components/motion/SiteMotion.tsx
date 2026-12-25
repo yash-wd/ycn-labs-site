@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUp } from "lucide-react";
+import { preview21, returnToTop } from "@/lib/motion/preview21";
 import { trackHeader } from "@/lib/motion/reading";
 
 // Run from the shared layout so new pages, streamed content and the 404 inherit
@@ -85,6 +86,7 @@ export function SiteMotion() {
   const path = usePathname();
   const form = path === "/contact" || path === "/start";
   const calm = form || path === "/privacy" || path === "/terms";
+  const returning = useRef<AbortController | null>(null);
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -195,6 +197,7 @@ export function SiteMotion() {
     return () => {
       events.abort();
       motion?.abort();
+      returning.current?.abort();
       resize.disconnect();
       changes.disconnect();
       clearTimeout(idle);
@@ -209,7 +212,14 @@ export function SiteMotion() {
     const main = document.getElementById("main-content");
     main?.setAttribute("tabindex", "-1");
     main?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: calm || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    returning.current?.abort();
+    const instant = calm || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!instant && preview21()) {
+      returning.current = new AbortController();
+      returnToTop(returning.current);
+    } else {
+      window.scrollTo({ top: 0, behavior: instant ? "instant" : "smooth" });
+    }
   }
 
   return (

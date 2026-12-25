@@ -1643,3 +1643,37 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
   @keyframes founder-card { from { transform: translateX(40px); opacity: 0; } }
   @keyframes founder-rule { from { transform: scaleY(0); } }
 }
+
+/* REV21 uses the browser snapshots for both directions, with no palette tween. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-transition="spread"]::view-transition-old(root) { z-index: 1; }
+  html[data-theme-transition="spread"]::view-transition-new(root) {
+    z-index: 2;
+    animation: theme-spread 520ms cubic-bezier(.32,0,.24,1) both;
+  }
+  @keyframes theme-spread {
+    from { clip-path: circle(0 at var(--theme-origin)); }
+    to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+  }
+
+  #why-ycn[data-sequence] .ycnr-trust-notes > [data-waiting]:not(:focus-within) {
+    clip-path: inset(0 0 100% 0);
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details {
+    padding-inline: var(--space-2);
+    transition: translate 300ms ease, box-shadow 300ms ease;
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details[open]:not([data-closing]) {
+    border-radius: 10px;
+    background: var(--r-surface);
+    border-color: transparent;
+    box-shadow: 0 6px 22px -5px var(--note-glow);
+    translate: 0 -2px;
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details summary::after {
+    transition: transform 300ms cubic-bezier(.25,1.48,.46,1);
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details[open]:not([data-closing]) summary::after {
+    color: var(--r-link);
+  }
+}

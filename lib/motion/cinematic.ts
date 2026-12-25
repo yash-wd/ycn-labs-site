@@ -2,6 +2,8 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
+import { preview21 } from "./preview21";
+import { sectionArrivals } from "./section-arrivals";
 import { founderMotion } from "./founder";
 import { signalThread } from "./signal-thread";
 import { readingPauses } from "./reading";
@@ -20,7 +22,8 @@ export function mountCinematic(root: HTMLElement) {
     const { signal } = events;
     const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
     const all = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
-    const founder = new URLSearchParams(location.search).get("founder");
+    const sequenced = preview21();
+    const founder = sequenced ? "3" : new URLSearchParams(location.search).get("founder");
     const reveals = readingPauses(root, signal);
     const hero = get("#hero-foundation-root");
     const laptop = get('#hero-foundation-root [data-device="laptop"]');
@@ -254,7 +257,9 @@ export function mountCinematic(root: HTMLElement) {
 
     setup(() => {
       if (founder === "1" || founder === "2" || founder === "3") {
-        founderMotion(get("#why-ycn"), founder, desktop, signal);
+        const section = get("#why-ycn");
+        if (sequenced) sectionArrivals(section, desktop, signal);
+        founderMotion(section, founder, desktop, signal);
       } else {
         const statement = get("#why-ycn .ycnr-split-head");
         const title = get("#ycnr-trust-heading");
@@ -299,7 +304,7 @@ export function mountCinematic(root: HTMLElement) {
         });
       }
       for (const details of root.querySelectorAll<HTMLDetailsElement>(".ycnr-faq-mini details")) {
-        animateAnswer(details, signal);
+        animateAnswer(details, signal, sequenced);
       }
 
       const start = get("#start");
@@ -374,7 +379,7 @@ export function mountCinematic(root: HTMLElement) {
       if (pending.length) frame = requestAnimationFrame(nextGroup);
       else ScrollTrigger.refresh();
     }
-    signalThread(root, phone, desktop, signal, founder === "2" || founder === "3");
+    signalThread(root, phone, desktop, signal, !sequenced && (founder === "2" || founder === "3"));
     // usePageMotion waits for document.fonts.ready. Refresh only once all
     // split lines and the process spacer have their final layout boxes.
     if (desktop) ScrollTrigger.refresh();
@@ -393,16 +398,25 @@ export function mountCinematic(root: HTMLElement) {
 
 // Keep native summary activation (including Space and Enter). The answer
 // stays in flow during close and can reverse from its current height.
-function animateAnswer(details: HTMLDetailsElement, signal: AbortSignal) {
+function animateAnswer(details: HTMLDetailsElement, signal: AbortSignal, sequenced: boolean) {
   const summary = details.querySelector("summary")!;
   const answer = details.querySelector("p")!;
   let height: Animation | undefined;
   let fade: Animation | undefined;
+  let split: SplitText | undefined;
+  const lines: Animation[] = [];
+  function clearAnswer() {
+    fade?.cancel();
+    for (const animation of lines) animation.cancel();
+    lines.length = 0;
+    split?.revert();
+    split = undefined;
+  }
   const finish = () => {
     if (details.hasAttribute("data-closing")) details.open = false;
     details.removeAttribute("data-closing");
     height?.cancel();
-    fade?.cancel();
+    clearAnswer();
     details.style.removeProperty("overflow");
   };
   summary.addEventListener("click", event => {
@@ -411,7 +425,7 @@ function animateAnswer(details: HTMLDetailsElement, signal: AbortSignal) {
     const from = details.getBoundingClientRect().height;
     const opacity = details.open ? Number(getComputedStyle(answer).opacity) : 0;
     height?.cancel();
-    fade?.cancel();
+    clearAnswer();
     details.open = opening;
     const to = details.getBoundingClientRect().height;
     details.open = true;
@@ -419,10 +433,26 @@ function animateAnswer(details: HTMLDetailsElement, signal: AbortSignal) {
     details.style.overflow = "clip";
     const timing = { duration: 300, easing: "cubic-bezier(.22,.68,.28,1)", fill: "both" as const };
     height = details.animate({ height: [from + "px", to + "px"] }, timing);
-    fade = answer.animate({
-      opacity: [opacity, opening ? 1 : 0],
-      transform: ["translateY(" + (1 - opacity) * 8 + "px)", opening ? "translateY(0)" : "translateY(8px)"],
-    }, { ...timing, duration: 240 });
+    if (sequenced) {
+      // Group the actual rendered lines for the transition only. Restore
+      // the native paragraph afterwards so zoom and reflow stay natural.
+      split = SplitText.create(answer, { type: "lines", tag: "span", aria: "none" });
+      const count = split.lines.length;
+      const gap = Math.min(36, 120 / Math.max(1, count - 1));
+      split.lines.forEach((line, i) => {
+        const order = opening ? i : count - 1 - i;
+        lines.push(line.animate([{ opacity: 0, transform: "translateY(8px)" },
+          { opacity: 1, transform: "translateY(0)" }], {
+          ...timing, duration: 300 - (count - 1) * gap, delay: order * gap,
+          direction: opening ? "normal" : "reverse",
+        }));
+      });
+    } else {
+      fade = answer.animate({
+        opacity: [opacity, opening ? 1 : 0],
+        transform: ["translateY(" + (1 - opacity) * 8 + "px)", opening ? "translateY(0)" : "translateY(8px)"],
+      }, { ...timing, duration: 240 });
+    }
     height.onfinish = finish;
   }, { signal });
   signal.addEventListener("abort", finish, { once: true });
