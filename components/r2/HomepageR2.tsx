@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { useFeatureCopy } from "./CopyPreview";
 import { introduction, useFounderPreview, useReview23, useReview24 } from "./FounderPreview";
 import Link from "next/link";
 import { usePageMotion } from "@/lib/motion/use-page-motion";
@@ -481,6 +482,7 @@ export function HomepageR2() {
   const review = useFounderPreview();
   const polish = useReview23();
   const revised = useReview24();
+  const feature = useFeatureCopy();
   // Only the review pin needs a box around the heading and both columns.
   const Stage = review ? "div" : React.Fragment;
   const motionRef = useRef<HTMLDivElement>(null);
@@ -679,11 +681,16 @@ export function HomepageR2() {
             </div>
             <div className="ycnr-trust-layout">
               <div className="ycnr-trust-feature">
-                <span className="ycnr-trust-overline">Who you work with</span>
+                <span className="ycnr-trust-overline">{feature?.label ?? "Who you work with"}</span>
                 <div className="ycnr-trust-glyph" aria-hidden="true">
                   YCN
                 </div>
-                {revised ? (
+                {feature ? (
+                  <>
+                    <h3>{feature.heading}</h3>
+                    <p>{feature.description}</p>
+                  </>
+                ) : revised ? (
                   <>
                     <h3>“If YCN Labs builds it, I answer for it.”</h3>
                     <p>Yash, the founder, leads every project and is the one you talk to, from first conversation to handover.</p>

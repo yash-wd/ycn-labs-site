@@ -1,3 +1,5 @@
+import { localViewer25 } from "@/lib/motion/preview21";
+import { CopyPicker, FooterCopy } from "./r2/CopyPreview";
 import { ReviewText } from "./r2/FounderPreview";
 import { CopyrightName } from "./CopyrightName";
 import Link from "next/link";
@@ -110,13 +112,16 @@ export function Footer() {
         <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption text-slate-500 dark:text-slate-400">
           <p>© {new Date().getFullYear()} <CopyrightName />. All rights reserved.</p>
           <p>
-            <ReviewText
-              original="Built with Next.js &amp; TypeScript"
-              revised="Your domain and accounts stay in your name."
-            />
+            <FooterCopy>
+              <ReviewText
+                original="Built with Next.js &amp; TypeScript"
+                revised="Your domain and accounts stay in your name."
+              />
+            </FooterCopy>
           </p>
         </div>
       </div>
+      {localViewer25 && !process.env.CI && !process.env.NETLIFY && <CopyPicker />}
     </footer>
   );
 }

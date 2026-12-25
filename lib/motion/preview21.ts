@@ -1,4 +1,5 @@
-export const localViewer24 = process.env.NEXT_PUBLIC_PROTO_PREVIEW === "24";
+export const localViewer25 = process.env.NEXT_PUBLIC_PROTO_PREVIEW === "25";
+export const localViewer24 = localViewer25 || process.env.NEXT_PUBLIC_PROTO_PREVIEW === "24";
 export const localViewer23 = localViewer24 || process.env.NEXT_PUBLIC_PROTO_PREVIEW === "23";
 export const localViewer22 = localViewer23 || process.env.NEXT_PUBLIC_PROTO_PREVIEW === "22";
 
