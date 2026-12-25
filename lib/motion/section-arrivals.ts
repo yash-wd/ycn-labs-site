@@ -1,3 +1,5 @@
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
 // Each row has its own viewport boundary. A jump or a tall screen can
 // cross more than one boundary at once, so serialize the starts too.
 export function sectionArrivals(section: HTMLElement, desktop: boolean, signal: AbortSignal) {
@@ -13,6 +15,10 @@ export function sectionArrivals(section: HTMLElement, desktop: boolean, signal: 
     animation.onfinish = () => playing.delete(el);
   }
 
+  const depth = section.dataset.review === "22";
+  const held = depth && desktop;
+  // Even when one jump crosses all three points, settle within a second.
+  const gap = depth ? 120 : 285;
   let next = 0;
   let through = -1;
   let last = -Infinity;
@@ -20,7 +26,7 @@ export function sectionArrivals(section: HTMLElement, desktop: boolean, signal: 
   function arrive() {
     timer = 0;
     if (next > through) return;
-    const delay = last + 285 - performance.now();
+    const delay = last + gap - performance.now();
     if (delay > 0) {
       timer = window.setTimeout(arrive, Math.ceil(delay));
       return;
@@ -30,25 +36,48 @@ export function sectionArrivals(section: HTMLElement, desktop: boolean, signal: 
     cards[next - 2]?.removeAttribute("data-lit-note");
     card.removeAttribute("data-waiting");
     card.setAttribute("data-lit-note", "");
-    play(card, [
+    play(card, depth ? [
+      { opacity: 0, transform: "perspective(850px) translateY(40px) rotateX(-7deg) scale(.92)" },
+      { opacity: 1, transform: "perspective(850px) translateY(0) rotateX(0deg) scale(1)" },
+    ] : [
       { transform: "translateY(32px) scale(.96)", clipPath: "inset(0 0 100% 0 round 12px)" },
       { transform: "translateY(0) scale(1)", clipPath: "inset(0 0 0 0 round 12px)" },
     ], { duration: 650, easing: "cubic-bezier(.2,.7,.22,1)" });
-    if (next <= through) timer = window.setTimeout(arrive, 285);
+    if (next <= through) timer = window.setTimeout(arrive, gap);
   }
-  const rows = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting && entry.boundingClientRect.bottom > 0) continue;
-      rows.unobserve(entry.target);
-      through = Math.max(through, cards.indexOf(entry.target as HTMLElement));
-    }
+  function revealThrough(index: number) {
+    through = Math.max(through, index);
     if (!timer) arrive();
-  }, { rootMargin: desktop ? "0px 0px -32px" : "0px" });
+  }
 
   // Do not cover already visible text if hydration happens after scrolling.
   for (const card of cards) {
     if (card.getBoundingClientRect().top >= innerHeight) card.setAttribute("data-waiting", "");
-    rows.observe(card);
+  }
+  let rows: IntersectionObserver | undefined;
+  if (held) {
+    // Pin only the introduction and cards. FAQ expansion must remain in flow.
+    const stage = group.parentElement!.parentElement!;
+    const advance = (trigger: ScrollTrigger) => {
+      if (trigger.progress > 0) revealThrough(Math.min(2, Math.floor(trigger.progress * 3)));
+    };
+    ScrollTrigger.create({
+      id: "founder-review", trigger: stage, pin: true,
+      // On short screens keep the cards in view even if the heading is above them.
+      start: () => "top " + Math.min((innerHeight - stage.offsetHeight) / 2 + 24,
+        innerHeight - stage.offsetHeight - 12) + "px",
+      end: () => "+=" + Math.round(innerHeight * .85),
+      onUpdate: advance, onRefresh: advance,
+    });
+  } else {
+    rows = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting && entry.boundingClientRect.bottom > 0) continue;
+        rows?.unobserve(entry.target);
+        revealThrough(cards.indexOf(entry.target as HTMLElement));
+      }
+    }, { rootMargin: desktop ? "0px 0px -32px" : "0px" });
+    for (const card of cards) rows.observe(card);
   }
   const questionsInView = new IntersectionObserver(entries => {
     if (!entries.some(e => e.isIntersecting)) return;
@@ -68,7 +97,7 @@ export function sectionArrivals(section: HTMLElement, desktop: boolean, signal: 
     while (next <= focused) {
       cards[next - 1]?.removeAttribute("data-lit-note");
       const card = cards[next++];
-      rows.unobserve(card);
+      rows?.unobserve(card);
       card.removeAttribute("data-waiting");
       card.setAttribute("data-lit-note", "");
     }
@@ -79,7 +108,7 @@ export function sectionArrivals(section: HTMLElement, desktop: boolean, signal: 
     if (item) playing.get(item)?.finish();
   }, { signal });
   signal.addEventListener("abort", () => {
-    rows.disconnect();
+    rows?.disconnect();
     questionsInView.disconnect();
     clearTimeout(timer);
     playing.forEach(animation => animation.cancel());

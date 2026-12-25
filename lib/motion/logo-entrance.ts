@@ -1,7 +1,7 @@
 // Inlined in the server head, before hydration. Keep this function self-contained.
 // Animate the real mark, so there is no clone to hand off or hide on interruption.
-function previewLogo() {
-  if (location.pathname !== "/" || new URLSearchParams(location.search).get("hero") !== "4") return;
+function previewLogo(localViewer: boolean) {
+  if (location.pathname !== "/" || (!localViewer && new URLSearchParams(location.search).get("hero") !== "4")) return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   if (reduced.matches || (document.referrer && new URL(document.referrer).origin === location.origin)
     || performance.getEntriesByType("navigation").some(n => (n as PerformanceNavigationTiming).type === "back_forward")
@@ -90,4 +90,4 @@ function previewLogo() {
   requestAnimationFrame(begin);
 }
 
-export const logoEntrance = ";(" + previewLogo.toString() + ")();";
+export const logoEntrance = ";(" + previewLogo.toString() + ")(" + (process.env.NEXT_PUBLIC_PROTO_PREVIEW === "22") + ");";

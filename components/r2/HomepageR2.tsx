@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { introduction, useFounderPreview } from "./FounderPreview";
 import Link from "next/link";
 import { usePageMotion } from "@/lib/motion/use-page-motion";
 import { isCinematicEnabled } from "@/lib/motion/config";
@@ -477,6 +478,9 @@ export function RealisticAutomationDemo({ initialStep = 1 }: RealisticAutomation
 /* MAIN HOMEPAGE R2 COMPONENT                                                 */
 /* -------------------------------------------------------------------------- */
 export function HomepageR2() {
+  const review = useFounderPreview();
+  // Only the review pin needs a box around the heading and both columns.
+  const Stage = review ? "div" : React.Fragment;
   const motionRef = useRef<HTMLDivElement>(null);
   // M4 fix: Home hero G1/G2 use CSS-only first-paint keyframes; GSAP handles sections/cards only.
   usePageMotion(motionRef, { deferHero: true, cinematic: isCinematicEnabled() });
@@ -650,76 +654,78 @@ export function HomepageR2() {
       <section
         className="ycnr-section ycnr-trust-section"
         id="why-ycn"
+        data-review={review ? "22" : undefined}
         aria-labelledby="ycnr-trust-heading"
         data-motion-section
       >
         <div className="ycnr-container">
-          <div className="ycnr-split-head">
-            <div>
-              <p className="ycnr-kicker">Accountability</p>
-              <h2 className="ycnr-h2" id="ycnr-trust-heading">
-                Founder-led.
-                <br />
-                Fully accountable.
-              </h2>
-            </div>
-            <p className="ycnr-section-lead">
-              The founder leads every project. When a project needs more hands,
-              we will bring in specialists, and you will be told who is doing
-              what before work starts.
-            </p>
-          </div>
-          <div className="ycnr-trust-layout">
-            <div className="ycnr-trust-feature">
-              <span className="ycnr-trust-overline">Who you work with</span>
-              <div className="ycnr-trust-glyph" aria-hidden="true">
-                YCN
+          <Stage>
+            <div className="ycnr-split-head">
+              <div>
+                <p className="ycnr-kicker">Accountability</p>
+                <h2 className="ycnr-h2" id="ycnr-trust-heading">
+                  Founder-led.
+                  <br />
+                  Fully accountable.
+                </h2>
               </div>
-              <h3>Talk directly with the person building your project.</h3>
-              <p>
-                Understand the proposal, see what is being made, and know the next
-                step.
+              <p className="ycnr-section-lead">
+                {review ? introduction : "The founder leads every project. When a project needs more hands, we will bring in specialists, and you will be told who is doing what before work starts."}
               </p>
-              <Link href="/about" className="ycn-v3-link">
-                Meet the founder{" "}
-                <ArrowUpRight
-                  size={14}
-                  strokeWidth={2}
-                  style={{ display: "inline", verticalAlign: "middle" }}
-                  aria-hidden="true"
-                />
-              </Link>
             </div>
-            <div className="ycnr-trust-notes">
-              <div tabIndex={0}>
-                <span>01</span>
-                <div>
-                  <h3>Agree on the scope.</h3>
-                  <p>Know what is included before development begins.</p>
+            <div className="ycnr-trust-layout">
+              <div className="ycnr-trust-feature">
+                <span className="ycnr-trust-overline">Who you work with</span>
+                <div className="ycnr-trust-glyph" aria-hidden="true">
+                  YCN
                 </div>
+                <h3>{review ? "Your contact is the founder, start to finish." : "Talk directly with the person building your project."}</h3>
+                <p>
+                  {review
+                    ? "Questions, changes and decisions go to one person. He answers for the work, whoever helps build it."
+                    : "Understand the proposal, see what is being made, and know the next step."}
+                </p>
+                <Link href="/about" className="ycn-v3-link">
+                  Meet the founder{" "}
+                  <ArrowUpRight
+                    size={14}
+                    strokeWidth={2}
+                    style={{ display: "inline", verticalAlign: "middle" }}
+                    aria-hidden="true"
+                  />
+                </Link>
               </div>
-              <div tabIndex={0}>
-                <span>02</span>
-                <div>
-                  <h3>Review the work.</h3>
-                  <p>
-                    See progress and ask questions without needing technical
-                    language.
-                  </p>
+              <div className="ycnr-trust-notes">
+                <div tabIndex={0}>
+                  <span>01</span>
+                  <div>
+                    <h3>Agree on the scope.</h3>
+                    <p>Know what is included before development begins.</p>
+                  </div>
                 </div>
-              </div>
-              <div tabIndex={0}>
-                <span>03</span>
-                <div>
-                  <h3>See honest examples.</h3>
-                  <p>
-                    Concepts are labelled as concepts—not passed off as client
-                    results.
-                  </p>
+                <div tabIndex={0}>
+                  <span>02</span>
+                  <div>
+                    <h3>Review the work.</h3>
+                    <p>
+                      See progress and ask questions without needing technical
+                      language.
+                    </p>
+                  </div>
+                </div>
+                <div tabIndex={0}>
+                  <span>03</span>
+                  <div>
+                    <h3>See honest examples.</h3>
+                    <p>
+                      Concepts are labelled as concepts—not passed off as client
+                      results.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          </Stage>
 
           <div className="ycnr-faq-mini">
             <h3>Before we talk</h3>

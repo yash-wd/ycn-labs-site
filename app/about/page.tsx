@@ -1,3 +1,4 @@
+import { StudioStructure } from "@/components/r2/FounderPreview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -78,12 +79,7 @@ export default function AboutPage() {
             <h2 style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "1.4rem", margin: "4px 0 12px" }}>
               Founder-led studio
             </h2>
-            <p style={{ marginBottom: "14px" }}>
-              YCN Labs is a founder-led studio. The founder leads every project. When a project needs more hands, we will bring in specialists, and you will be told who is doing what before work starts.
-            </p>
-            <p>
-              You communicate directly with the person responsible for the delivery. There are no account managers in the middle and no unexpected subcontractors.
-            </p>
+            <StudioStructure />
             <p style={{ marginTop: "14px", fontSize: "0.88rem", color: "var(--text-secondary)" }}>
               We care about clarity on the surface and engineering discipline underneath. We do not present concepts as client work or future capabilities as services already proven.
             </p>

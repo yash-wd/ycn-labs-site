@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { preview21 } from "@/lib/motion/preview21";
+import { preview21, preview22 } from "@/lib/motion/preview21";
 import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
@@ -58,7 +58,9 @@ export function YcnThemeToggle({ className = "", size = "md" }: YcnThemeTogglePr
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
       root.style.setProperty("--theme-origin", `${x}px ${y}px`);
       root.style.setProperty("--theme-radius", `${radius}px`);
+      const slow = preview22();
       root.dataset.themeTransition = "spread";
+      if (slow) root.style.setProperty("--theme-spread-time", "920ms");
       let deadline: number | undefined;
       const transition = document.startViewTransition(() => {
         change();
@@ -67,13 +69,14 @@ export function YcnThemeToggle({ className = "", size = "md" }: YcnThemeTogglePr
         deadline = window.setTimeout(() => {
           transition.skipTransition();
           clear();
-        }, 600);
+        }, slow ? 990 : 600);
       });
       const clear = () => {
         window.clearTimeout(deadline);
         if (active.current !== transition) return;
         active.current = null;
         delete root.dataset.themeTransition;
+        root.style.removeProperty("--theme-spread-time");
         root.style.removeProperty("--theme-origin");
         root.style.removeProperty("--theme-radius");
       };

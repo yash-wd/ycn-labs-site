@@ -1649,7 +1649,7 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
   html[data-theme-transition="spread"]::view-transition-old(root) { z-index: 1; }
   html[data-theme-transition="spread"]::view-transition-new(root) {
     z-index: 2;
-    animation: theme-spread 520ms cubic-bezier(.32,0,.24,1) both;
+    animation: theme-spread var(--theme-spread-time, 520ms) cubic-bezier(.32,0,.24,1) both;
   }
   @keyframes theme-spread {
     from { clip-path: circle(0 at var(--theme-origin)); }
@@ -1676,4 +1676,81 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
   #why-ycn[data-sequence] .ycnr-faq-mini details[open]:not([data-closing]) summary::after {
     color: var(--r-link);
   }
+}
+
+/* REV22 review surfaces. Static HTML and reduced motion need no pin or mask. */
+#why-ycn[data-review="22"] {
+  --glass-face: var(--r-surface);
+  --glass-glow: color-mix(in srgb, var(--r-link) 17%, transparent);
+  --glass-rim: inset 0 1px 0 color-mix(in srgb, white 16%, transparent),
+    inset 0 0 0 1px var(--r-line);
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes {
+  border: none;
+  gap: 12px;
+}
+/* Keep the lift on hover and focus, but reserve the glow for the newest card. */
+#why-ycn[data-review="22"] .ycnr-trust-notes > div,
+#why-ycn[data-review="22"] .ycnr-trust-notes > div:is(:hover, :focus-visible) {
+  display: grid;
+  grid-template-columns: 1.45em minmax(0, 1fr);
+  font-size: clamp(24px, 2.7vw, 38px);
+  gap: clamp(10px, 1.4vw, 22px);
+  padding: 20px clamp(15px, 2vw, 28px);
+  align-items: center;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--r-link) 5%, transparent), transparent 55%),
+    var(--glass-face);
+  box-shadow: var(--glass-rim), 0 8px 22px -16px rgb(0 12 34 / 32%);
+}
+@supports (backdrop-filter: blur(1px)) {
+  #why-ycn[data-review="22"] .ycnr-trust-notes > div {
+    --glass-face: color-mix(in srgb, var(--r-surface) 78%, transparent);
+    backdrop-filter: blur(14px) saturate(120%);
+  }
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes > div > span {
+  font: 600 1em/1 var(--font-space-grotesk), sans-serif;
+  letter-spacing: -.05em;
+  color: var(--r-secondary);
+  font-variant-numeric: tabular-nums;
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes > div[data-lit-note] {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--r-link) 10%, transparent), transparent 65%),
+    var(--glass-face);
+  box-shadow: var(--glass-rim), 0 8px 30px -6px var(--glass-glow);
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes > div[data-lit-note] > span {
+  color: var(--r-link);
+}
+#why-ycn[data-review="22"] .ycnr-faq-mini > div {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+#why-ycn[data-review="22"] .ycnr-faq-mini details {
+  border: none;
+  border-radius: 14px;
+  padding: 10px clamp(16px, 2vw, 24px);
+  background: var(--r-surface);
+  box-shadow: inset 0 0 0 1px var(--r-line);
+}
+#why-ycn[data-review="22"] .ycnr-faq-mini details[open]:not([data-closing]) {
+  border-radius: 14px;
+  box-shadow: 0 7px 24px -5px var(--glass-glow);
+  /* Keep both 12px gutters exact while lifting the surface with shadow. */
+  translate: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #why-ycn[data-review="22"] .ycnr-faq-mini details {
+    transition: opacity 180ms ease, box-shadow 300ms ease;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  #why-ycn[data-review="22"] .ycnr-faq-mini > div:has(details:is(:hover, :focus-within))
+    details:not(:hover, :focus-within) { opacity: .9; }
+}
+@media (max-width: 600px) {
+  #why-ycn[data-review="22"] .ycnr-faq-mini { padding-inline-start: 6px; }
 }
