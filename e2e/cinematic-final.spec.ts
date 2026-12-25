@@ -1,0 +1,565 @@
+import { createHash } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { isCinematicEnabled } from "../lib/motion/config";
+
+const url = "/";
+const faq = ".ycnr-faq-mini";
+const section = "#why-ycn";
+const stack = ".ycnr-trust-notes";
+const copyright = "body > footer [data-sheen]";
+
+async function visit(page: Page, width: number, theme: string) {
+  await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
+  await page.addInitScript(t => localStorage.setItem("theme", t), theme);
+  await page.goto(url);
+  await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+  await expect(page.locator(section)).toHaveAttribute("data-sequence", "");
+  await page.mouse.wheel(0, 1);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+}
+
+if (isCinematicEnabled()) {
+  for (const width of [320, 393, 1440]) {
+    for (const theme of [width === 393 ? "light" : "dark"]) {
+      test(`${theme} ${width} FAQ gaps, contrast, keyboard and rest`, async ({ page }) => {
+        await visit(page, width, theme);
+        if (width < 400) {
+          const gap = await page.evaluate(() => {
+            const head = document.querySelector(".thread-head")!;
+            const edge = +head.getAttribute("r")! + 4;
+            const rects: number[] = [];
+            for (const section of document.querySelectorAll(".ycnr > section")) {
+              const tree = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+              while (tree.nextNode()) {
+                const node = tree.currentNode;
+                if (!node.textContent?.trim() || node.parentElement!.closest("[hidden], .sr-only, [aria-hidden=true]")) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const r of range.getClientRects()) {
+                  if (r.height > 6 && r.width > 3 && r.left >= 0) rects.push(r.left - edge);
+                }
+              }
+            }
+            return Math.min(...rects);
+          });
+          expect(gap).toBeGreaterThanOrEqual(8);
+        }
+        const items = page.locator(faq + " details");
+        const summary = items.first().locator("summary");
+        // Finish the approach before measuring gaps. Native focus from the
+        // top can scroll for longer than the FAQ entrance itself.
+        await summary.evaluate(n => n.scrollIntoView({ block: "center", behavior: "instant" }));
+        await page.keyboard.press("Tab");
+        await summary.focus();
+        await expect(items.first()).toHaveCSS("outline-style", "solid");
+        await page.waitForTimeout(800);
+        const geometry = async () => items.evaluateAll(rows => {
+          const dot = document.querySelector(".thread-head")!.getBoundingClientRect();
+          const boxes = rows.map(row => row.getBoundingClientRect());
+          return {
+            gaps: boxes.slice(1).map((b, i) => b.top - boxes[i].bottom),
+            space: Math.min(...rows.map(row => row.querySelector("summary")!.getBoundingClientRect().left - dot.right)),
+          };
+        });
+        for (const open of [false, true]) {
+          if (open) {
+            await page.keyboard.press("Enter");
+            await expect(items.first()).toHaveJSProperty("open", true);
+            await page.waitForTimeout(380);
+          }
+          const { gaps, space } = await geometry();
+          for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(open ? 10 : 12);
+          if (width < 400) expect(space).toBeGreaterThanOrEqual(8);
+        }
+        const contrast = await items.nth(1).evaluate(el => {
+          const rgb = (s: string) => s.match(/[0-9.]+/g)!.slice(0, 3).map(Number);
+          const luminance = (v: number[]) => v.reduce((sum, n, i) => {
+            const c = n / 255;
+            return sum + [.2126, .7152, .0722][i] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+          }, 0);
+          const css = getComputedStyle(el);
+          const opacity = Number(css.opacity);
+          const bg = rgb(css.backgroundColor);
+          const floor = Math.min(...["summary", "p"].map(selector => {
+            const fg = rgb(getComputedStyle(el.querySelector(selector)!).color);
+            const a = luminance(fg.map((c, i) => c * opacity + bg[i] * (1 - opacity)));
+            const b = luminance(bg);
+            return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+          }));
+          return { floor, opacity, fine: matchMedia("(hover:hover) and (pointer:fine)").matches };
+        });
+        expect(contrast.floor).toBeGreaterThanOrEqual(4.5);
+        expect(contrast.opacity).toBe(contrast.fine ? .75 : 1);
+        await page.keyboard.press("Space");
+        await expect(items.first()).toHaveJSProperty("open", false);
+        await expect(summary).toBeFocused();
+      });
+
+      test(`${theme} ${width} showroom frame continuity`, async ({ page }) => {
+        await visit(page, width, theme);
+        const samples = await page.locator("[data-cinematic-stage]").evaluate(async stage => {
+          const go = (top: number) => scrollTo({ top, behavior: "instant" });
+          go(scrollY + stage.getBoundingClientRect().top - innerHeight * .68);
+          await new Promise(resolve => setTimeout(resolve, 530));
+          const results = [];
+          for (const mode of ["website", "webapp", "automation"]) {
+            const panel = document.getElementById("panel-" + mode)!;
+            document.getElementById("tab-" + mode)!.click();
+            await new Promise(requestAnimationFrame);
+            if (panel.hidden) throw Error("Missing active panel " + mode);
+            const read = () => {
+              const m = new DOMMatrix(getComputedStyle(panel).transform);
+              const r = panel.getBoundingClientRect(), base = stage.getBoundingClientRect();
+              // Remove page translation. A 40px input changes scrollY by 40px
+              // even when the example itself has not moved within its frame.
+              return [m.a * panel.offsetWidth, -m.f, r.width, r.height, base.top - r.top, base.left - r.left];
+            };
+            for (const dir of [1, -1]) {
+              const initial = read();
+              let previous = initial;
+              let worst = 0, reversal = 0;
+              for (let step = 0; step < 26; step++) {
+                go(scrollY + dir);
+                let quiet = 0;
+                for (let frame = 0; frame < 50 && quiet < (step === 25 ? 5 : 1); frame++) {
+                  await new Promise(requestAnimationFrame);
+                  const current = read();
+                  const delta = current.map((value, i) => (value - previous[i]) * dir);
+                  worst = Math.max(worst, ...delta.map(Math.abs));
+                  reversal = Math.min(reversal, ...delta);
+                  quiet = delta.every(d => Math.abs(d) < .001) ? quiet + 1 : 0;
+                  previous = current;
+                }
+              }
+              results.push({ mode, dir, worst, reversal, travel: dir * (previous[0] - initial[0]) });
+            }
+          }
+          return results;
+        });
+        await test.info().attach("frame samples", { body: JSON.stringify(samples) });
+        for (const result of samples) {
+          expect(result.travel).toBeGreaterThan(1);
+          expect(result.reversal).toBeGreaterThanOrEqual(-.001);
+          expect(result.worst).toBeLessThanOrEqual(1);
+        }
+      });
+
+      if (width === 393) continue;
+      test(`${theme} ${width} repeat founder three cycles`, async ({ page }) => {
+        await visit(page, width, theme);
+        const data = await page.locator(stack).evaluate(async notes => {
+          const rows = Array.from(notes.children);
+          const stage = notes.parentElement!.parentElement!;
+          const spacer = stage.closest(".pin-spacer-founder");
+          const pin = stage.getBoundingClientRect().top + scrollY - Math.min(
+            (innerHeight - stage.offsetHeight) / 2 + 24, innerHeight - stage.offsetHeight - 12);
+          const stops = spacer
+            ? [-.08, .16, .5, .83, 1.1].map(v => pin + v * (spacer.clientHeight - stage.offsetHeight))
+            : [...rows.map(row => scrollY + row.getBoundingClientRect().top - innerHeight - 24),
+              scrollY + rows[2].getBoundingClientRect().top - innerHeight + 40,
+              scrollY + notes.getBoundingClientRect().bottom + 8];
+          let peak = 0;
+          const states: string[] = [];
+          const visit = async (index: number, jump = false) => {
+            scrollTo({ top: stops[index], behavior: "instant" });
+            await new Promise(requestAnimationFrame);
+            const end = performance.now() + (jump ? 120 : 840);
+            do {
+              await new Promise(requestAnimationFrame);
+              peak = Math.max(peak, rows.filter(r => +getComputedStyle(r, "::before").opacity > 0).length);
+            } while (performance.now() < end);
+            states.push(rows.map(el => {
+              const c = getComputedStyle(el);
+              if (c.opacity !== "1" || c.transform !== "none") return "?";
+              if (c.clipPath !== "none") return "-";
+              return el.hasAttribute("data-lit-note") ? "*" : "+";
+            }).join(""));
+          };
+          await visit(0, true);
+          for (let cycle = 0; cycle < 3; cycle++) {
+            for (const i of [1, 2, 3, 4, 3, 2, 1, 0]) await visit(i);
+          }
+          await visit(4, true);
+          await visit(0, true);
+          return { states, peak, held: !!spacer };
+        });
+        expect(data.held).toBe(width >= 1024);
+        expect(data.peak).toBe(1);
+        const cycle = ["*--", "+*-", "++*", "++*", "++*", "+*-", "*--", "---"];
+        expect(data.states).toEqual(["---", ...cycle, ...cycle, ...cycle, "++*", "---"]);
+        const last = page.locator(stack + " > div").last();
+        await last.focus();
+        await expect(last).toHaveCSS("clip-path", "none");
+        await page.keyboard.press("Tab");
+        await expect(page.locator(".ycnr-faq-mini summary").first()).toBeFocused();
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(page.locator(".pin-spacer-founder")).toHaveCount(0);
+        await expect(page.locator(stack + " [data-waiting]")).toHaveCount(0);
+      });
+
+    }
+  }
+
+  test(`N3 jump settles in-view content within 450 ms`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(url);
+    await expect(page.locator(section)).toHaveAttribute("data-sequence", "");
+    await page.mouse.move(1, 1);
+    const ms = await page.evaluate(async () => {
+      const start = performance.now();
+      document.querySelector("#what-we-build")!.scrollIntoView({ behavior: "instant" });
+      const nodes = document.querySelectorAll("#ycnr-build-heading > div > div, .ycnr-offer");
+      if (nodes.length < 7) throw new Error("Missing cards or heading");
+      while (performance.now() - start < 900) {
+        await new Promise(requestAnimationFrame);
+        const visible = [...nodes].filter(node => node.getBoundingClientRect().top < innerHeight);
+        if (visible.length && visible.every(node => {
+          const css = getComputedStyle(node);
+          return +css.opacity >= .99 && Math.abs(new DOMMatrix(css.transform).m42) < 1;
+        })) break;
+      }
+      return performance.now() - start;
+    });
+    await test.info().attach("N3 jump", { body: JSON.stringify(ms) });
+    expect(ms).toBeLessThanOrEqual(450);
+  });
+
+  test("theme spread, return, interruption and reduced motion", async ({ page }, info) => {
+    await visit(page, 1440, "dark");
+    const root = page.locator("html");
+    for (const theme of ["light", "dark"]) {
+      const transition = await page.locator("#navbar-theme-toggle").evaluate(button => {
+        (button as HTMLButtonElement).click();
+        const html = document.documentElement;
+        return { supported: "startViewTransition" in document,
+          effect: html.dataset.themeTransition, time: html.style.getPropertyValue("--theme-spread-time") };
+      });
+      if (transition.supported) {
+        expect(transition.effect).toBe("spread");
+        expect(transition.time).toBe("920ms");
+        await expect(root).not.toHaveAttribute("data-theme-transition", "spread");
+      }
+      await expect(root).toHaveClass(new RegExp(theme));
+    }
+    await expect(page.locator(copyright)).toHaveCount(1);
+    await page.locator(copyright).evaluate(el => el.parentElement!.click());
+    await expect(page.locator(copyright).locator("..")).toHaveAttribute("data-lit", "");
+    const arrow = page.locator(".site-top");
+    // The phone control hides over the footer. Exercise the handler from
+    // the exact bottom without changing its visibility or collision rules.
+    const elapsed = await arrow.evaluate(async control => {
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      const frame = () => new Promise(requestAnimationFrame);
+      await frame();
+      await frame();
+      const start = performance.now();
+      (control as HTMLButtonElement).click();
+      while (scrollY > 0 && performance.now() - start < 2000) await frame();
+      return performance.now() - start;
+    });
+    await info.attach("return ms", { body: JSON.stringify(elapsed) });
+    expect(elapsed).toBeGreaterThanOrEqual(1500);
+    expect(elapsed).toBeLessThanOrEqual(1800);
+    await expect(page.locator("main")).toBeFocused();
+    await expect(page.locator("#navbar-root")).not.toHaveAttribute("data-scroll-away", "");
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    for (const input of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      const change = await arrow.evaluate(async (el, type) => {
+        scrollTo({ top: 1800, behavior: "instant" });
+        (el as HTMLButtonElement).click();
+        await new Promise(resolve => setTimeout(resolve, 210));
+        window.dispatchEvent(new Event(type));
+        const interrupted = scrollY;
+        await new Promise(resolve => setTimeout(resolve, 140));
+        return [interrupted, scrollY];
+      }, input);
+      expect(change[0]).toBeGreaterThan(0);
+      expect(change[0]).toBeLessThan(1800);
+      expect(change[1]).toBe(change[0]);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator(".pin-spacer-founder")).toHaveCount(0);
+    await expect(page.locator(section)).not.toHaveAttribute("data-sequence", "");
+    expect(await arrow.evaluate(el => {
+      scrollTo({ top: 1600, behavior: "instant" });
+      (el as HTMLButtonElement).click();
+      return scrollY;
+    })).toBe(0);
+  });
+}
+
+// Observe the entire entrance window, including states before hydration.
+async function observe(page: Page, resize = false) {
+  await page.addInitScript(resize => {
+    const root = document.documentElement;
+    const record = { start: 0, end: 0, cls: 0 };
+    Object.assign(window, { record });
+    new MutationObserver(() => {
+      if (document.documentElement.hasAttribute("data-logo-flight")) record.start = performance.now();
+      else record.end = performance.now();
+    }).observe(root || document, { attributes: true, subtree: true, attributeFilter: ["data-logo-flight"] });
+    if (resize) setTimeout(() => dispatchEvent(new Event("resize")), 100);
+    if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) record.cls += (entry as PerformanceEntry & { value: number }).value;
+      }).observe({ type: "layout-shift", buffered: true });
+    }
+  }, resize);
+}
+
+async function timing(page: Page) {
+  return page.evaluate(() => {
+    const { start, end, cls } = (window as Window & typeof globalThis & {
+      record: {start: number; end: number; cls: number}
+    }).record;
+    const paint = performance.getEntriesByType("paint")[0]?.startTime;
+    return { start, end, paint, cls };
+  });
+}
+
+for (const resize of [false, true]) {
+  test("external mobile entrance, resize at 100ms = " + resize, async ({ browser, browserName }) => {
+    const page = await browser.newPage({
+      viewport: { width: 393, height: 852 }, deviceScaleFactor: 2,
+      isMobile: browserName !== "firefox", hasTouch: true,
+    });
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await observe(page, resize);
+    await page.goto("/");
+    await page.waitForTimeout(2700);
+    const result = await timing(page);
+    await test.info().attach("entrance ms", { body: JSON.stringify(result) });
+    expect(errors).toEqual([]);
+    expect(result.cls).toBe(0);
+    if (isCinematicEnabled()) {
+      expect(result.start).toBeGreaterThan(0);
+      expect(result.start - result.paint).toBeLessThanOrEqual(400);
+      expect(result.end - result.start).toBeGreaterThanOrEqual(2000);
+      expect(result.end - result.paint).toBeLessThanOrEqual(2500);
+      const theme = await page.locator("html").evaluate(el => el.classList.contains("dark") ? "dark" : "light");
+      await expect(page.locator('link[rel=preload][as=image][href*="logo-' + theme + '-transparent-448"]')).toHaveCount(1);
+    } else expect(result.start).toBe(0);
+    await page.close();
+  });
+}
+
+test("no internal, history or reduced-motion flight", async ({ page, browser }) => {
+  await observe(page);
+  await page.goto("/about");
+  await page.locator("#navbar-logo-slot a").click();
+  await page.waitForURL("/");
+  const quiet = async () => {
+    await page.waitForTimeout(2600);
+    expect((await timing(page)).start).toBe(0);
+  };
+  await quiet();
+  await page.goto("/work");
+  await page.goBack();
+  await quiet();
+  await page.goBack();
+  await page.goForward();
+  await quiet();
+  const reduced = await browser.newPage({ reducedMotion: "reduce" });
+  await observe(reduced);
+  await reduced.goto("/");
+  await reduced.waitForTimeout(2600);
+  expect((await timing(reduced)).start).toBe(0);
+  await reduced.close();
+});
+
+test("no script, no entrance or hidden copy", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await page.goto("/");
+  // With page scripts disabled, schedule samples in the runner.
+  const until = Date.now() + 2600;
+  do {
+    expect(await page.evaluate(() => {
+      const logo = document.getElementById("navbar-logo-image")!;
+      return !document.documentElement.hasAttribute("data-logo-flight") &&
+        logo.getBoundingClientRect().width <= 100 && getComputedStyle(logo).opacity === "1";
+    })).toBe(true);
+    await page.waitForTimeout(12);
+  } while (Date.now() < until);
+  await expect(page.getByText("We speak business, not code.")).toBeVisible();
+  await expect(page.locator(".ycnr-trust-notes > div")).toHaveCount(3);
+  await page.close();
+});
+
+test("calm routes preserve #73 main markup except primary button classes", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  const hashes = {
+    contact: process.env.NEXT_PUBLIC_SITE_ENV === "production"
+      ? "864e151395844bc09b26dec6d4f1c417a0ebc25a5d93a6bfecc2ee1876156e77"
+      : "92d2336cf842f7f90f9236443990ea212374d36dae68427b7cf5e47e1ef626f9",
+    start: "5dc62dcc88e361100bc7382b26e760f6c1d81f35529447208380c22010821788",
+    privacy: "c44abee384216dbd5ac925c253c3cf34401c5185b5412810b17d875dea7c866c",
+    terms: "384166b3dd8b476842f327d3d24b20a8e4d66871d37b43d3e230ff75e88356f3",
+  };
+  for (const [path, hash] of Object.entries(hashes)) {
+    await page.goto("/" + path);
+    const html = (await page.locator("main").innerHTML()).replaceAll('class="ycn-form-primary ', 'class="');
+    expect(createHash("sha256").update(html).digest("hex"), path).toBe(hash);
+    if (path === "start") await expect(page.locator('main a[href="/contact"]').first()).toBeVisible();
+  }
+  await page.close();
+});
+
+test("navigation, project destinations, quiet routes and dark primaries", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  for (const path of ["/", "/about", "/what-we-solve", "/how-we-work", "/engineering", "/work",
+    "/work/ycn-labs-website", "/work/service-business-website", "/work/request-workspace", "/work/quotation-builder",
+    "/blog", "/blog/before-you-rebuild-your-business-website", "/credits", "/missing", "/privacy", "/terms", "/contact", "/start"]) {
+    await page.goto(path);
+    const footer = page.locator("body > footer");
+    await expect(footer.locator("ul").first().locator("a")).toHaveText([
+      "Work", "What We Solve", "How We Work", "About", "Engineering", "Start a Project",
+    ]);
+    await expect(footer.getByText("Have a problem to solve? Let's talk.")).toHaveAttribute("href", "/start");
+    const links = await page.locator("a").filter({ hasText: /start a project/i }).evaluateAll(nodes => nodes.map(a => a.getAttribute("href")));
+    expect(links.length, path).toBeGreaterThanOrEqual(2);
+    expect(new Set(links), path).toEqual(new Set(["/start"]));
+    expect(await footer.locator("a").evaluateAll(nodes => Math.min(...nodes.map(n => n.getBoundingClientRect().height))), path).toBeGreaterThanOrEqual(44);
+    const calm = ["/contact", "/start", "/privacy", "/terms"].includes(path);
+    if (calm || !isCinematicEnabled()) await expect(page.locator("#navbar-root")).toHaveAttribute("data-still", "");
+    if (path === "/contact" || path === "/start") {
+      const button = page.locator("main .ycn-form-primary").first();
+      await expect(button).toHaveCSS("min-height", "48px");
+      await expect(button).toHaveCSS("border-radius", "10px");
+      await expect(button).toHaveCSS("transition-duration", "0s");
+    }
+    for (const button of await page.locator('#navbar-cta-button, main .ycn-form-primary, main a[href="/start"]:is(.ycn-v2-cta,[class*=primaryAction],[class*=ctaButton])').all()) {
+      await expect(button).toHaveCSS("background-color", "rgb(2, 193, 247)");
+      await expect(button).toHaveCSS("color", "rgb(7, 16, 24)");
+    }
+    if (calm) {
+      await page.locator("#navbar-theme-toggle").click();
+      await expect(page.locator("html")).toHaveClass(/light/);
+      await expect(page.locator("html")).not.toHaveAttribute("data-theme-transition", "spread");
+    }
+  }
+});
+
+test("both menus, reopening, backing and phone diagram", async ({ page }) => {
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/work/ycn-labs-website");
+    const menu = page.locator("#navbar-menu-capsule-button");
+    await menu.click();
+    const controls = page.locator(width === 375 ? '#mobile-nav-sheet a[href="/engineering"]' : "#desktop-nav-expanded a, #navbar-close-button");
+    await expect(controls.first()).toBeVisible();
+    await expect.poll(() => controls.evaluateAll(nodes => Math.min(...nodes.map(el => el.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
+    if (width === 375) {
+      await expect(page.locator("#mobile-menu-cta-button")).toHaveAttribute("href", "/start");
+      await page.keyboard.press("Escape");
+      const chain = page.locator('[class*="diagramChain"]').first();
+      await expect(chain).toHaveCSS("flex-direction", "column");
+      await expect(chain.locator("svg")).toHaveCount(3);
+      expect(await chain.evaluate(el => [...el.children].map(n => n.tagName.toLowerCase()).join(" "))).toBe("span svg span svg span svg span");
+      expect(await chain.locator("svg").first().evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b)).toBe(1);
+    } else {
+      await page.locator("#navbar-close-button").click();
+      await menu.evaluate(node => (node as HTMLElement).click());
+      await page.waitForTimeout(900);
+      await expect(controls.first()).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    await page.evaluate(() => scrollTo({ top: 500, behavior: "instant" }));
+    await expect(page.locator("#navbar-root")).toHaveAttribute("data-scrolled", "");
+    await expect(page.locator("#navbar-backdrop")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+});
+
+test("complete headings and final copy without preview settings", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveText("Websites that earn trust. Software that saves time.");
+  const hero = (await page.locator("[data-motion-hero-support]").first().textContent())!.trim();
+  for (const attr of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
+    await expect(page.locator("meta[" + attr + "]")).toHaveAttribute("content", hero);
+  }
+  await expect(page.locator("#why-ycn")).toContainText("We speak business, not code.");
+  await expect(page.locator("#why-ycn")).toContainText("Own what you pay for.");
+  await expect(page.locator(faq + " summary")).toHaveCount(5);
+  await expect(page.locator("#how-it-works")).not.toContainText("Concept demonstrations");
+  await expect(page.locator("footer").last()).toContainText("Hyderabad, India.");
+  for (const path of ["/about", "/what-we-solve"]) {
+    await page.goto(path);
+    const heading = page.locator("h1");
+    await expect(heading).toHaveAccessibleName((await heading.textContent())!.trim());
+  }
+});
+
+if (isCinematicEnabled()) {
+  test("a mark that misses its deadline cannot start late", async ({ page }) => {
+    await observe(page);
+    await page.route("**/brand/ycn-logo-*-transparent-448.png", async route => {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await page.goto("/");
+    await page.waitForTimeout(1200);
+    expect((await timing(page)).start).toBe(0);
+  });
+
+  test("showroom targets stay put for three seconds and accept the first click", async ({ page }) => {
+    await visit(page, 1280, "dark");
+    const pause = page.getByRole("button", { name: "Pause examples" });
+    await pause.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause.click();
+    await expect(page.getByRole("button", { name: "Play examples" })).toBeVisible();
+    const target = page.locator("#showroom [role=tabpanel]:not([hidden]) button:visible").first();
+    // Sample the idle viewport before activating Home, which intentionally
+    // scrolls the inner example to its own heading.
+    await target.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    const delta = await page.locator("#showroom").evaluate(async el => {
+      scrollBy({ top: -35, behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      const targets = [...el.querySelectorAll("button,input,a,select,textarea")].filter(node => node.getClientRects().length);
+      const boxes = targets.map(node => node.getBoundingClientRect());
+      const start = performance.now();
+      let max = 0;
+      while (performance.now() - start < 3000) {
+        await new Promise(requestAnimationFrame);
+        targets.forEach((node, i) => {
+          const r = node.getBoundingClientRect();
+          max = Math.max(max, Math.abs(r.x - boxes[i].x), Math.abs(r.y - boxes[i].y));
+        });
+      }
+      return max;
+    });
+    expect(delta).toBe(0);
+    const coords = await target.evaluate(async node => {
+      node.scrollIntoView({ block: "center", behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      const box = node.getBoundingClientRect();
+      node.addEventListener("click", () => node.setAttribute("data-hit", "yes"), { once: true });
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+    await page.mouse.click(coords.x, coords.y);
+    await expect(page.locator('[data-hit="yes"]')).toHaveCount(1);
+
+  });
+}
+
+if (isCinematicEnabled()) {
+  test("two desktop holds, finite header light and a working pause control", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const running = page.locator("#navbar-root [data-signal-perimeter][data-running]:visible");
+    await expect(running).toHaveCount(2);
+    await expect(page.locator(".pin-spacer")).toHaveCount(2);
+    await expect(running).toHaveCount(0, { timeout: 9000 });
+    await page.evaluate(() => document.getElementById("showroom-title")!.scrollIntoView({ behavior: "instant" }));
+    await page.mouse.move(1, 1);
+    const current = page.locator('#showroom [aria-selected="true"]').first();
+    const first = await current.getAttribute("aria-controls");
+    await expect(current).not.toHaveAttribute("aria-controls", first!, { timeout: 8000 });
+    await page.getByRole("button", { name: "Pause examples" }).click();
+    const held = await current.getAttribute("aria-controls");
+    await page.waitForTimeout(4300);
+    await expect(current).toHaveAttribute("aria-controls", held!);
+    await page.getByRole("button", { name: "Play examples" }).click();
+  });
+}

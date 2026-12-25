@@ -32,7 +32,7 @@ describe('M08-A Foundation: Component & Integrity Verification', () => {
       expect(html).toContain('Websites that earn trust.');
       expect(html).toContain('Software that saves time.');
       expect(html).toContain(
-        'We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.'
+        'We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand.'
       );
     });
 
@@ -42,7 +42,7 @@ describe('M08-A Foundation: Component & Integrity Verification', () => {
 
     it('renders the approved CTAs and target links', () => {
       expect(html).toContain('Start a Project');
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
       expect(html).toContain('See what we solve');
       expect(html).toContain('href="/what-we-solve"');
     });

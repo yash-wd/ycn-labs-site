@@ -947,7 +947,7 @@ test.describe("Integrated Homepage Hero & Six-Mode Showroom", () => {
   test("Hero CTA button contrast and focus indicators across light and dark themes", async ({ browser }) => {
     for (const theme of ["light", "dark"] as const) {
       const { ctx, page } = await open(browser, "/", { theme });
-      const primaryCta = page.locator('#hero-foundation-root a[href="/contact"]');
+      const primaryCta = page.locator('#hero-foundation-root a[href="/start"]');
       const secondaryCta = page.locator('#hero-foundation-root a[href="/what-we-solve"]');
 
       await expect(primaryCta).toBeVisible();
@@ -1397,7 +1397,7 @@ test.describe("inner pages integrity & accessibility", () => {
       await expect(page.locator("main")).toHaveCount(1);
       await expect(page.locator("#main-content")).toBeVisible();
       if (route !== "/contact") {
-        await expect(page.locator('a[href="/contact"]:has-text("Start a Project")').first()).toBeVisible();
+        await expect(page.locator('a[href="/start"]:has-text("Start a Project")').first()).toBeVisible();
       }
       await ctx.close();
     }

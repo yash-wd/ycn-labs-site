@@ -199,12 +199,12 @@ if (SITE_ENV === "production") {
       await ctx.close();
     });
 
-    test("the footer links to Contact and its shared phone and WhatsApp channels", async ({ page }) => {
+    test("the footer links to Start and its shared phone and WhatsApp channels", async ({ page }) => {
       await page.goto("/privacy");
       const link = page.getByRole("contentinfo").getByRole("link", { name: "Start a Project" });
-      await expect(link).toHaveAttribute("href", "/contact");
+      await expect(link).toHaveAttribute("href", "/start");
       await link.click();
-      await expect(page).toHaveURL(/\/contact$/);
+      await expect(page).toHaveURL(/\/start$/);
 
       for (const kind of ["call", "whatsapp"] as const) {
         const channel = DIRECT_CHANNELS.find((item) => item.kind === kind);
