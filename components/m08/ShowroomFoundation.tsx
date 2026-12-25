@@ -1,6 +1,5 @@
 'use client';
 
-import { afterLoadIdle } from '@/lib/motion/after-load-idle';
 import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import {
   Globe,
@@ -179,27 +178,10 @@ function useRotation(enabled: boolean, advance: () => void) {
 }
 
 export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean }) {
-  // The visible example is server-rendered. Prime the two sizing panels
-  // before scroll measurements, then keep every visited demo mounted.
-  const [{ activeMode, visited }, setMode] = useState({
-    activeMode: 'website' as ShowroomMode,
-    visited: new Set<ShowroomMode>(['website']),
-  });
-  useEffect(() => {
-    if (!cinematic) return;
-    return afterLoadIdle(() => {
-      setMode(prev => ({
-        ...prev,
-        visited: new Set(prev.visited).add('webapp').add('automation'),
-      }));
-    });
-  }, [cinematic]);
-  const setActiveMode = (mode: ShowroomMode) => setMode(prev => ({
-    activeMode: mode,
-    visited: prev.visited.has(mode) ? prev.visited : new Set(prev.visited).add(mode),
-  }));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
+  // All six panels share a grid track. Render their intrinsic heights before
+  // scroll triggers measure downstream sections, even on a busy first load.
+  const [activeMode, setActiveMode] = useState<ShowroomMode>('website');
   const [announcement, setAnnouncement] = useState("");
   const activeIndex = SHOWROOM_MODES.findIndex(mode => mode.id === activeMode);
   const rotation = useRotation(cinematic, () => {
@@ -277,17 +259,15 @@ export function ShowroomFoundation({ cinematic = false }: { cinematic?: boolean 
         tabIndex={isSelected ? 0 : -1}
         className={styles.stage}
       >
-        {(!cinematic || visited.has(mode.id)) && <>
-          {mode.id === 'website' && <ExampleWebsite />}
-          {mode.id === 'webapp' && <ExampleWebApp />}
-          {mode.id === 'crm' && <ExampleCrmAdmin />}
-          {mode.id === 'automation' && <ExampleAutomation />}
-          {mode.id === 'store' && <ExampleStore isActive={isSelected} />}
-          {mode.id === 'learning' && <ExampleLearning />}
-        </>}
+        {mode.id === 'website' && <ExampleWebsite />}
+        {mode.id === 'webapp' && <ExampleWebApp />}
+        {mode.id === 'crm' && <ExampleCrmAdmin />}
+        {mode.id === 'automation' && <ExampleAutomation />}
+        {mode.id === 'store' && <ExampleStore isActive={isSelected} />}
+        {mode.id === 'learning' && <ExampleLearning />}
       </div>
     );
-  }), [activeMode, cinematic, visited]);
+  }), [activeMode, cinematic]);
 
   const selectors = (
     <>
