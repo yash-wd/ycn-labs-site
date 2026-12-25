@@ -1346,8 +1346,7 @@ html.cinematic [data-motion-css-hero] [data-motion-hero-support],
     filter: blur(38px);
   }
   [data-logo-flight] #navbar-logo-slot { z-index: 46; }
-  [data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-light-transparent-448.png"); }
-  .dark[data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-dark-transparent-448.png"); }
+  [data-logo-flight] #navbar-logo-image img { content: var(--entrance-mark); }
   @keyframes logo-field-out { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes logo-trace {
     from { stroke-dashoffset: 1; }

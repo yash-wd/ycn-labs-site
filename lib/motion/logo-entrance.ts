@@ -1,6 +1,8 @@
+import { getImageProps } from "next/image";
+
 // Inlined in the server head, before hydration. Keep this function self-contained.
 // Animate the real mark, so there is no clone to hand off or hide on interruption.
-function startLogo() {
+function startLogo(lightLogo: string, darkLogo: string) {
   if (location.pathname !== "/") return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   if (reduced.matches || (document.referrer && new URL(document.referrer).origin === location.origin)
@@ -24,31 +26,31 @@ function startLogo() {
     if (artwork || signal.aborted) return;
     artwork = new Image();
     artwork.fetchPriority = "high";
-    artwork.addEventListener("load", begin, { once: true, signal });
+    artwork.addEventListener("load", () => {
+      if (firstFrame !== undefined) begin();
+    }, { once: true, signal });
     // This script precedes next-themes. Match its "theme" key and dark
     // default so we need not wait for the hydration script to set a class.
     let light = root.classList.contains("light");
     if (!root.matches(".light, .dark")) {
       try { light = localStorage.getItem("theme") === "light"; } catch { /* Storage disabled. */ }
     }
-    artwork.src = "/brand/ycn-logo-" + (light ? "light" : "dark") + "-transparent-448.png";
+    artwork.src = light ? lightLogo : darkLogo;
     const preload = document.createElement("link");
     preload.rel = "preload";
     preload.as = "image";
     preload.href = artwork.src;
     document.head.append(preload);
   }
-  // The parser and the image can finish in either order. Start at the
-  // first opportunity when both are ready, before hydration can delay a frame.
-  const parser = new MutationObserver(begin);
-  parser.observe(root, { childList: true, subtree: true });
+  // Let the parser finish a frame before reading dimensions. Measuring
+  // every parser insertion forces layout while the page is still streaming.
   prepareArtwork();
   function finish() {
-    parser.disconnect();
     clearTimeout(landing);
     events.abort();
     flight?.cancel();
     delete root.dataset.logoFlight;
+    root.style.removeProperty("--entrance-mark");
   }
   function begin() {
     if (signal.aborted || flight) return;
@@ -60,7 +62,6 @@ function startLogo() {
     if (paint !== undefined && now - paint > 400) return finish();
     const mark = document.getElementById("navbar-logo-image");
     if (!mark || !artwork?.complete || !artwork.naturalWidth || !mark.offsetWidth) return;
-    parser.disconnect();
     width = innerWidth;
     const box = mark.getBoundingClientRect();
     const dx = innerWidth / 2 - box.left - box.width / 2;
@@ -89,13 +90,16 @@ function startLogo() {
     landing = window.setTimeout(() => {
       if (flight?.playState === "finished") finish();
     }, 2050);
+    root.style.setProperty("--entrance-mark", 'url("' + artwork.src + '")');
     root.dataset.logoFlight = "";
     // WebKit can defer the animation's implicit start by another frame
     // after the image load event. Give both layers one explicit origin.
-    const layers = document.querySelector(".logo-field")?.getAnimations() ?? [];
-    const start = performance.now();
-    flight.startTime = start;
-    for (const layer of layers) layer.startTime = start;
+    if (performance.getEntriesByType("paint").length || !("PerformancePaintTiming" in window)) {
+      const layers = document.querySelector(".logo-field")?.getAnimations() ?? [];
+      const start = performance.now();
+      flight.startTime = start;
+      for (const layer of layers) layer.startTime = start;
+    }
   }
   for (const event of ["wheel", "touchstart", "pointerdown", "keydown", "focusin", "pagehide"]) {
     window.addEventListener(event, finish, { capture: true, passive: true, signal });
@@ -114,4 +118,15 @@ function startLogo() {
   });
 }
 
-export const logoEntrance = ";(" + startLogo.toString() + ")();";
+// Resolve the installed image loader on the server. Both preload and
+// displayed mark use this same resource, including on a cold visit.
+function entranceImage(theme: "light" | "dark") {
+  const { props } = getImageProps({
+    src: `/brand/ycn-logo-${theme}-transparent-448.png`,
+    alt: "", width: 448, height: 349,
+  });
+  return JSON.stringify(props.src);
+}
+
+export const logoEntrance =
+  `;(${startLogo.toString()})(${entranceImage("light")},${entranceImage("dark")});`;

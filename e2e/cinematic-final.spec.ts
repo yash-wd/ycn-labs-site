@@ -494,12 +494,19 @@ test("complete headings and final copy without preview settings", async ({ page 
 if (isCinematicEnabled()) {
   test("a mark that misses its deadline cannot start late", async ({ page }) => {
     await observe(page);
-    await page.route("**/brand/ycn-logo-*-transparent-448.png", async route => {
+    let intercepted = false;
+    await page.route(url => {
+      const source = url.searchParams.get("url") ?? url.pathname;
+      return /^\/brand\/ycn-logo-(light|dark)-transparent-448\.png$/.test(source)
+        && Number(url.searchParams.get("w") ?? 448) >= 448;
+    }, async route => {
+      intercepted = true;
       await new Promise(resolve => setTimeout(resolve, 1000));
       await route.continue();
     });
     await page.goto("/");
     await page.waitForTimeout(1200);
+    expect(intercepted).toBe(true);
     expect((await timing(page)).start).toBe(0);
   });
 
