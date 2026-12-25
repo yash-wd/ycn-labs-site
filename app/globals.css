@@ -1170,7 +1170,7 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   .cinematic .ycnr-offer[data-lit]:hover:not(:focus-visible)::after { opacity: .12; }
 }
 
-.cinematic #showroom[data-manual] [role="tabpanel"] {
+.cinematic :where(.ycnr:not([data-revision="23"])) #showroom[data-manual] [role="tabpanel"] {
   transform: none !important;
   clip-path: none !important;
 }
@@ -1753,4 +1753,39 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
 }
 @media (max-width: 600px) {
   #why-ycn[data-review="22"] .ycnr-faq-mini { padding-inline-start: 6px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ycn-copyright-name { transition: text-shadow 180ms ease-out; }
+  .ycn-copyright-name:hover { text-shadow: 0 0 10px var(--ycn-logo-cyan), 0 0 18px var(--brand-signal); }
+}
+
+/* Align the content columns with the existing hero and footer grid. */
+[data-revision="23"] .ycnr-container { max-width: 1216px; width: min(1216px, 100% - 40px); }
+[data-revision="23"] .ycnr-kicker { font-size: 12px; }
+[data-revision="23"] .ycnr-offers { gap: var(--space-2); }
+[data-revision="23"] .ycnr-offer { padding: var(--space-3); }
+[data-revision="23"] .ycnr-offer h3 { margin-bottom: var(--space-1); }
+[data-revision="23"] .ycnr-numbergrid > li { padding: var(--space-3); }
+[data-revision="23"] .ycnr-numbergrid p { font-size: 14px; }
+[data-revision="23"] :is(.ycnr-numbergrid, .ycnr-trust-notes, .ycnr-faq-mini) h3 {
+  font-size: var(--space-3);
+  line-height: 1.2;
+}
+[data-revision="23"] .ycnr-trust-feature { padding: var(--space-4); }
+[data-revision="23"] :is(.ycnr-trust-feature, .ycnr-final) p:not(.ycnr-kicker) { font-size: 16px; }
+[data-revision="23"] #why-ycn[data-review] .ycnr-faq-mini details,
+[data-revision="23"] #why-ycn[data-review] .ycnr-faq-mini details[open]:not([data-closing]) {
+  border-radius: 16px;
+}
+[data-revision="23"] .ycnr-final-box { border-radius: 24px; }
+@media (max-width: 850px) {
+  [data-revision="23"] .ycnr-split-head { gap: var(--space-2); }
+}
+@media (max-width: 600px) {
+  [data-revision="23"] .ycnr-container { width: calc(100% - 2 * var(--space-2)); }
+  [data-revision="23"] .ycnr-section { padding-block: var(--space-5); }
+  [data-revision="23"] .ycnr-trust-feature,
+  [data-revision="23"] .ycnr-final-box { padding: var(--space-3); }
+  [data-revision="23"] .ycnr-final h2 { font-size: 32px; }
 }

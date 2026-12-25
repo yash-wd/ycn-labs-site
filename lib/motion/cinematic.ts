@@ -2,7 +2,8 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
-import { preview21 } from "./preview21";
+import { followShowroom } from "./review23";
+import { preview21, preview23 } from "./preview21";
 import { sectionArrivals } from "./section-arrivals";
 import { founderMotion } from "./founder";
 import { signalThread } from "./signal-thread";
@@ -103,30 +104,34 @@ export function mountCinematic(root: HTMLElement) {
       deadlines.forEach(id => clearTimeout(id));
     }, { once: true });
 
-    // The transformed frame moves by 100px. Measure from its stationary
-    // layout position and share the same progress across all showroom tabs.
-    const panels = all('#showroom [role="tabpanel"]');
-    function framePoint(fraction: number) {
-      const panel = panels.find(el => !el.hidden)!;
-      let point = panel.offsetHeight * fraction;
-      for (let el: HTMLElement | null = panel; el; el = el.offsetParent as HTMLElement | null) {
-        point += el.offsetTop + (el.offsetParent?.clientTop ?? 0);
+    if (preview23()) {
+      followShowroom(get("[data-cinematic-stage]"), desktop, signal);
+    } else {
+      // The transformed frame moves by 100px. Measure from its stationary
+      // layout position and share the same progress across all showroom tabs.
+      const panels = all('#showroom [role="tabpanel"]');
+      function framePoint(fraction: number) {
+        const panel = panels.find(el => !el.hidden)!;
+        let point = panel.offsetHeight * fraction;
+        for (let el: HTMLElement | null = panel; el; el = el.offsetParent as HTMLElement | null) {
+          point += el.offsetTop + (el.offsetParent?.clientTop ?? 0);
+        }
+        return point;
       }
-      return point;
+      const wipe = gsap.fromTo(panels, {
+        y: desktop ? 100 : 60, scale: desktop ? .8 : .9, clipPath: "inset(14% 10% round 24px)",
+      }, {
+        y: 0, scale: 1, clipPath: "inset(0% 0% round 0px)", ease: "none",
+        onComplete: () => { panels.forEach(panel => panel.style.removeProperty("clip-path")); },
+        scrollTrigger: {
+          trigger: get("#showroom"), scrub: true,
+          start: () => framePoint(0) - innerHeight * .85,
+          end: () => framePoint(.5) - innerHeight * .5,
+        },
+      });
+      // Focusing a demo control must not complete the wipe between down and up.
+      reveals.set(get("[data-cinematic-stage]"), wipe);
     }
-    const wipe = gsap.fromTo(panels, {
-      y: desktop ? 100 : 60, scale: desktop ? .8 : .9, clipPath: "inset(14% 10% round 24px)",
-    }, {
-      y: 0, scale: 1, clipPath: "inset(0% 0% round 0px)", ease: "none",
-      onComplete: () => { panels.forEach(panel => panel.style.removeProperty("clip-path")); },
-      scrollTrigger: {
-        trigger: get("#showroom"), scrub: true,
-        start: () => framePoint(0) - innerHeight * .85,
-        end: () => framePoint(.5) - innerHeight * .5,
-      },
-    });
-    // Focusing a demo control must not complete the wipe between down and up.
-    reveals.set(get("[data-cinematic-stage]"), wipe);
 
     const process = get("#how-it-works");
     const grid = get(".ycnr-numbergrid");

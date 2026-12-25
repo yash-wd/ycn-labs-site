@@ -400,3 +400,11 @@
 @media (prefers-reduced-motion: reduce) {
   .progress { display: none; }
 }
+
+:global([data-revision="23"]) .showroomLead { margin-top: var(--space-1); font-size: 14px; }
+:global([data-revision="23"]) .selectors { gap: var(--space-1); margin-bottom: var(--space-2); }
+@media (max-width: 599px) {
+  :global([data-revision="23"]) .showroomWrap { width: calc(100% - 2 * var(--space-2)); }
+  :global([data-revision="23"]) .showroom { padding-block: 32px 48px; }
+  :global([data-revision="23"]) .modeMeta { font-size: 12px; }
+}

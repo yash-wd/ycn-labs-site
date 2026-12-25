@@ -1,7 +1,12 @@
-export const localViewer22 = process.env.NEXT_PUBLIC_PROTO_PREVIEW === "22";
+export const localViewer23 = process.env.NEXT_PUBLIC_PROTO_PREVIEW === "23";
+export const localViewer22 = localViewer23 || process.env.NEXT_PUBLIC_PROTO_PREVIEW === "22";
+
+export function preview23() {
+  return localViewer23 || new URLSearchParams(location.search).get("rev") === "23";
+}
 
 export function preview22() {
-  return localViewer22 || new URLSearchParams(location.search).get("rev") === "22";
+  return localViewer22 || preview23() || new URLSearchParams(location.search).get("rev") === "22";
 }
 
 // REV22 inherits the REV21 interactions without changing earlier URLs.

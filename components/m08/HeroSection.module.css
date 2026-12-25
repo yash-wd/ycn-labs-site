@@ -862,3 +862,10 @@ a.btnPrimary:focus-visible,
     transition: none !important;
   }
 }
+
+:global([data-revision="23"]) .heroLead { line-height: 1.6; }
+:global([data-revision="23"]) .ctas { margin-top: var(--space-3); }
+@media (max-width: 599px) {
+  :global([data-revision="23"]) .heroWrap { width: calc(100% - 2 * var(--space-2)); }
+  :global([data-revision="23"]) .heroLead { margin-top: var(--space-2); }
+}

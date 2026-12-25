@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { introduction, useFounderPreview } from "./FounderPreview";
+import { introduction, useFounderPreview, useReview23 } from "./FounderPreview";
 import Link from "next/link";
 import { usePageMotion } from "@/lib/motion/use-page-motion";
 import { isCinematicEnabled } from "@/lib/motion/config";
@@ -479,6 +479,7 @@ export function RealisticAutomationDemo({ initialStep = 1 }: RealisticAutomation
 /* -------------------------------------------------------------------------- */
 export function HomepageR2() {
   const review = useFounderPreview();
+  const polish = useReview23();
   // Only the review pin needs a box around the heading and both columns.
   const Stage = review ? "div" : React.Fragment;
   const motionRef = useRef<HTMLDivElement>(null);
@@ -486,7 +487,7 @@ export function HomepageR2() {
   usePageMotion(motionRef, { deferHero: true, cinematic: isCinematicEnabled() });
 
   return (
-    <div ref={motionRef} className="ycnr" data-ycn-prototype="R2">
+    <div ref={motionRef} className="ycnr" data-ycn-prototype="R2" data-revision={polish ? "23" : undefined}>
       {/* 1. HERO SECTION (Approved Two-Device Hero) */}
       <div id="hero-foundation-root">
         <HeroSection />

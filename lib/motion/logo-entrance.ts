@@ -1,3 +1,5 @@
+import { localViewer22 } from "./preview21";
+
 // Inlined in the server head, before hydration. Keep this function self-contained.
 // Animate the real mark, so there is no clone to hand off or hide on interruption.
 function previewLogo(localViewer: boolean) {
@@ -90,4 +92,4 @@ function previewLogo(localViewer: boolean) {
   requestAnimationFrame(begin);
 }
 
-export const logoEntrance = ";(" + previewLogo.toString() + ")(" + (process.env.NEXT_PUBLIC_PROTO_PREVIEW === "22") + ");";
+export const logoEntrance = ";(" + previewLogo.toString() + ")(" + localViewer22 + ");";

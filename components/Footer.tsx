@@ -1,3 +1,4 @@
+import { CopyrightName } from "./CopyrightName";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -103,7 +104,7 @@ export function Footer() {
         </div>
 
         <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption text-slate-500 dark:text-slate-400">
-          <p>© {new Date().getFullYear()} YCN Labs. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} <CopyrightName />. All rights reserved.</p>
           <p>Built with Next.js & TypeScript</p>
         </div>
       </div>
