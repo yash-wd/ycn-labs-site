@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { isMotionEnabled } from "@/lib/motion/config";
+import { isMotionEnabled, isCinematicEnabled } from "@/lib/motion/config";
 import { usePageMotion } from "@/lib/motion/use-page-motion";
 
 /**
@@ -46,10 +46,11 @@ export function MotionPageScope({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // In cinematic mode the shared route layer owns reveals, including on return visits.
   usePageMotion(ref);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={isCinematicEnabled() ? undefined : ref} className={className}>
       {children}
     </div>
   );

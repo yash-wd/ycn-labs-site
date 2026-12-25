@@ -1,5 +1,7 @@
 # YCN Labs — Project Control & Evidence Readiness Checklist
 
+- [ ] **[LOCAL-WIP]** M16 prototype · revision 15, draft #72 only. Rotate visible examples until engagement, preserve stable presses, raise the right-side return arrow, align closing actions, animate founder and FAQ, and compare three hero entrances. Check both engines, reduced motion, reading at rest and performance gates. Header, wider button system and FAQ copy await separate review. No change to readiness counts.
+
 **Document Identifier:** `docs/YCN_READINESS_CHECKLIST.md`  
 **Effective Date:** 2026-10-17  
 **Controlling Authority:** Standing Owner Directive (Owner alone authorizes; AI seats advise and review)  

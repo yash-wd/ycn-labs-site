@@ -874,15 +874,6 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
   .v3-pill { font-size: 0.85em; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .v3-anim-press, .v3-anim-travel, .v3-anim-arrive,
-  .v3-stage .v3-pill-new, .v3-stage .v3-pill-assigned, .v3-stage .v3-pill-sent { animation: none !important; }
-  .v3-anim-travel { display: none; }
-  .v3-anim-arrive { opacity: 1; transform: none; }
-  .v3-stage .v3-pill-assigned, .v3-stage .v3-pill-sent { opacity: 0; }
-  .v3-motion-toggle { display: none !important; }
-}
-
 /* ============================================================
    YCN-V3-UI — HOMEPAGE: demonstration screens and step rail
    Screens are dark in both themes (they show an app, like the hero).
@@ -992,3 +983,809 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
 .v3-faq details[open] summary::after { content: "–"; }
 .v3-faq summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 4px; }
 .v3-faq details p { margin-top: var(--space-1); max-width: var(--measure); color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-title > span {
+    display: block;
+    animation: cinematic-rise 600ms cubic-bezier(.165,.84,.44,1) backwards;
+  }
+  .cinematic #hero-title > span + span { animation-delay: 100ms; }
+  .cinematic #hero-title:focus > span { animation: none; }
+  /* Keep G2 timing, but leave the first frame readable and in place. */
+  html.cinematic.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
+    animation-name: cinematic-support;
+    transform: none;
+    opacity: 1;
+  }
+  @keyframes cinematic-support {
+    from { opacity: .65; }
+    to { opacity: 1; }
+  }
+  @keyframes cinematic-rise {
+    from { transform: translateY(.1em); }
+    to { transform: translateY(0); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-title:focus { opacity: 1 !important; transform: none !important; }
+  .cinematic .cinematic-line {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+    height: 0;
+  }
+  .cinematic .cinematic-line:empty::after,
+  .cinematic .cinematic-track {
+    content: "";
+    display: block;
+    height: 2px;
+    background: var(--r-link);
+  }
+  .cinematic .ycnr-numbergrid li:focus-visible {
+    outline: 3px solid var(--r-link);
+    outline-offset: -4px;
+  }
+  /* Reserve the complete 18px line rise plus descenders without reflow. */
+  .cinematic .cinematic-heading-mask,
+  .cinematic .cinematic-row-mask {
+    padding-bottom: calc(18px + .24em);
+    margin-bottom: calc(-18px - .24em);
+  }
+  .cinematic .cinematic-row-mask,
+  .cinematic .cinematic-row { display: block; }
+  .cinematic .cinematic-word > span { display: inline-block; }
+}
+
+html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion-hero-support] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .cinematic .ycnr-offer { transition: rotate .24s ease, box-shadow .24s ease; }
+  .cinematic .ycnr-offer:hover:not(:focus-visible) { rotate: 1 -1 0 3deg; }
+  .cinematic .ycnr-final-actions a:focus-visible { transform: none !important; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-foundation-root:is(:focus-within, [data-past]) div:has(> #hero-title),
+  .cinematic .ycnr > section > div:focus-within,
+  .cinematic .ycnr-numbergrid li:focus-visible {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .cinematic .ycnr-offer { transition-property: rotate, border-color, box-shadow; }
+  .cinematic .ycnr-offer:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #hero-foundation-root:not([data-entered]) [data-device] {
+    animation: cinematic-device 1000ms cubic-bezier(.165,.84,.44,1) 0ms backwards;
+  }
+  .cinematic #hero-foundation-root:not([data-entered]) [data-device="phone"] {
+    animation-delay: 200ms;
+  }
+  @keyframes cinematic-device {
+    /* Keep the devices at their normal coordinates above the caption. */
+    from { opacity: .65; }
+    to { opacity: 1; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .cinematic .ycnr-offers { perspective: 1200px; }
+  .cinematic .ycnr-numbergrid li:focus-visible > span > span:first-child {
+    transform: scale(1.6) !important;
+  }
+}
+
+/* Let the browser skip distant sections during first paint. Native auto
+   visibility still renders content reached by an early jump or focus.
+   Restore full layout before ScrollTrigger measures pin and reveal offsets. */
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic .ycnr:not([data-layout-ready]) > section:not(#showroom) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 850px;
+  }
+}
+
+/* Shared layout track reserves the tallest demo without exposing inactive
+   controls to focus, pointer events or assistive technology. */
+.cinematic .ycnr [data-cinematic-stage] { display: grid; grid-template-columns: minmax(0, 1fr); }
+.cinematic .ycnr [data-cinematic-stage] > [role="tabpanel"] { grid-area: 1 / 1; }
+/* Match the layer of the framework's important [hidden] reset. */
+@layer base {
+  .cinematic .ycnr [data-cinematic-stage] > [hidden] {
+    display: flex !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+.cinematic .ycnr #mode-caption { min-height: 1lh; }
+@media (max-width: 660px) {
+  .cinematic .ycnr #mode-caption { min-height: 2lh; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic #navbar-root[data-auto-hide] { transition: transform 250ms ease-out; }
+  .cinematic #navbar-root[data-scroll-away]:not(:has(:focus-visible)):not(:has([aria-expanded="true"])) {
+    transform: translateY(-110%);
+    transition: transform 300ms ease-in;
+  }
+  .cinematic #navbar-root[data-auto-hide]:has(:focus-visible) { transition: none; }
+  /* Never let a scroll tween change the hit target during a press. */
+  .cinematic [data-cinematic-stage][data-pressed] > [role="tabpanel"] {
+    transform: var(--pressed-frame) !important;
+  }
+  /* Crossfade without translating the live controls. */
+  .cinematic [data-cinematic-stage] > [role="tabpanel"]:not([hidden]) {
+    animation: showroom-arrive 620ms cubic-bezier(.25,.65,.3,1);
+  }
+  @keyframes showroom-arrive {
+    from { opacity: .7; }
+    to { opacity: 1; }
+  }
+  html.cinematic #hero-foundation-root[data-entered] [data-motion-hero-support] {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .cinematic .cinematic-dot {
+    position: absolute;
+    top: -4px;
+    left: -5px;
+    width: 10px;
+    height: 10px;
+    background: var(--r-link);
+    border-radius: 50%;
+  }
+  .cinematic [data-reading] .cinematic-track {
+    width: var(--step-progress);
+    transform: none !important;
+  }
+  .cinematic [data-reading] .cinematic-dot {
+    left: calc(var(--step-progress) - 5px);
+    transform: none !important;
+  }
+  .cinematic [data-reading] .cinematic-line:empty { transform: none !important; }
+  .cinematic [data-reading] .ycnr-numbergrid li:not([data-inactive]) > span > span {
+    transform: none !important;
+    transition: transform 180ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .cinematic .ycnr-offer::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 320px;
+    height: 320px;
+    background: radial-gradient(circle, var(--r-link), transparent 70%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .22s ease;
+    transform: translate3d(calc(var(--spot-x, 0px) - 50%), calc(var(--spot-y, 0px) - 50%), 0);
+  }
+  .cinematic .ycnr-offer[data-lit]:hover:not(:focus-visible)::after { opacity: .12; }
+}
+
+.cinematic :where(.ycnr:not([data-revision="23"])) #showroom[data-manual] [role="tabpanel"] {
+  transform: none !important;
+  clip-path: none !important;
+}
+.cinematic #showroom:has(:focus-visible, [role="tabpanel"]:focus-within) [role="tabpanel"] {
+  clip-path: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic .ycnr { position: relative; isolation: isolate; }
+  .cinematic .cinematic-thread {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    color: var(--ycn-logo-cyan);
+    fill: var(--r-canvas);
+    stroke: currentColor;
+    stroke-width: 2px;
+  }
+  .cinematic .cinematic-thread path { fill: none; opacity: .68; }
+  .cinematic .cinematic-thread circle { opacity: 0; }
+  .cinematic .thread-head {
+    fill: currentColor;
+    filter: drop-shadow(0 0 5px currentColor);
+  }
+  .cinematic #start .ycnr-cta-primary { position: relative; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.cinematic { scroll-behavior: auto; }
+  .site-top-ring { display: none; }
+  .v3-anim-press, .v3-anim-travel, .v3-anim-arrive,
+  .v3-stage .v3-pill-new, .v3-stage .v3-pill-assigned, .v3-stage .v3-pill-sent { animation: none !important; }
+  .v3-anim-travel { display: none; }
+  .v3-anim-arrive { opacity: 1; transform: none; }
+  .v3-stage .v3-pill-assigned, .v3-stage .v3-pill-sent { opacity: 0; }
+  .v3-motion-toggle { display: none !important; }
+}
+
+/* Shared cinematic routes are readable before JavaScript and on history restores. */
+html.cinematic.ycn-motion-ready [data-motion-hero-h1] [data-motion-word],
+html.cinematic.ycn-motion-ready main:not(:has(.ycnr)) [data-motion-hero-support] {
+  transform: none;
+  opacity: 1;
+}
+/* Match the framework reset layer. The collision check needs the real
+   footprint even when this button is hidden and cannot receive input. */
+@layer base {
+  button.site-top[hidden] {
+    display: grid !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+.site-top {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  /* Leave 64px for the host badge plus a 16px gap above the safe area. */
+  bottom: calc(var(--space-5) + var(--space-2) + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--action-blue);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  box-shadow: 0 3px 16px color-mix(in srgb, var(--text-primary) 12%, transparent);
+  cursor: pointer;
+}
+.site-top-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  rotate: -90deg;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--read, 0));
+}
+.site-top:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .site-top:not([hidden], [data-calm]) {
+    animation: top-arrive .38s ease-out;
+  }
+  /* Motion must not change the rectangle used by the clearance check. */
+  .site-top:not([data-calm]) > .lucide { transition: translate .28s ease; }
+  .site-top:not([data-calm]):hover > .lucide { translate: 0 -3px; }
+  .site-top:not([data-calm]):active > .lucide { translate: 0 1px; }
+  @keyframes top-arrive { from { opacity: 0; } }
+}
+
+/* Prototype comparison only. Keep the headline and both actions readable from paint one. */
+.cinematic[data-hero-preview] #hero-title > span,
+html.cinematic[data-hero-preview] [data-motion-css-hero] [data-motion-hero-support],
+.cinematic[data-hero-preview] #hero-foundation-root:not([data-entered]) [data-device] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Composite both devices together so the laptop never shows through the phone. */
+  html.cinematic[data-hero-preview="2"] #hero-foundation-root:not([data-entered]) div:has(> [data-device]) {
+    animation: hero-settle 700ms cubic-bezier(.22,.68,.28,1) backwards;
+  }
+  @keyframes hero-settle {
+    from { scale: .97; opacity: .35; }
+    to { scale: 1; opacity: 1; }
+  }
+  .cinematic[data-hero-preview="3"] #hero-foundation-root { position: relative; }
+  .cinematic .hero-bridge {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--signal-cyan);
+    stroke-linecap: round;
+    stroke-width: 2;
+    stroke-dasharray: 1;
+    animation: bridge-draw 900ms ease-in-out both;
+  }
+  @keyframes bridge-draw {
+    from { stroke-dashoffset: 1; }
+    80% { opacity: 1; }
+    to { stroke-dashoffset: 0; opacity: 0; }
+  }
+  .cinematic .ycnr-trust-feature a {
+    display: inline-block;
+    padding-block: var(--space-1);
+    text-decoration: none;
+  }
+  .cinematic .ycnr-trust-feature a::after {
+    bottom: 4px;
+    transition-duration: 300ms;
+  }
+  .cinematic .ycnr-faq-mini summary::after { transition: transform 300ms ease; }
+}
+.cinematic .ycnr-faq-mini summary::-webkit-details-marker { display: none; }
+.cinematic #why-ycn .ycnr-faq-mini details summary::after {
+  content: "";
+  width: var(--space-1);
+  height: var(--space-1);
+  flex: none;
+  margin-inline: var(--space-1);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.cinematic #why-ycn .ycnr-faq-mini details[open]:not([data-closing]) summary::after {
+  transform: rotate(225deg);
+}
+.cinematic .ycnr-final-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cinematic .ycnr-final-box { grid-template-columns: 1fr minmax(420px, 44%); }
+.cinematic .ycnr-final-actions .ycnr-cta {
+  padding: 12px var(--space-3);
+  height: 100%;
+  min-height: 48px;
+  border-radius: var(--radius-control);
+  box-shadow: none;
+  text-align: center;
+}
+@media (max-width: 1050px) {
+  .cinematic .ycnr-final-box { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .cinematic .ycnr-final-actions { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+}
+
+/* Header CTA and Menu share the SVG pass. Never expose the older gradient
+   or a stationary segment when the ticker stops, including on calm routes. */
+#navbar-root [data-signal-gradient],
+#navbar-root [data-signal-perimeter]:not([data-running]) {
+  opacity: 0;
+  transition: none;
+}
+
+/* Prototype 4. No field until the actual header mark is animating. */
+.logo-field { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-logo-flight] .logo-field {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    width: 100%;
+    height: 100dvh;
+    pointer-events: none;
+    background: radial-gradient(ellipse closest-side, var(--r-soft-cyan, #dcf6ff), var(--bg-canvas) 90%);
+    animation: logo-field-out 2050ms both;
+  }
+  .dark[data-logo-flight] .logo-field {
+    background: radial-gradient(ellipse closest-side, #092334, var(--bg-canvas) 90%);
+  }
+  [data-logo-flight] .logo-field path {
+    fill: none;
+    stroke: var(--orbit-ink);
+    vector-effect: non-scaling-stroke;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    animation: logo-trace 960ms cubic-bezier(.3,0,.22,1) both;
+  }
+  [data-logo-flight] .logo-field ellipse {
+    fill: var(--ycn-logo-cyan);
+    transform-origin: center;
+    animation: logo-pulse 660ms 480ms ease-out both;
+    filter: blur(38px);
+  }
+  [data-logo-flight] #navbar-logo-slot { z-index: 46; }
+  [data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-light-transparent-448.png"); }
+  .dark[data-logo-flight] #navbar-logo-image img { content: url("/brand/ycn-logo-dark-transparent-448.png"); }
+  @keyframes logo-field-out { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes logo-trace {
+    from { stroke-dashoffset: 1; }
+    68% { stroke-dashoffset: 0; opacity: 1; }
+    to { stroke-dashoffset: 0; opacity: 0; }
+  }
+  @keyframes logo-pulse {
+    from { transform: scale(.35); opacity: 0; }
+    32% { opacity: .18; }
+    to { transform: scale(1.15); opacity: 0; }
+  }
+}
+
+/* The header marks the cinematic routes, excluding both forms and legal pages. */
+/* The nested signal padding and viewport border otherwise clip the
+   first and last interactive pixels of the 44px rail. */
+@media (min-width: 1024px) {
+  #navbar-root[data-prototype] #navbar-morphing-shell:has([aria-expanded="true"]) > div {
+    padding: 0;
+  }
+  #navbar-root[data-prototype] div:has(> #navbar-menu-capsule-button[aria-expanded="true"]) {
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+  }
+}
+#navbar-root[data-prototype] #desktop-nav-expanded :is(a,button),
+#navbar-root[data-prototype] #mobile-nav-sheet a[href="/engineering"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+#navbar-root[data-prototype] #desktop-nav-expanded :is(a,button):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -4px;
+}
+#navbar-root[data-prototype] #navbar-close-button { min-width: 44px; }
+#navbar-root[data-prototype] ~ footer a,
+.cinematic .ycnr-trust-feature a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+#navbar-root[data-prototype] ~ footer li { margin-block-end: 0; }
+.cinematic #hero-title > span, .cinematic #ycnr-final-heading { text-wrap: balance; }
+@media (min-width: 1280px) {
+  .cinematic #ycnr-final-heading { max-width: 11em; }
+}
+/* Keep the 62% step treatment and composite high contrast text over the card. */
+.cinematic .ycnr-numbergrid li[data-inactive] :is(h3,p,span) { color: var(--text-primary); }
+.cinematic .ycnr-numbergrid li[data-inactive] { background: var(--bg-canvas); }
+.cinematic .ycnr-numbergrid li:not([data-inactive]) > span { color: var(--r-link); }
+
+/* Use a deeper blue on pale surfaces, with a cyan core on dark ones. */
+:root { --orbit-ink: var(--ycn-brand-800); }
+:root.dark { --orbit-ink: var(--ycn-logo-cyan); }
+#navbar-root [data-signal-perimeter][data-running] {
+  opacity: 1;
+  transition: none;
+}
+#navbar-root [data-tail] { stroke: var(--orbit-ink); }
+#navbar-root .ycn-navbar-perimeter-orbit {
+  stroke: var(--orbit-ink);
+  filter: drop-shadow(0 0 1px white);
+}
+/* Separate the leading glint from the solid button on either canvas. */
+.dark #navbar-root .ycn-navbar-perimeter-orbit,
+#navbar-root #navbar-right-cta .ycn-navbar-perimeter-orbit {
+  stroke: white;
+  filter: drop-shadow(0 0 1px #071018) drop-shadow(0 0 2px var(--ycn-logo-cyan));
+}
+html.light #navbar-root #navbar-right-cta .ycn-navbar-perimeter-orbit {
+  stroke: #071018;
+  filter: drop-shadow(0 0 1px white);
+}
+.dark #navbar-root [class~="bg-[var(--action-blue)]"],
+.dark #navbar-root[data-prototype] ~ main a[class~="bg-[var(--action-blue)]"] {
+  --action-blue: var(--ycn-logo-cyan);
+  --action-blue-hover: var(--ycn-logo-cyan);
+  --text-on-action: #071018;
+}
+#navbar-logo-slot > a { min-height: 44px; }
+.light footer .type-caption { color: var(--text-muted); }
+footer a[href="/work"] { display: inline-flex; min-width: 44px; }
+footer a:is(:hover, :focus-visible) {
+  color: var(--link-text);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+.light.cinematic .ycnr-numbergrid:has([data-inactive]) > li:not([data-inactive]) {
+  background: var(--r-section);
+  box-shadow: inset 0 -3px var(--r-btn);
+}
+.light.cinematic .cinematic-track { height: 3px; }
+.cinematic .ycnr-trust-notes > div:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--orbit-ink);
+  background: var(--r-surface);
+}
+.cinematic .ycnr-trust-notes > div:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic .ycnr-trust-notes > div {
+    transition: translate 180ms ease-out, box-shadow 180ms ease-out;
+  }
+  /* GSAP normalizes individual translate to inline "none" during the
+     entrance. Lift independently of its animated transform. */
+  .cinematic .ycnr-trust-notes > div:focus-visible { translate: 0 -3px !important; }
+  @media (hover: hover) {
+    .cinematic .ycnr-trust-notes > div:hover { translate: 0 -3px !important; }
+  }
+}
+.cinematic .ycnr-faq-mini summary:is(:hover, :focus-visible) { color: var(--r-link); }
+.cinematic .ycnr-faq-mini details[open]:not([data-closing]) {
+  box-shadow: inset 0 -2px var(--orbit-ink);
+}
+
+/* Keep the signal head (including its stroke) in the gutter on phones. */
+@media (max-width: 600px) {
+  .cinematic #why-ycn .ycnr-faq-mini details { padding-inline-start: 5px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #why-ycn[data-founder] {
+    --note-glow: color-mix(in srgb, var(--ycn-logo-cyan) 22%, transparent);
+  }
+  #why-ycn[data-founder] .ycnr-split-head[data-arriving] {
+    animation: founder-rise 500ms cubic-bezier(.22,.68,.28,1) backwards;
+  }
+  #why-ycn[data-founder] .ycnr-trust-feature { perspective: 680px; }
+  #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-glyph {
+    color: color-mix(in srgb, var(--orbit-ink) 42%, transparent);
+    transition: rotate 160ms ease-out;
+  }
+  #why-ycn:is([data-founder="2"], [data-founder="3"]) .ycnr-trust-glyph {
+    background: linear-gradient(110deg, transparent 38%, var(--ycn-logo-cyan) 49%, transparent 60%) 0 0 / 300% 100%;
+    background-clip: text;
+  }
+  #why-ycn[data-founder] .ycnr-trust-glyph svg {
+    position: absolute;
+    inset: -6px -10px;
+    width: calc(100% + 20px);
+    height: calc(100% + 12px);
+    fill: none;
+    stroke: var(--orbit-ink);
+    stroke-width: 1.75;
+  }
+  #why-ycn[data-founder] .ycnr-trust-glyph rect {
+    x: 1px;
+    y: 1px;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  #why-ycn [data-trace] .ycnr-trust-glyph rect {
+    animation: founder-trace 900ms ease-in-out forwards;
+  }
+  #why-ycn [data-trace] .ycnr-trust-glyph {
+    animation: founder-pulse 720ms 900ms ease-in-out;
+  }
+  #why-ycn[data-founder] .ycnr-trust-notes {
+    row-gap: 9px;
+    border-color: transparent;
+  }
+  #why-ycn[data-founder] .ycnr-trust-notes > div {
+    position: relative;
+    padding-block: 21px;
+    background: color-mix(in srgb, var(--r-surface) 60%, transparent);
+    border-color: transparent;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--r-line);
+    transition: translate 180ms ease-out, box-shadow 200ms ease-out, background-color 200ms ease-out;
+  }
+  #why-ycn[data-founder] .ycnr-trust-notes > div::before {
+    content: "";
+    position: absolute;
+    inset: 14px auto 14px 0;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--orbit-ink);
+    transform-origin: top;
+  }
+  #why-ycn .ycnr-trust-notes[data-arriving] > div,
+  #why-ycn .ycnr-trust-notes[data-arriving] > div::before {
+    animation: founder-card 600ms var(--stagger, 0ms) cubic-bezier(.19,.72,.28,1) backwards;
+  }
+  #why-ycn .ycnr-trust-notes[data-arriving] > div::before { animation-name: founder-rule; }
+  #why-ycn[data-founder] .ycnr-trust-notes > div:nth-child(2) { --stagger: 140ms; }
+  #why-ycn[data-founder] .ycnr-trust-notes > div:nth-child(3) { --stagger: 280ms; }
+  #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-notes > div:is([data-lit-note], :focus-visible, :hover) {
+    background: var(--r-surface);
+    box-shadow: inset 0 0 0 1px var(--orbit-ink), 0 6px 22px -5px var(--note-glow);
+  }
+  #why-ycn[data-founder] .ycnr-trust-notes > div[data-lit-note] { translate: 0 -2px; }
+  #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-notes > div:focus-visible { translate: 0 -4px !important; }
+  @media (hover: hover) {
+    #why-ycn[data-founder]:where(:not([data-founder="3"])) .ycnr-trust-notes > div:hover { translate: 0 -4px !important; }
+  }
+  @media (max-width: 600px) {
+    #why-ycn[data-founder] .ycnr-trust-notes > div { padding: 18px 10px 18px 14px; }
+  }
+  /* Keep the original watermark at rest. Touch never latches a hover glow. */
+  #why-ycn[data-founder="3"] {
+    --note-glow: color-mix(in srgb, var(--r-link) 21%, transparent);
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-glyph {
+    transition: rotate 160ms ease-out, color 180ms ease-out, text-shadow 180ms ease-out;
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-feature:is([data-hovered], [data-glow], :has(:focus-visible)) .ycnr-trust-glyph {
+    color: color-mix(in srgb, var(--r-link) 64%, transparent);
+    text-shadow: 0 0 12px color-mix(in srgb, var(--orbit-ink) 40%, transparent), 0 0 22px var(--note-glow);
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div {
+    transition: translate 180ms ease-out, background-color 180ms ease-out;
+  }
+  /* Finish the outgoing fade before revealing the next bar, even in reverse. */
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div::before {
+    animation: none;
+    opacity: 0;
+    transition: opacity 80ms ease-out;
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div[data-lit-note]::before {
+    opacity: 1;
+    transition-delay: 90ms;
+    animation: founder-rule 260ms 90ms ease-out backwards;
+  }
+  #why-ycn[data-founder="3"] .ycnr-trust-notes > div:is([data-lit-note], :focus-visible) {
+    background: var(--r-surface);
+    box-shadow: 0 6px 22px -5px var(--note-glow);
+  }
+  @media (hover: hover) {
+    #why-ycn[data-founder="3"] .ycnr-trust-notes > div:hover {
+      background: var(--r-surface);
+      box-shadow: 0 6px 22px -5px var(--note-glow);
+    }
+  }
+  @keyframes founder-rise { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes founder-trace {
+    0% { stroke-dashoffset: 1; opacity: 1; }
+    84% { opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: .54; }
+  }
+  @keyframes founder-pulse {
+    50% { color: var(--orbit-ink); text-shadow: 0 0 15px var(--ycn-logo-cyan); }
+  }
+  @keyframes founder-card { from { transform: translateX(40px); opacity: 0; } }
+  @keyframes founder-rule { from { transform: scaleY(0); } }
+}
+
+/* REV21 uses the browser snapshots for both directions, with no palette tween. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-transition="spread"]::view-transition-old(root) { z-index: 1; }
+  html[data-theme-transition="spread"]::view-transition-new(root) {
+    z-index: 2;
+    animation: theme-spread var(--theme-spread-time, 520ms) cubic-bezier(.32,0,.24,1) both;
+  }
+  @keyframes theme-spread {
+    from { clip-path: circle(0 at var(--theme-origin)); }
+    to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+  }
+
+  #why-ycn[data-sequence] .ycnr-trust-notes > [data-waiting]:not(:focus-within) {
+    clip-path: inset(0 0 100% 0);
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details {
+    padding-inline: var(--space-2);
+    transition: translate 300ms ease, box-shadow 300ms ease;
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details[open]:not([data-closing]) {
+    border-radius: 10px;
+    background: var(--r-surface);
+    border-color: transparent;
+    box-shadow: 0 6px 22px -5px var(--note-glow);
+    translate: 0 -2px;
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details summary::after {
+    transition: transform 300ms cubic-bezier(.25,1.48,.46,1);
+  }
+  #why-ycn[data-sequence] .ycnr-faq-mini details[open]:not([data-closing]) summary::after {
+    color: var(--r-link);
+  }
+}
+
+/* REV22 review surfaces. Static HTML and reduced motion need no pin or mask. */
+#why-ycn[data-review="22"] {
+  --glass-face: var(--r-surface);
+  --glass-glow: color-mix(in srgb, var(--r-link) 17%, transparent);
+  --glass-rim: inset 0 1px 0 color-mix(in srgb, white 16%, transparent),
+    inset 0 0 0 1px var(--r-line);
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes {
+  border: none;
+  gap: 12px;
+}
+/* Keep the lift on hover and focus, but reserve the glow for the newest card. */
+#why-ycn[data-review="22"] .ycnr-trust-notes > div,
+#why-ycn[data-review="22"] .ycnr-trust-notes > div:is(:hover, :focus-visible) {
+  display: grid;
+  grid-template-columns: 1.45em minmax(0, 1fr);
+  font-size: clamp(24px, 2.7vw, 38px);
+  gap: clamp(10px, 1.4vw, 22px);
+  padding: 20px clamp(15px, 2vw, 28px);
+  align-items: center;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--r-link) 5%, transparent), transparent 55%),
+    var(--glass-face);
+  box-shadow: var(--glass-rim), 0 8px 22px -16px rgb(0 12 34 / 32%);
+}
+@supports (backdrop-filter: blur(1px)) {
+  #why-ycn[data-review="22"] .ycnr-trust-notes > div {
+    --glass-face: color-mix(in srgb, var(--r-surface) 78%, transparent);
+    backdrop-filter: blur(14px) saturate(120%);
+  }
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes > div > span {
+  font: 600 1em/1 var(--font-space-grotesk), sans-serif;
+  letter-spacing: -.05em;
+  color: var(--r-secondary);
+  font-variant-numeric: tabular-nums;
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes > div[data-lit-note] {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--r-link) 10%, transparent), transparent 65%),
+    var(--glass-face);
+  box-shadow: var(--glass-rim), 0 8px 30px -6px var(--glass-glow);
+}
+#why-ycn[data-review="22"] .ycnr-trust-notes > div[data-lit-note] > span {
+  color: var(--r-link);
+}
+#why-ycn[data-review="22"] .ycnr-faq-mini > div {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+#why-ycn[data-review="22"] .ycnr-faq-mini details {
+  border: none;
+  border-radius: 14px;
+  padding: 10px clamp(16px, 2vw, 24px);
+  background: var(--r-surface);
+  box-shadow: inset 0 0 0 1px var(--r-line);
+}
+#why-ycn[data-review="22"] .ycnr-faq-mini details[open]:not([data-closing]) {
+  border-radius: 14px;
+  box-shadow: 0 7px 24px -5px var(--glass-glow);
+  /* Keep both 12px gutters exact while lifting the surface with shadow. */
+  translate: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #why-ycn[data-review="22"] .ycnr-faq-mini details {
+    transition: opacity 180ms ease, box-shadow 300ms ease;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  #why-ycn[data-review="22"] .ycnr-faq-mini > div:has(details:is(:hover, :focus-within))
+    details:not(:hover, :focus-within) { opacity: .9; }
+}
+@media (max-width: 600px) {
+  #why-ycn[data-review="22"] .ycnr-faq-mini { padding-inline-start: 6px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ycn-copyright-name { transition: text-shadow 180ms ease-out; }
+  .ycn-copyright-name:hover { text-shadow: 0 0 10px var(--ycn-logo-cyan), 0 0 18px var(--brand-signal); }
+}
+
+/* Align the content columns with the existing hero and footer grid. */
+[data-revision="23"] .ycnr-container { max-width: 1216px; width: min(1216px, 100% - 40px); }
+[data-revision="23"] .ycnr-kicker { font-size: 12px; }
+[data-revision="23"] .ycnr-offers { gap: var(--space-2); }
+[data-revision="23"] .ycnr-offer { padding: var(--space-3); }
+[data-revision="23"] .ycnr-offer h3 { margin-bottom: var(--space-1); }
+[data-revision="23"] .ycnr-numbergrid > li { padding: var(--space-3); }
+[data-revision="23"] .ycnr-numbergrid p { font-size: 14px; }
+[data-revision="23"] :is(.ycnr-numbergrid, .ycnr-trust-notes, .ycnr-faq-mini) h3 {
+  font-size: var(--space-3);
+  line-height: 1.2;
+}
+[data-revision="23"] .ycnr-trust-feature { padding: var(--space-4); }
+[data-revision="23"] :is(.ycnr-trust-feature, .ycnr-final) p:not(.ycnr-kicker) { font-size: 16px; }
+[data-revision="23"] #why-ycn[data-review] .ycnr-faq-mini details,
+[data-revision="23"] #why-ycn[data-review] .ycnr-faq-mini details[open]:not([data-closing]) {
+  border-radius: 16px;
+}
+[data-revision="23"] .ycnr-final-box { border-radius: 24px; }
+@media (max-width: 850px) {
+  [data-revision="23"] .ycnr-split-head { gap: var(--space-2); }
+}
+@media (max-width: 600px) {
+  [data-revision="23"] .ycnr-container { width: calc(100% - 2 * var(--space-2)); }
+  [data-revision="23"] .ycnr-section { padding-block: var(--space-5); }
+  [data-revision="23"] .ycnr-trust-feature,
+  [data-revision="23"] .ycnr-final-box { padding: var(--space-3); }
+  [data-revision="23"] .ycnr-final h2 { font-size: 32px; }
+}

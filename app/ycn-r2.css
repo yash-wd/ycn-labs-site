@@ -178,8 +178,8 @@
 .ycnr-trust-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .ycnr-trust-feature{position:relative;overflow:hidden;min-height:385px;padding:38px;border:1px solid var(--r-line);border-radius:24px;background:linear-gradient(150deg,var(--r-surface) 30%,var(--r-section))}
 .ycnr-trust-overline{color:var(--r-link);font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700}
-.ycnr-trust-glyph{position:absolute;top:24px;right:27px;font-size:clamp(52px,8vw,112px);font-weight:750;letter-spacing:-.11em;line-height:1;color:color-mix(in srgb,var(--r-link) 12%,transparent);user-select:none}
-.ycnr-trust-glyph span{color:var(--r-link)}
+.ycnr-trust-glyph{position:absolute;top:calc(var(--space-4) + var(--space-1) - .5em);right:38px;font-size:clamp(27px,3vw,42px);font-weight:750;letter-spacing:-.045em;line-height:1;color:color-mix(in srgb,var(--r-link) 12%,transparent);user-select:none;pointer-events:none}
+@media(max-width:600px){.ycnr-trust-glyph{top:calc(var(--space-4) - .5em);right:26px}}
 .ycnr-trust-feature h3{font-family:var(--font-space-grotesk,"Space Grotesk"),sans-serif;font-size:clamp(27px,3vw,42px);letter-spacing:-.045em;max-width:425px;line-height:1.14;margin:102px 0 15px;position:relative}
 .ycnr-trust-feature p{color:var(--r-secondary);line-height:1.6;max-width:380px;font-size:15px;margin:0 0 22px}
 .ycnr-trust-feature a,.ycnr-trust-notes a{color:var(--r-link);font-weight:650;text-decoration:underline;text-underline-offset:5px}

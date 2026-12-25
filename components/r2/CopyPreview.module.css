@@ -1,0 +1,53 @@
+/* Reserve a clear view of the copyright at the bottom of the document. */
+.space {
+  height: calc(76px + env(safe-area-inset-bottom));
+}
+.space:has(.row + .row) {
+  height: calc(124px + env(safe-area-inset-bottom));
+}
+.panel {
+  position: fixed;
+  z-index: 100;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
+  width: min(360px, 100vw - 16px);
+  padding: 6px;
+  border: 1px solid var(--control-border);
+  border-radius: 16px;
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--text-primary) 14%, transparent);
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr repeat(5, 44px);
+  align-items: center;
+}
+.row span { padding-left: 4px; }
+.row + .row { margin-top: 4px; }
+.row button {
+  height: 44px;
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+  border: 2px solid var(--bg-surface-elevated);
+  background: var(--bg-surface);
+}
+.row button:hover { border-color: var(--control-border); }
+.row button[aria-pressed="true"] {
+  background: var(--text-primary);
+  color: var(--bg-surface-elevated);
+  font-weight: 800;
+}
+.row button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+@media (max-width: 440px) {
+  :global(body):has(.panel) :global(button.site-top) {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+}

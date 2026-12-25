@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { preview21, preview22 } from "@/lib/motion/preview21";
 import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
@@ -24,6 +25,7 @@ export interface YcnThemeToggleProps {
 export function YcnThemeToggle({ className = "", size = "md" }: YcnThemeToggleProps) {
   const [mounted, setMounted] = useState(false);
   const { theme, setTheme, resolvedTheme } = useTheme();
+  const active = useRef<ViewTransition | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -38,6 +40,51 @@ export function YcnThemeToggle({ className = "", size = "md" }: YcnThemeTogglePr
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (preview21()) {
+      const root = document.documentElement;
+      const change = () => flushSync(() => setTheme(nextTheme));
+      const calm = ["/contact", "/start", "/privacy", "/terms"].includes(location.pathname);
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect || calm || prefersReduced || typeof document.startViewTransition !== "function") {
+        change();
+        return;
+      }
+
+      // Both directions uncover the new snapshot. next-themes applies the
+      // final palette in the update callback, before the browser captures it.
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.style.setProperty("--theme-origin", `${x}px ${y}px`);
+      root.style.setProperty("--theme-radius", `${radius}px`);
+      const slow = preview22();
+      root.dataset.themeTransition = "spread";
+      if (slow) root.style.setProperty("--theme-spread-time", "920ms");
+      let deadline: number | undefined;
+      const transition = document.startViewTransition(() => {
+        change();
+        // Slow snapshot compositing can retain the old page long after the
+        // reveal. Bound the effect from the moment the palette changes.
+        deadline = window.setTimeout(() => {
+          transition.skipTransition();
+          clear();
+        }, slow ? 990 : 600);
+      });
+      const clear = () => {
+        window.clearTimeout(deadline);
+        if (active.current !== transition) return;
+        active.current = null;
+        delete root.dataset.themeTransition;
+        root.style.removeProperty("--theme-spread-time");
+        root.style.removeProperty("--theme-origin");
+        root.style.removeProperty("--theme-radius");
+      };
+      transition.ready.catch(() => { /* A second toggle can skip the snapshot. */ });
+      transition.finished.then(clear, clear);
+      active.current = transition;
+      return;
+    }
 
     // Direct switch if View Transitions API is unsupported or reduced motion requested
     if (
