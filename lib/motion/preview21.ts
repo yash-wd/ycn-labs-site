@@ -1,8 +1,15 @@
-export const localViewer23 = process.env.NEXT_PUBLIC_PROTO_PREVIEW === "23";
+export const localViewer24 = process.env.NEXT_PUBLIC_PROTO_PREVIEW === "24";
+export const localViewer23 = localViewer24 || process.env.NEXT_PUBLIC_PROTO_PREVIEW === "23";
 export const localViewer22 = localViewer23 || process.env.NEXT_PUBLIC_PROTO_PREVIEW === "22";
 
+export function preview24() {
+  return localViewer24 || new URLSearchParams(location.search).get("rev") === "24";
+}
+
 export function preview23() {
-  return localViewer23 || new URLSearchParams(location.search).get("rev") === "23";
+  if (localViewer23) return true;
+  const revision = new URLSearchParams(location.search).get("rev");
+  return revision === "23" || revision === "24";
 }
 
 export function preview22() {

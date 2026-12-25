@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { introduction, useFounderPreview, useReview23 } from "./FounderPreview";
+import { introduction, useFounderPreview, useReview23, useReview24 } from "./FounderPreview";
 import Link from "next/link";
 import { usePageMotion } from "@/lib/motion/use-page-motion";
 import { isCinematicEnabled } from "@/lib/motion/config";
@@ -480,6 +480,7 @@ export function RealisticAutomationDemo({ initialStep = 1 }: RealisticAutomation
 export function HomepageR2() {
   const review = useFounderPreview();
   const polish = useReview23();
+  const revised = useReview24();
   // Only the review pin needs a box around the heading and both columns.
   const Stage = review ? "div" : React.Fragment;
   const motionRef = useRef<HTMLDivElement>(null);
@@ -644,10 +645,12 @@ export function HomepageR2() {
               </p>
             </li>
           </ol>
-          <p className="ycnr-understated">
-            Concept demonstrations are clearly labelled; we do not present them as
-            client results.
-          </p>
+          {!revised && (
+            <p className="ycnr-understated">
+              Concept demonstrations are clearly labelled; we do not present them as
+              client results.
+            </p>
+          )}
         </div>
       </section>
 
@@ -680,12 +683,21 @@ export function HomepageR2() {
                 <div className="ycnr-trust-glyph" aria-hidden="true">
                   YCN
                 </div>
-                <h3>{review ? "Your contact is the founder, start to finish." : "Talk directly with the person building your project."}</h3>
-                <p>
-                  {review
-                    ? "Questions, changes and decisions go to one person. He answers for the work, whoever helps build it."
-                    : "Understand the proposal, see what is being made, and know the next step."}
-                </p>
+                {revised ? (
+                  <>
+                    <h3>“If YCN Labs builds it, I answer for it.”</h3>
+                    <p>Yash, the founder, leads every project and is the one you talk to, from first conversation to handover.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3>{review ? "Your contact is the founder, start to finish." : "Talk directly with the person building your project."}</h3>
+                    <p>
+                      {review
+                        ? "Questions, changes and decisions go to one person. He answers for the work, whoever helps build it."
+                        : "Understand the proposal, see what is being made, and know the next step."}
+                    </p>
+                  </>
+                )}
                 <Link href="/about" className="ycn-v3-link">
                   Meet the founder{" "}
                   <ArrowUpRight
@@ -717,10 +729,11 @@ export function HomepageR2() {
                 <div tabIndex={0}>
                   <span>03</span>
                   <div>
-                    <h3>See honest examples.</h3>
+                    <h3>{revised ? "Own what you pay for." : "See honest examples."}</h3>
                     <p>
-                      Concepts are labelled as concepts—not passed off as client
-                      results.
+                      {revised
+                        ? "Your domain and accounts stay in your name. Custom code is yours once paid in full."
+                        : "Concepts are labelled as concepts—not passed off as client results."}
                     </p>
                   </div>
                 </div>
@@ -748,8 +761,9 @@ export function HomepageR2() {
               <details>
                 <summary>Are the demonstrations real client projects?</summary>
                 <p>
-                  No. The examples marked concept are demonstrations of possible
-                  approaches, not completed client work.
+                  {revised
+                    ? "No. Anything marked example, demo or concept is a demonstration of what we can build, not completed client work."
+                    : "No. The examples marked concept are demonstrations of possible approaches, not completed client work."}
                 </p>
               </details>
               <details>

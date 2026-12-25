@@ -1,5 +1,6 @@
 import { isCinematicEnabled } from "@/lib/motion/config";
 import React from 'react';
+import { ReviewText } from '@/components/r2/FounderPreview';
 import Link from 'next/link';
 import { HeroDeviceVisual } from './HeroDeviceVisual';
 import styles from './HeroSection.module.css';
@@ -14,7 +15,10 @@ export function HeroSection() {
             <span className={styles.accent}>Software that saves time.</span>
           </h1>
           <p className={styles.heroLead} data-motion-hero-support style={{ "--support-index": 0 } as React.CSSProperties}>
-            We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.
+            <ReviewText
+              original="We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving."
+              revised="We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand."
+            />
           </p>
           <div className={styles.ctas} data-motion-hero-support style={{ "--support-index": 1 } as React.CSSProperties}>
             <Link className={`${styles.btn} ${styles.btnPrimary} ycn-v2-cta`} href="/contact" prefetch={false}>

@@ -1,3 +1,4 @@
+import { ReviewText } from "./r2/FounderPreview";
 import { CopyrightName } from "./CopyrightName";
 import Link from "next/link";
 import Image from "next/image";
@@ -32,7 +33,10 @@ export function Footer() {
               </div>
             </Link>
             <p className="type-copy-body text-slate-600 dark:text-slate-400 max-w-sm">
-              YCN Labs — technology and software built around how businesses work.
+              <ReviewText
+                original="YCN Labs — technology and software built around how businesses work."
+                revised="YCN Labs — a founder-led software and web studio in Hyderabad, India."
+              />
             </p>
             <p className="type-caption text-slate-500 dark:text-slate-400">
               Software, engineered to hold up.
@@ -105,7 +109,12 @@ export function Footer() {
 
         <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption text-slate-500 dark:text-slate-400">
           <p>© {new Date().getFullYear()} <CopyrightName />. All rights reserved.</p>
-          <p>Built with Next.js & TypeScript</p>
+          <p>
+            <ReviewText
+              original="Built with Next.js &amp; TypeScript"
+              revised="Your domain and accounts stay in your name."
+            />
+          </p>
         </div>
       </div>
     </footer>
