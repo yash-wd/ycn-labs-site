@@ -1066,14 +1066,16 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   }
 }
 
-/* Let the browser skip distant sections during first paint. Native auto
-   visibility still renders content reached by an early jump or focus.
-   Restore full layout before ScrollTrigger measures pin and reveal offsets. */
-@media (prefers-reduced-motion: no-preference) {
-  .cinematic .ycnr:not([data-layout-ready]) > section:not(#showroom) {
-    content-visibility: auto;
-    contain-intrinsic-block-size: auto 850px;
+/* Render real section heights from first paint. Reserve exactly the two
+   desktop pin distances until ScrollTrigger installs its spacers. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .cinematic .ycnr:not([data-layout-ready]) #how-it-works::after,
+  .cinematic .ycnr:not([data-layout-ready]) #why-ycn::after {
+    content: "";
+    display: block;
+    height: 100vh;
   }
+  .cinematic .ycnr:not([data-layout-ready]) #why-ycn::after { height: 85vh; }
 }
 
 /* Shared layout track reserves the tallest demo without exposing inactive

@@ -17,29 +17,35 @@ function startLogo() {
   let flight: Animation | undefined;
   let firstFrame: number | undefined;
   let artwork: HTMLImageElement | undefined;
+  let landing: number | undefined;
   // Fetch the full-resolution CSS replacement as soon as the theme is
   // known. In WebKit the second rendering opportunity can be much later.
   function prepareArtwork() {
     if (artwork || signal.aborted) return;
     artwork = new Image();
     artwork.fetchPriority = "high";
-    artwork.addEventListener("load", () => {
-      if (firstFrame !== undefined) begin();
-    }, { once: true, signal });
-    artwork.src = "/brand/ycn-logo-" + (root.classList.contains("dark") ? "dark" : "light") + "-transparent-448.png";
+    artwork.addEventListener("load", begin, { once: true, signal });
+    // This script precedes next-themes. Match its "theme" key and dark
+    // default so we need not wait for the hydration script to set a class.
+    let light = root.classList.contains("light");
+    if (!root.matches(".light, .dark")) {
+      try { light = localStorage.getItem("theme") === "light"; } catch { /* Storage disabled. */ }
+    }
+    artwork.src = "/brand/ycn-logo-" + (light ? "light" : "dark") + "-transparent-448.png";
     const preload = document.createElement("link");
     preload.rel = "preload";
     preload.as = "image";
     preload.href = artwork.src;
     document.head.append(preload);
-    theme.disconnect();
   }
-  const theme = new MutationObserver(() => {
-    if (root.matches(".light, .dark")) prepareArtwork();
-  });
-  theme.observe(root, { attributes: true, attributeFilter: ["class"] });
+  // The parser and the image can finish in either order. Start at the
+  // first opportunity when both are ready, before hydration can delay a frame.
+  const parser = new MutationObserver(begin);
+  parser.observe(root, { childList: true, subtree: true });
+  prepareArtwork();
   function finish() {
-    theme.disconnect();
+    parser.disconnect();
+    clearTimeout(landing);
     events.abort();
     flight?.cancel();
     delete root.dataset.logoFlight;
@@ -48,16 +54,14 @@ function startLogo() {
     if (signal.aborted || flight) return;
     // Paint Timing is unavailable in some engines. Use the first rendering
     // opportunity there. The deadline applies only before the entrance.
-    firstFrame ??= performance.now();
+    const now = performance.now();
     const paint = performance.getEntriesByName("first-paint")[0]?.startTime
       ?? performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? firstFrame;
-    if (performance.now() - paint > 400) return finish();
+    if (paint !== undefined && now - paint > 400) return finish();
     const mark = document.getElementById("navbar-logo-image");
-    if (mark) prepareArtwork();
-    if (!mark || !artwork?.complete || !artwork.naturalWidth || !mark.offsetWidth) {
-      requestAnimationFrame(begin);
-      return;
-    }
+    if (!mark || !artwork?.complete || !artwork.naturalWidth || !mark.offsetWidth) return;
+    parser.disconnect();
+    width = innerWidth;
     const box = mark.getBoundingClientRect();
     const dx = innerWidth / 2 - box.left - box.width / 2;
     const dy = innerHeight / 2 - box.top - box.height / 2;
@@ -80,17 +84,18 @@ function startLogo() {
       { ...frames[40], offset: 1 },
     ], { duration: 2050, fill: "both" });
     flight.onfinish = finish;
+    // Some engines queue finish events for a later frame. Release the
+    // backdrop at the completed endpoint even if that event is still queued.
+    landing = window.setTimeout(() => {
+      if (flight?.playState === "finished") finish();
+    }, 2050);
     root.dataset.logoFlight = "";
     // WebKit can defer the animation's implicit start by another frame
     // after the image load event. Give both layers one explicit origin.
-    // Before first paint in Paint Timing engines keep their native start.
-    if (!("PerformancePaintTiming" in window) || performance.getEntriesByName("first-paint").length) {
-      const start = performance.now();
-      flight.startTime = start;
-      for (const layer of document.querySelector(".logo-field")?.getAnimations() ?? []) {
-        layer.startTime = start;
-      }
-    }
+    const layers = document.querySelector(".logo-field")?.getAnimations() ?? [];
+    const start = performance.now();
+    flight.startTime = start;
+    for (const layer of layers) layer.startTime = start;
   }
   for (const event of ["wheel", "touchstart", "pointerdown", "keydown", "focusin", "pagehide"]) {
     window.addEventListener(event, finish, { capture: true, passive: true, signal });
@@ -101,7 +106,12 @@ function startLogo() {
     else finish();
   }, { signal });
   reduced.addEventListener("change", finish, { signal });
-  requestAnimationFrame(begin);
+  requestAnimationFrame(function checkFrame() {
+    if (signal.aborted || flight) return;
+    firstFrame ??= performance.now();
+    begin();
+    if (!signal.aborted && !flight) requestAnimationFrame(checkFrame);
+  });
 }
 
 export const logoEntrance = ";(" + startLogo.toString() + ")();";

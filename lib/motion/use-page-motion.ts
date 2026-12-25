@@ -53,10 +53,11 @@ export function usePageMotion(
       void Promise.all([import("./cinematic"), document.fonts.ready]).then(([module]) => {
         detach();
         if (cancelled) return;
-        root.setAttribute("data-layout-ready", "");
-        // Establish the two desktop hold distances before the first scroll.
-        // Deferring twice could lengthen the page beneath a moving visitor.
-        const frame = requestAnimationFrame(() => { dispose = module.mountCinematic(root); });
+        // Swap the two CSS reservations for live pin spacers in the same frame.
+        const frame = requestAnimationFrame(() => {
+          root.setAttribute("data-layout-ready", "");
+          dispose = module.mountCinematic(root);
+        });
         cancelIdle = () => cancelAnimationFrame(frame);
       }, (error: unknown) => {
         if (cancelled) return;
