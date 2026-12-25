@@ -33,7 +33,6 @@ const nextConfig = {
       "media-src 'none'",
       "worker-src 'none'",
       "manifest-src 'self'",
-      "upgrade-insecure-requests",
     ].join("; ") + ";";
 
     const securityHeaders = [
@@ -59,7 +58,7 @@ const nextConfig = {
       },
     ];
 
-    if (isCompiledBuild) {
+    if (isCompiledBuild && process.env.NEXT_PUBLIC_SITE_ENV !== "production") {
       securityHeaders.push({
         key: "Content-Security-Policy-Report-Only",
         value: reportOnlyCsp,
