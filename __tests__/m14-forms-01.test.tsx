@@ -180,10 +180,10 @@ describe("YCN-FULL-V1-M14-FORMS-01 + Amendment 1", () => {
     expect(briefMail.text).toContain("Menu photos ready.");
   });
 
-  it("C7: FORM_NOTICE_V2_TEXT matches SHA-256 7673bc69881b2abe39287838bf74ea4631d19825a45d33d4dbf17908b78afb5e", () => {
+  it("C7: FORM_NOTICE_V2_TEXT matches SHA-256 b393966f4a7d45a01f365ea731ee749c09f99a358f66942e950f601267437c49", () => {
     const digest = crypto.createHash("sha256").update(FORM_NOTICE_V2_TEXT, "utf8").digest("hex");
     expect(FORM_NOTICE_V2_SHA256).toBe(
-      "7673bc69881b2abe39287838bf74ea4631d19825a45d33d4dbf17908b78afb5e"
+      "b393966f4a7d45a01f365ea731ee749c09f99a358f66942e950f601267437c49"
     );
     expect(digest).toBe(FORM_NOTICE_V2_SHA256);
     expect(FORM_NOTICE_V2_VERSION_ID).toBe("ycn-enquiry-notice-v2");

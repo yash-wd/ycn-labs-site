@@ -31,7 +31,7 @@ export function FormSubmitButton({
         type="button"
         aria-disabled="true"
         data-testid="form-preload-button"
-        className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs min-h-[44px] cursor-wait"
+        className="ycn-form-primary w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs min-h-[44px] cursor-wait"
       >
         <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
         <span>{FORMS_COPY.loadingButton}</span>
@@ -46,7 +46,7 @@ export function FormSubmitButton({
         disabled={isSubmitting || isPreviewMode}
         aria-disabled={isSubmitting || isPreviewMode}
         title={isPreviewMode ? previewTitle : undefined}
-        className={`w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] cursor-pointer ${
+        className={`ycn-form-primary w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] hover:bg-[var(--action-blue-hover)] text-[var(--text-on-action)] font-semibold text-sm normal-case tracking-[0.01em] shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] min-h-[44px] cursor-pointer ${
           isSubmitting
             ? "disabled:opacity-100 disabled:cursor-wait"
             : "disabled:opacity-50 disabled:cursor-not-allowed"

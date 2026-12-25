@@ -78,8 +78,9 @@ describe("POLISH-NAV-07: Repair Menu Morph & DOM Contract Suite", () => {
 
   describe("2. Single-Run Animation & Re-render Prevention", () => {
     it("does NOT include isRailVisible in useEffect dependency array to prevent timeline double-run", () => {
-      expect(headerSource).toContain("}, [isDesktopExpanded]);");
+      expect(headerSource).toContain("}, [isDesktopExpanded, calm]);");
       expect(headerSource).not.toContain("}, [isDesktopExpanded, isRailVisible]);");
+      expect(headerSource).not.toContain("}, [isDesktopExpanded, calm, isRailVisible]);");
     });
 
     it("uses hasDesktopOpenedRef to guard close animation execution", () => {

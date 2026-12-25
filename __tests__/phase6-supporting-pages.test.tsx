@@ -35,7 +35,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain('href="/what-we-solve"');
       expect(html).toContain("What We Solve");
       expect(html).not.toContain('href="/what-we-build"');
-      expect(html).toContain("YCN Labs — technology and software built around how businesses work.");
+      expect(html).toContain("YCN Labs — a founder-led software and web studio in Hyderabad, India.");
       expect(html).toContain("Software, engineered to hold up.");
       expect(html).toContain('href="/credits"');
       expect(html).toContain('href="/privacy"');
@@ -60,7 +60,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("A page, a shared sheet, or custom software?");
       expect(html).toContain("Sometimes the answer is a better spreadsheet.");
       expect(html).toContain("Start a Project");
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
     });
 
     it("contains zero unverified digital-marketing or cybersecurity claims", () => {
@@ -115,7 +115,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("What we need from you");
       expect(html).toContain("What if the plan changes?");
       expect(html).toContain("Start a Project");
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
       expect(html).toContain("Handover of domain access, accounts and documentation, as listed in your agreement.");
       expect(html).toContain("Fixes and support after launch, as written in your agreement.");
       expect(html).not.toContain("Post-launch warranty fixes");
@@ -160,7 +160,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("Before work starts, the agreement sets out plainly what you own and what is licensed.");
       expect(html).not.toContain("No proprietary lock-in");
       expect(html).toContain("The founder leads every project.");
-      expect(html).toContain("When a project needs more hands, we will bring in specialists");
+      expect(html).toContain("When a project needs more hands, we will bring in others to help");
       expect(html).not.toContain("Yaseen leads every project");
       expect(html).toContain("Tell us what you&#x27;re trying to make easier.");
       expect(html).not.toContain("Tell me what");
@@ -310,7 +310,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("This path does not go anywhere.");
       expect(html).toContain('href="/"');
       expect(html).toContain('href="/work"');
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
       expect(html).toContain("Start a Project");
     });
   });

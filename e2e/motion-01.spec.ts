@@ -100,11 +100,12 @@ test.describe("YCN-FULL-V1-M14-MOTION-01 Spec T1-T7", () => {
     const page = await ctx.newPage();
     await page.goto("/what-we-solve", { waitUntil: "networkidle" });
     await page.evaluate(() => {
-      const cta = document.querySelector('[data-motion-section] a[href="/contact"]') as HTMLElement | null;
-      cta?.focus();
+      const cta = document.querySelector('[data-motion-section] a[href="/start"]') as HTMLElement | null;
+      if (!cta) throw Error("Missing project link");
+      cta.focus();
     });
     const opacity = await page.evaluate(() => {
-      const sec = document.querySelector('[data-motion-section] a[href="/contact"]')?.closest("[data-motion-section]") as HTMLElement | null;
+      const sec = document.querySelector('[data-motion-section] a[href="/start"]')?.closest("[data-motion-section]") as HTMLElement | null;
       return sec ? parseFloat(getComputedStyle(sec).opacity) : 1;
     });
     expect(opacity).toBe(1);
