@@ -66,7 +66,10 @@ function startLogo(lightLogo: string, darkLogo: string) {
     const box = mark.getBoundingClientRect();
     const dx = innerWidth / 2 - box.left - box.width / 2;
     const dy = innerHeight / 2 - box.top - box.height / 2;
-    const scale = Math.min(innerWidth * (innerWidth < 730 ? .5 : .245), innerHeight * .48) / box.width;
+    // Keep the phone entrance secondary to the offer, including on wide
+    // phones. The resting dimensions still come from the actual header.
+    const openingWidth = innerWidth < 730 ? Math.min(innerWidth * .5, 160) : innerWidth * .245;
+    const scale = Math.min(openingWidth, innerHeight * .48) / box.width;
     const frames = Array.from({ length: 41 }, (_, i) => {
       const t = i / 40;
       const u = t * t * (3 - 2 * t);
