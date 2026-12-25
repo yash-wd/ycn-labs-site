@@ -79,11 +79,9 @@ export default function AboutPage() {
               Founder-led studio
             </h2>
             <p style={{ marginBottom: "14px" }}>
-              YCN Labs is a founder-led studio. The founder leads every project. When a project needs more hands, we will bring in specialists, and you will be told who is doing what before work starts.
+              YCN Labs is a founder-led studio. The founder leads every project. When a project needs more hands, we will bring in others to help, and you will be told who is doing what before work starts. Whoever helps, the founder stays accountable for the work.
             </p>
-            <p>
-              You communicate directly with the person responsible for the delivery. There are no account managers in the middle and no unexpected subcontractors.
-            </p>
+            <p>You communicate directly with the person responsible for the delivery. There are no account managers in the middle.</p>
             <p style={{ marginTop: "14px", fontSize: "0.88rem", color: "var(--text-secondary)" }}>
               We care about clarity on the surface and engineering discipline underneath. We do not present concepts as client work or future capabilities as services already proven.
             </p>
@@ -120,7 +118,7 @@ export default function AboutPage() {
               A short description of where your day gets slowed down is all we need to start.
             </p>
           </div>
-          <Link href="/contact" className={`${styles.ctaButton} ycn-v2-cta`}>
+          <Link href="/start" className={`${styles.ctaButton} ycn-v2-cta`}>
             Start a Project <ArrowUpRight size={16} strokeWidth={2} className="ycn-v2-arrow" aria-hidden="true" />
           </Link>
         </section>

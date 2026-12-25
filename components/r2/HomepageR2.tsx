@@ -3,6 +3,7 @@
 import React, { useState, useRef } from "react";
 import Link from "next/link";
 import { usePageMotion } from "@/lib/motion/use-page-motion";
+import { isCinematicEnabled } from "@/lib/motion/config";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -478,17 +479,17 @@ export function RealisticAutomationDemo({ initialStep = 1 }: RealisticAutomation
 export function HomepageR2() {
   const motionRef = useRef<HTMLDivElement>(null);
   // M4 fix: Home hero G1/G2 use CSS-only first-paint keyframes; GSAP handles sections/cards only.
-  usePageMotion(motionRef, { deferHero: true });
+  usePageMotion(motionRef, { deferHero: true, cinematic: isCinematicEnabled() });
 
   return (
-    <div ref={motionRef} className="ycnr" data-ycn-prototype="R2">
+    <div ref={motionRef} className="ycnr">
       {/* 1. HERO SECTION (Approved Two-Device Hero) */}
       <div id="hero-foundation-root">
         <HeroSection />
       </div>
 
       {/* 2. SIX-MODE INTERACTIVE SHOWROOM */}
-      <ShowroomFoundation />
+      <ShowroomFoundation cinematic={isCinematicEnabled()} />
 
       {/* 3. WHAT WE BUILD (Bento Services) */}
       <section
@@ -638,10 +639,6 @@ export function HomepageR2() {
               </p>
             </li>
           </ol>
-          <p className="ycnr-understated">
-            Concept demonstrations are clearly labelled; we do not present them as
-            client results.
-          </p>
         </div>
       </section>
 
@@ -653,68 +650,64 @@ export function HomepageR2() {
         data-motion-section
       >
         <div className="ycnr-container">
-          <div className="ycnr-split-head">
-            <div>
-              <p className="ycnr-kicker">Accountability</p>
-              <h2 className="ycnr-h2" id="ycnr-trust-heading">
-                Founder-led.
-                <br />
-                Fully accountable.
-              </h2>
-            </div>
-            <p className="ycnr-section-lead">
-              The founder leads every project. When a project needs more hands,
-              we will bring in specialists, and you will be told who is doing
-              what before work starts.
-            </p>
-          </div>
-          <div className="ycnr-trust-layout">
-            <div className="ycnr-trust-feature">
-              <span className="ycnr-trust-overline">Who you work with</span>
-              <div className="ycnr-trust-glyph" aria-hidden="true">
-                YCN
+          <div>
+            <div className="ycnr-split-head">
+              <div>
+                <p className="ycnr-kicker">Accountability</p>
+                <h2 className="ycnr-h2" id="ycnr-trust-heading">
+                  Founder-led.
+                  <br />
+                  Fully accountable.
+                </h2>
               </div>
-              <h3>Talk directly with the person building your project.</h3>
-              <p>
-                Understand the proposal, see what is being made, and know the next
-                step.
+              <p className="ycnr-section-lead">
+                The founder leads every project. When a project needs more hands, we will bring in others to help, and you will be told who is doing what before work starts.
               </p>
-              <Link href="/about" className="ycn-v3-link">
-                Meet the founder{" "}
-                <ArrowUpRight
-                  size={14}
-                  strokeWidth={2}
-                  style={{ display: "inline", verticalAlign: "middle" }}
-                  aria-hidden="true"
-                />
-              </Link>
             </div>
-            <div className="ycnr-trust-notes">
-              <div>
-                <span>01</span>
-                <div>
-                  <h3>Agree on the scope.</h3>
-                  <p>Know what is included before development begins.</p>
+            <div className="ycnr-trust-layout">
+              <div className="ycnr-trust-feature">
+                <span className="ycnr-trust-overline">Who you work with</span>
+                <div className="ycnr-trust-glyph" aria-hidden="true">
+                  YCN
                 </div>
+                <h3>We speak business, not code.</h3>
+                <p>You describe the problem in your own words. We handle the technical side and explain each choice simply.</p>
+                <Link href="/about" className="ycn-v3-link">
+                  Meet the founder{" "}
+                  <ArrowUpRight
+                    size={14}
+                    strokeWidth={2}
+                    style={{ display: "inline", verticalAlign: "middle" }}
+                    aria-hidden="true"
+                  />
+                </Link>
               </div>
-              <div>
-                <span>02</span>
-                <div>
-                  <h3>Review the work.</h3>
-                  <p>
-                    See progress and ask questions without needing technical
-                    language.
-                  </p>
+              <div className="ycnr-trust-notes">
+                <div tabIndex={0}>
+                  <span>01</span>
+                  <div>
+                    <h3>Agree on the scope.</h3>
+                    <p>Know what is included before development begins.</p>
+                  </div>
                 </div>
-              </div>
-              <div>
-                <span>03</span>
-                <div>
-                  <h3>See honest examples.</h3>
-                  <p>
-                    Concepts are labelled as concepts—not passed off as client
-                    results.
-                  </p>
+                <div tabIndex={0}>
+                  <span>02</span>
+                  <div>
+                    <h3>Review the work.</h3>
+                    <p>
+                      See progress and ask questions without needing technical
+                      language.
+                    </p>
+                  </div>
+                </div>
+                <div tabIndex={0}>
+                  <span>03</span>
+                  <div>
+                    <h3>Own what you pay for.</h3>
+                    <p>
+                      Your domain and accounts stay in your name. Custom code is yours once paid in full.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -740,8 +733,23 @@ export function HomepageR2() {
               <details>
                 <summary>Are the demonstrations real client projects?</summary>
                 <p>
-                  No. The examples marked concept are demonstrations of possible
-                  approaches, not completed client work.
+                  No. Anything marked example, demo or concept is a demonstration of what we can build, not completed client work.
+                </p>
+              </details>
+              <details>
+                <summary>How do we agree on the timeline?</summary>
+                <p>
+                  We agree it in writing once the scope is clear. It also depends on
+                  receiving your content, access and feedback on time.
+                </p>
+              </details>
+              <details>
+                <summary>What support do I get after launch?</summary>
+                <p>
+                  For 30 days after launch, we fix anything in our own work that does
+                  not match the agreed specification, free of charge. Changes, new
+                  features and content updates are quoted separately or covered by
+                  optional maintenance.
                 </p>
               </details>
             </div>
@@ -768,7 +776,7 @@ export function HomepageR2() {
               </p>
             </div>
             <div className="ycnr-final-actions">
-              <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/contact">
+              <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/start">
                 Start a Project{" "}
                 <ArrowUpRight
                   size={15}

@@ -121,7 +121,7 @@ export default function EngineeringPage() {
               Ask us any technical question about architecture, data safety, or hosting for your project.
             </p>
           </div>
-          <Link href="/contact" className={styles.ctaButton}>
+          <Link href="/start" className={styles.ctaButton}>
             Start a Project <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
           </Link>
         </section>

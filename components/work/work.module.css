@@ -12,7 +12,7 @@
 .hero h1 em{color:var(--w-accent);font-style:normal}
 .heroLead{font-size:clamp(1.05rem,1.55vw,1.32rem);line-height:1.65;max-width:760px;color:var(--w-muted);margin:24px 0 0}
 .heroActions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:30px}
-.primaryAction,.secondaryAction{display:inline-flex;justify-content:center;align-items:center;gap:18px;min-height:48px;border-radius:10px;text-decoration:none;font-weight:650;padding:12px 19px;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.primaryAction,.secondaryAction{display:inline-flex;justify-content:center;align-items:center;gap:18px;min-height:48px;border-radius:var(--radius-control);text-decoration:none;font-weight:650;padding:12px var(--space-3);transition:transform .18s ease,background .18s ease,border-color .18s ease}
 .primaryAction{background:var(--w-accent);color:var(--w-actionText);border:1px solid transparent}
 .secondaryAction{border:1px solid var(--w-line);color:var(--w-ink);background:var(--w-paper)}
 .primaryAction:hover,.secondaryAction:hover{transform:translateY(-2px)}
@@ -116,3 +116,10 @@
 @media (max-width:700px){.container{width:calc(100% - 32px)}.hero{padding:80px 0 70px}.hero h1{font-size:clamp(2.7rem,12vw,4.1rem)}.sectionHeading{grid-template-columns:1fr;gap:15px}.portfolioSection,.articleSection,.interactiveSection{padding:55px 0}.grid{gap:15px}.featureCard,.card{grid-column:span 12;display:flex;flex-direction:column}.cardBody,.featureCard .cardBody{padding:25px}.featureCard h3{font-size:2rem}.cardVisual,.featureCard .cardVisual{min-height:220px;padding:12px}.visual{min-height:220px}.detailHero{padding:35px 0 55px}.detailHeroGrid,.articleLayout{grid-template-columns:1fr}.detailHeroGrid .visual{min-height:250px}.backLink{margin-bottom:24px}.decisionList{grid-template-columns:1fr}.closingGrid{align-items:flex-start;flex-direction:column}.closing{padding:64px 0}.demoArea{padding:25px 16px}.infoList>div{grid-template-columns:1fr;gap:4px}.miniSplit{gap:8px}.miniPanel{padding:10px}.miniSplit strong{font-size:1.24rem}.miniNav span{display:none}}
 @media(prefers-reduced-motion:reduce){.work *, .work *::before,.work *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(forced-colors:active){.visual,.card,.featureCard,.demoWrapper,.feedback{border:1px solid CanvasText}.hero::before,.visual::before{display:none}.status{border:1px solid CanvasText}}
+
+@media (max-width: 640px) {
+  .visualInternal { height: auto; }
+  .diagramChain { flex-direction: column; flex-wrap: nowrap; margin-block: 16px; }
+  .diagramChain span { width: 100%; flex: none; }
+  .diagramChain svg { display: block; transform: rotate(90deg); }
+}
