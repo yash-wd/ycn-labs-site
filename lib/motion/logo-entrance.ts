@@ -12,8 +12,10 @@ function startLogo(lightLogo: string, darkLogo: string) {
   const root = document.documentElement;
   // Mobile engines announce layout and toolbar changes on startup.
   // Compare stable layout widths, not the pre-viewport document size.
-  let width = innerWidth;
-  document.addEventListener("DOMContentLoaded", () => { width = innerWidth; }, { once: true });
+  // Reading innerWidth in the document head forces a synchronous layout.
+  // Use the first frame as the baseline once the mobile viewport is set.
+  let width: number | undefined;
+  let activeMark: HTMLElement | undefined;
   const events = new AbortController();
   const signal = events.signal;
   let flight: Animation | undefined;
@@ -50,7 +52,7 @@ function startLogo(lightLogo: string, darkLogo: string) {
     events.abort();
     flight?.cancel();
     delete root.dataset.logoFlight;
-    root.style.removeProperty("--entrance-mark");
+    activeMark?.style.removeProperty("--entrance-mark");
   }
   function begin() {
     if (signal.aborted || flight) return;
@@ -93,7 +95,8 @@ function startLogo(lightLogo: string, darkLogo: string) {
     landing = window.setTimeout(() => {
       if (flight?.playState === "finished") finish();
     }, 2050);
-    root.style.setProperty("--entrance-mark", 'url("' + artwork.src + '")');
+    activeMark = mark;
+    mark.style.setProperty("--entrance-mark", 'url("' + artwork.src + '")');
     root.dataset.logoFlight = "";
     // WebKit can defer the animation's implicit start by another frame
     // after the image load event. Give both layers one explicit origin.
@@ -108,7 +111,7 @@ function startLogo(lightLogo: string, darkLogo: string) {
     window.addEventListener(event, finish, { capture: true, passive: true, signal });
   }
   window.addEventListener("resize", () => {
-    if (innerWidth === width) return;
+    if (width === undefined || innerWidth === width) return;
     if (!flight && document.readyState === "loading") width = innerWidth;
     else finish();
   }, { signal });
@@ -116,6 +119,7 @@ function startLogo(lightLogo: string, darkLogo: string) {
   requestAnimationFrame(function checkFrame() {
     if (signal.aborted || flight) return;
     firstFrame ??= performance.now();
+    width ??= innerWidth;
     begin();
     if (!signal.aborted && !flight) requestAnimationFrame(checkFrame);
   });
