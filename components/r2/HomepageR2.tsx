@@ -822,7 +822,7 @@ export function HomepageR2() {
               </p>
             </div>
             <div className="grid min-w-0 gap-4">
-              <div className="ycnr-final-actions flex flex-wrap gap-4">
+              <div className="ycnr-final-actions">
                 <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/start">
                   Start a Project{" "}
                   <ArrowUpRight
@@ -841,7 +841,7 @@ export function HomepageR2() {
                   Chat on WhatsApp
                 </a>
               </div>
-              <p>We reply within one business day on WhatsApp and two by email.</p>
+              <p>We reply within one business day on WhatsApp and two by&nbsp;email.</p>
             </div>
           </div>
         </div>

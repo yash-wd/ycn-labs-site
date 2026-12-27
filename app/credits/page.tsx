@@ -31,7 +31,7 @@ export default function CreditsPage() {
           Photos and video
         </p>
         <p className="type-copy-body text-[var(--text-secondary)]">
-          The pages do not currently show any third-party photos or video. The demonstration screens are drawn in code by YCN Labs, and the names in them are illustrative.
+          Apart from the founder portrait below, the pages do not currently show any third-party photos or video. The demonstration screens are drawn in code by YCN Labs, and the names in them are illustrative.
         </p>
         <p className="type-copy-body text-[var(--text-secondary)]">
           Founder portrait: studio photograph of Yaseen Sayyad, with some AI-assisted edits.

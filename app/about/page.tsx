@@ -70,7 +70,7 @@ export default function AboutPage() {
                 type="image/webp"
                 srcSet={`${FOUNDER_PHOTO} 1x, /founder/yaseen-640.webp 2x, /founder/yaseen-960.webp 3x`}
               />
-              <Image unoptimized src={FOUNDER_PHOTO} width={320} height={400} alt="Yaseen Sayyad, founder of YCN Labs" />
+              <Image unoptimized className="h-full w-full object-cover" src={FOUNDER_PHOTO} width={320} height={400} alt="Yaseen Sayyad, founder of YCN Labs" />
             </picture>
             <a
               className="mt-2 inline-flex min-h-11 items-center text-[var(--link-text)] underline underline-offset-4 hover:decoration-2 active:opacity-80"

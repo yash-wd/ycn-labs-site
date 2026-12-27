@@ -11,7 +11,7 @@ const home = renderToStaticMarkup(<HomepageR2 />);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
 
 describe("LAUNCH-ADD-01", () => {
-  it("credits the portrait and links to the studio from both locations", () => {
+  it("credits the portrait and links to Instagram from both locations", () => {
     expect(text(renderToStaticMarkup(<CreditsPage />))).toContain(
       "Founder portrait: studio photograph of Yaseen Sayyad, with some AI-assisted edits."
     );
