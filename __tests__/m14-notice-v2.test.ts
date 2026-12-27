@@ -200,13 +200,13 @@ describe("YCN-FULL-V1-M14-NOTICE-01 Verification Suite", () => {
     Object.assign(process.env, savedEnv);
   });
 
-  it("Scope A & E: rendered /privacy text equals canonical v2 snapshot (whitespace-normalised), keeps v2 label & noindex", () => {
+  it("Scope A & E: rendered /privacy text equals canonical v2 snapshot (whitespace-normalised), has v2 launch label and defaults to noindex", () => {
     const html = renderToString(React.createElement(PrivacyPage));
     const renderedLines = extractLinesFromRenderedPrivacyHtml(html);
 
     const expectedLines = [
       "Privacy Policy",
-      "Version 2 · Final draft · Not yet in force",
+      "Version 2 · In force from 28 December 2026",
       ...FORM_NOTICE_V2_TEXT.split("\n").map((line) => line.replace(/^- /, "")),
     ]
       .map((line) => line.trim())
@@ -214,7 +214,7 @@ describe("YCN-FULL-V1-M14-NOTICE-01 Verification Suite", () => {
 
     expect(renderedLines).toEqual(expectedLines);
     expect(renderedLines.join("\n")).not.toContain("[");
-    expect(html).toContain("Version 2 · Final draft · Not yet in force");
+    expect(html).toContain("Version 2 · In force from 28 December 2026");
     expect(html).not.toContain("Version 1 · Draft · Not yet in force");
     expect(html).toContain('<ul class="list-disc pl-5 space-y-1.5">');
     expect(html).not.toContain("list-none");
