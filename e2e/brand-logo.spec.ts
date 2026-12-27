@@ -26,6 +26,41 @@ for (const theme of ["light", "dark"]) {
       await page.addInitScript(t => localStorage.setItem("theme", t), theme);
     });
 
+    for (const route of routes.filter(r => r === "/" || r.startsWith("/work"))) {
+      test("continuous background behind the header on " + route, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto(route);
+        for (const width of [393, 1440]) {
+          await page.setViewportSize({ width, height: width === 393 ? 852 : 900 });
+          await page.evaluate(() => document.fonts.ready);
+          const png = await page.screenshot({ clip: { x: 0, y: 0, width, height: 131 }, scale: "css" });
+          const edges = await page.evaluate(async data => {
+            const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+            const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+            const canvas = document.createElement("canvas");
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const ctx = canvas.getContext("2d")!;
+            ctx.drawImage(image, 0, 0);
+            image.close();
+            // Sample outside the logo and menu. Check both sharp and blurred seams.
+            return [5, canvas.width - 5].map(x => {
+              const pixels = ctx.getImageData(x, 0, 1, canvas.height).data;
+              const delta = (a: number, b: number) => Math.max(...[0, 1, 2].map(c =>
+                Math.abs(pixels[4 * a + c] - pixels[4 * b + c])));
+              let step = 0;
+              for (let y = 1; y < canvas.height; y++) step = Math.max(step, delta(y, y - 1));
+              return { x, step, band: delta(26, 90) };
+            });
+          }, png.toString("base64"));
+          for (const { x, step, band } of edges) {
+            expect.soft(step, width + " adjacent rows at x=" + x).toBeLessThanOrEqual(2);
+            expect.soft(band, width + " y26 vs y90 at x=" + x).toBeLessThanOrEqual(2);
+          }
+        }
+      });
+    }
+
     for (const route of routes) {
       test("first content clears the fixed header on " + route, async ({ page }) => {
         const response = await page.goto(route);

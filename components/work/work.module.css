@@ -2,6 +2,11 @@
    Candidate A into global semantic theme tokens; NO new permanent palette. */
 .work{--w-bg:#F7FAFC;--w-paper:#FFFFFF;--w-surface:#EDF3F8;--w-ink:#0B1220;--w-muted:#40536B;--w-line:#D7E1EB;--w-accent:#0470B4;--w-actionText:#FFFFFF;--w-aura:rgba(4,112,180,.10);color:var(--w-ink);background:var(--w-bg);font-family:var(--font-inter),Inter,system-ui,sans-serif;min-width:0}
 :global(.dark) .work{--w-bg:#080D16;--w-paper:#121D2E;--w-surface:#0D1522;--w-ink:#F4F8FC;--w-muted:#B4C1D1;--w-line:#243247;--w-accent:#02C1F7;--w-actionText:#071018;--w-aura:rgba(2,193,247,.12)}
+/* Paint the Work canvas through the extra header clearance. */
+.work {
+  margin-top: calc(-1 * var(--header-offset));
+  padding-top: var(--header-offset);
+}
 .work *, .work *::before,.work *::after{box-sizing:border-box}
 .work a:focus-visible,.work button:focus-visible,.work input:focus-visible,.work select:focus-visible{outline:3px solid var(--w-accent);outline-offset:3px}
 .container{width:min(1200px,calc(100% - 40px));margin:0 auto}

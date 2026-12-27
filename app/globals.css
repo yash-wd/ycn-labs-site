@@ -502,7 +502,16 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
 }
 
 /* Each route already includes the original 64px clearance in its top spacing. */
-#main-content { padding-top: calc(var(--header-height) - 64px); }
+#main-content {
+  --header-offset: calc(var(--header-height) - 64px);
+  padding-top: var(--header-offset);
+}
+
+/* Extend the homepage canvas under the bar without moving its content. */
+#main-content .ycnr {
+  margin-top: calc(-1 * var(--header-offset));
+  padding-top: var(--header-offset);
+}
 
 #mobile-nav-sheet {
   max-height: calc(100dvh - var(--header-height) - 20px);
