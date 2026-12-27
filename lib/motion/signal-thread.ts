@@ -69,7 +69,9 @@ export function signalThread(root: HTMLElement, phone: HTMLElement, desktop: boo
     const drawn = a.length + (b.length - a.length) * fraction;
     path.style.strokeDashoffset = String(length - drawn);
     const point = path.getPointAtLength(drawn + extension);
-    head.style.transform = "translate(" + point.x + "px," + point.y + "px)";
+    // Path interpolation can drift a fraction of a pixel off the phone rail.
+    const x = !desktop && Math.abs(point.x - 4) < .001 ? 4 : point.x;
+    head.style.transform = "translate(" + x + "px," + point.y + "px)";
     head.style.opacity = drawn > 0 ? "1" : "0";
     for (const stop of stops) stop.node.style.opacity = drawn >= stop.length ? "1" : "0";
     const founder = stops[3];

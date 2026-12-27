@@ -1069,13 +1069,20 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
 /* Render real section heights from first paint. Reserve exactly the two
    desktop pin distances until ScrollTrigger installs its spacers. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
-  .cinematic .ycnr:not([data-layout-ready]) #how-it-works::after,
-  .cinematic .ycnr:not([data-layout-ready]) #why-ycn::after {
+  .cinematic .ycnr:not([data-layout-ready]) #how-it-works::after {
     content: "";
     display: block;
     height: 100vh;
   }
-  .cinematic .ycnr:not([data-layout-ready]) #why-ycn::after { height: 85vh; }
+  .cinematic .ycnr[data-founder-fit] .ycnr-founder-track::after {
+    content: "";
+    display: block;
+    height: round(nearest, 85vh, 1px);
+  }
+  .cinematic .ycnr[data-founder-fit] .ycnr-founder-track > div {
+    position: sticky;
+    top: var(--founder-top);
+  }
 }
 
 /* Shared layout track reserves the tallest demo without exposing inactive
@@ -1560,7 +1567,7 @@ footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3
     to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
   }
 
-  #why-ycn[data-sequence] .ycnr-trust-notes > [data-waiting]:not(:focus-within) {
+  #why-ycn[data-sequence] .ycnr-trust-notes > [data-waiting]:not(:focus-visible, :has(:focus-visible)) {
     clip-path: inset(0 0 100% 0);
   }
   #why-ycn[data-sequence] .ycnr-faq-mini details {

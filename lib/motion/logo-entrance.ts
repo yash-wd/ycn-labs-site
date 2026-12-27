@@ -92,9 +92,7 @@ function startLogo(lightLogo: string, darkLogo: string) {
     flight.onfinish = finish;
     // Some engines queue finish events for a later frame. Release the
     // backdrop at the completed endpoint even if that event is still queued.
-    landing = window.setTimeout(() => {
-      if (flight?.playState === "finished") finish();
-    }, 2050);
+    landing = window.setTimeout(finish, 2050);
     activeMark = mark;
     mark.style.setProperty("--entrance-mark", 'url("' + artwork.src + '")');
     root.dataset.logoFlight = "";

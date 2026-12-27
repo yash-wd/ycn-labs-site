@@ -1,7 +1,7 @@
 import { gsap } from "gsap";
 
 // Start from visible HTML. No reveal depends on a later scroll to finish.
-export function founderMotion(section: HTMLElement, signal: AbortSignal) {
+export function founderMotion(section: HTMLElement, signal: AbortSignal, upcoming: (el: Element) => boolean) {
   const feature = section.querySelector<HTMLElement>(".ycnr-trust-feature")!;
   const mark = feature.querySelector<HTMLElement>(".ycnr-trust-glyph")!;
   const heading = section.querySelector<HTMLElement>(".ycnr-split-head")!;
@@ -49,10 +49,10 @@ export function founderMotion(section: HTMLElement, signal: AbortSignal) {
       }
     }
   });
-  observer.observe(heading);
+  if (upcoming(heading)) observer.observe(heading);
   observer.observe(feature);
 
-  gsap.fromTo(mark, { y: -8 }, {
+  if (mark.getBoundingClientRect().top >= innerHeight) gsap.fromTo(mark, { y: -8 }, {
     y: 8, ease: "none",
     scrollTrigger: { trigger: feature, start: "top bottom", end: "bottom top", scrub: true },
   });

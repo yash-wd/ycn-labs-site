@@ -25,27 +25,6 @@ if (isCinematicEnabled()) {
     for (const theme of [width === 393 ? "light" : "dark"]) {
       test(`${theme} ${width} FAQ gaps, contrast, keyboard and rest`, async ({ page }) => {
         await visit(page, width, theme);
-        if (width < 400) {
-          const gap = await page.evaluate(() => {
-            const head = document.querySelector(".thread-head")!;
-            const edge = +head.getAttribute("r")! + 4;
-            const rects: number[] = [];
-            for (const section of document.querySelectorAll(".ycnr > section")) {
-              const tree = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
-              while (tree.nextNode()) {
-                const node = tree.currentNode;
-                if (!node.textContent?.trim() || node.parentElement!.closest("[hidden], .sr-only, [aria-hidden=true]")) continue;
-                const range = document.createRange();
-                range.selectNodeContents(node);
-                for (const r of range.getClientRects()) {
-                  if (r.height > 6 && r.width > 3 && r.left >= 0) rects.push(r.left - edge);
-                }
-              }
-            }
-            return Math.min(...rects);
-          });
-          expect(gap).toBeGreaterThanOrEqual(8);
-        }
         const items = page.locator(faq + " details");
         const summary = items.first().locator("summary");
         // Finish the approach before measuring gaps. Native focus from the
@@ -95,6 +74,42 @@ if (isCinematicEnabled()) {
         await page.keyboard.press("Space");
         await expect(items.first()).toHaveJSProperty("open", false);
         await expect(summary).toBeFocused();
+        if (width < 400) {
+          const checkRail = async () => page.evaluate(() => {
+            const head = document.querySelector(".thread-head")!;
+            const edge = head.getBoundingClientRect().right + parseFloat(getComputedStyle(head).strokeWidth) / 2;
+            const rects: number[] = [];
+            for (const section of document.querySelectorAll(".ycnr > section")) {
+              const tree = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+              while (tree.nextNode()) {
+                const node = tree.currentNode;
+                if (!node.textContent?.trim() || node.parentElement!.closest("[hidden], .sr-only, [aria-hidden=true]")) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const r of range.getClientRects()) {
+                  if (r.height > 6 && r.width > 3 && r.left >= 0) rects.push(r.left - edge);
+                }
+              }
+            }
+            return Math.min(...rects);
+          });
+          await expect(items.first()).toHaveJSProperty("open", false);
+          const answers = items;
+          await answers.first().evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await page.waitForTimeout(850);
+          expect(await checkRail()).toBeGreaterThanOrEqual(8);
+          for (const answer of await answers.all()) {
+            await answer.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+            await page.waitForTimeout(850);
+            const toggle = answer.locator("summary");
+            await toggle.click();
+            await expect(answer).toHaveJSProperty("open", true);
+            await page.waitForTimeout(380);
+            expect(await checkRail()).toBeGreaterThanOrEqual(8);
+            await toggle.click();
+            await expect(answer).toHaveJSProperty("open", false);
+          }
+        }
       });
 
       test(`${theme} ${width} showroom frame continuity`, async ({ page }) => {
@@ -319,14 +334,66 @@ async function timing(page: Page) {
   });
 }
 
+async function warmArtwork(page: Page) {
+  const warm = await page.context().newPage();
+  try {
+    await warm.goto("/");
+    await warm.evaluate(async () => {
+      const link = document.querySelector<HTMLLinkElement>('link[rel=preload][as=image][href*="transparent-448"]')!;
+      const image = new Image();
+      image.src = link.href;
+      await image.decode();
+    });
+  } finally {
+    await warm.close();
+  }
+}
+
+if (isCinematicEnabled()) {
+  for (const event of ["touchstart", "wheel", "keydown", "resize"]) {
+    test("interrupt logo by " + event, async ({ page }) => {
+      await page.setViewportSize({ width: 393, height: 852 });
+      await warmArtwork(page);
+      await observe(page);
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("html[data-logo-flight]", { state: "attached", timeout: 2000 });
+      const started = await page.evaluate(name => {
+        const start = performance.now();
+        if (name !== "resize") window.dispatchEvent(new Event(name));
+        return start;
+      }, event);
+      if (event === "resize") await page.setViewportSize({ width: 360, height: 852 });
+      await expect(page.locator("html")).not.toHaveAttribute("data-logo-flight", "");
+      const { start, end } = await timing(page);
+      expect(start).toBeGreaterThan(0);
+      expect(end).toBeGreaterThanOrEqual(started);
+      if (event !== "resize") expect(end - started).toBeLessThanOrEqual(100);
+      await expect(page.locator("#navbar-logo-image")).toHaveCSS("transform", "none");
+      await expect(page.locator("h1")).toBeVisible();
+      await expect(page.locator("h1")).toHaveCSS("opacity", "1");
+    });
+  }
+  test("same-site document navigation skips logo flight", async ({ page }) => {
+    await observe(page);
+    await page.goto("/about");
+    const referer = page.url();
+    await page.goto("/", { referer });
+    expect(await page.evaluate(() => document.referrer)).toBe(referer);
+    await page.waitForTimeout(2600);
+    expect((await timing(page)).start).toBe(0);
+  });
+}
+
 for (const resize of [false, true]) {
   test("external mobile entrance, resize at 100ms = " + resize, async ({ browser, browserName }) => {
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 393, height: 852 }, deviceScaleFactor: 2,
       isMobile: browserName !== "firefox", hasTouch: true,
     });
+    const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
+    if (isCinematicEnabled()) await warmArtwork(page);
     await observe(page, resize);
     await page.goto("/");
     await page.waitForTimeout(2700);
@@ -338,11 +405,12 @@ for (const resize of [false, true]) {
       expect(result.start).toBeGreaterThan(0);
       expect(result.start - result.paint).toBeLessThanOrEqual(400);
       expect(result.end - result.start).toBeGreaterThanOrEqual(2000);
+      expect(result.end - result.start).toBeLessThanOrEqual(2100);
       expect(result.end - result.paint).toBeLessThanOrEqual(2500);
       const theme = await page.locator("html").evaluate(el => el.classList.contains("dark") ? "dark" : "light");
       await expect(page.locator('link[rel=preload][as=image][href*="logo-' + theme + '-transparent-448"]')).toHaveCount(1);
     } else expect(result.start).toBe(0);
-    await page.close();
+    await context.close();
   });
 }
 
@@ -395,12 +463,18 @@ test("calm routes preserve #73 main markup except primary button classes", async
       ? "864e151395844bc09b26dec6d4f1c417a0ebc25a5d93a6bfecc2ee1876156e77"
       : "92d2336cf842f7f90f9236443990ea212374d36dae68427b7cf5e47e1ef626f9",
     start: "5dc62dcc88e361100bc7382b26e760f6c1d81f35529447208380c22010821788",
-    privacy: "c44abee384216dbd5ac925c253c3cf34401c5185b5412810b17d875dea7c866c",
-    terms: "384166b3dd8b476842f327d3d24b20a8e4d66871d37b43d3e230ff75e88356f3",
+    privacy: "efbbfdeb3b25e595029cf02e71f38169c164f65bed9be22bf4ed35a351127d5c",
+    terms: "516df26be20de2d76549793ea22ad59bb6102295d5c36f96168de080d52967aa",
   };
   for (const [path, hash] of Object.entries(hashes)) {
     await page.goto("/" + path);
-    const html = (await page.locator("main").innerHTML()).replaceAll('class="ycn-form-primary ', 'class="');
+    let html = (await page.locator("main").innerHTML()).replaceAll('class="ycn-form-primary ', 'class="');
+    if (path === "privacy" || path === "terms") {
+      const badge = await page.getByTestId("legal-draft-status").evaluate(el => el.outerHTML);
+      const fixed = badge.replace(/(In force from )\d{1,2} [A-Za-z]+ \d{4}(?=<\/p>$)/, "$1[DATE]");
+      expect(fixed).not.toBe(badge);
+      html = html.replace(badge, fixed);
+    }
     expect(createHash("sha256").update(html).digest("hex"), path).toBe(hash);
     if (path === "start") await expect(page.locator('main a[href="/contact"]').first()).toBeVisible();
   }
@@ -480,7 +554,8 @@ test("complete headings and final copy without preview settings", async ({ page 
     await expect(page.locator("meta[" + attr + "]")).toHaveAttribute("content", hero);
   }
   await expect(page.locator("#why-ycn")).toContainText("We speak business, not code.");
-  await expect(page.locator("#why-ycn")).toContainText("Own what you pay for.");
+  await expect(page.locator("#why-ycn")).toContainText("Own your custom work.");
+  await expect(page.locator(faq)).toContainText("a written quote in rupees before work starts.");
   await expect(page.locator(faq + " summary")).toHaveCount(5);
   await expect(page.locator("#how-it-works")).not.toContainText("Concept demonstrations");
   await expect(page.locator("footer").last()).toContainText("Hyderabad, India.");

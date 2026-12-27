@@ -650,63 +650,65 @@ export function HomepageR2() {
         data-motion-section
       >
         <div className="ycnr-container">
-          <div>
-            <div className="ycnr-split-head">
-              <div>
-                <p className="ycnr-kicker">Accountability</p>
-                <h2 className="ycnr-h2" id="ycnr-trust-heading">
-                  Founder-led.
-                  <br />
-                  Fully accountable.
-                </h2>
+          <div className="ycnr-founder-track">
+            <div>
+              <div className="ycnr-split-head">
+                <div>
+                  <p className="ycnr-kicker">Accountability</p>
+                  <h2 className="ycnr-h2" id="ycnr-trust-heading">
+                    Founder-led.
+                    <br />
+                    Fully accountable.
+                  </h2>
+                </div>
+                <p className="ycnr-section-lead">
+                  The founder leads every project. When a project needs more hands, we will bring in others to help, and you will be told who is doing what before work starts.
+                </p>
               </div>
-              <p className="ycnr-section-lead">
-                The founder leads every project. When a project needs more hands, we will bring in others to help, and you will be told who is doing what before work starts.
-              </p>
-            </div>
-            <div className="ycnr-trust-layout">
-              <div className="ycnr-trust-feature">
-                <span className="ycnr-trust-overline">Who you work with</span>
-                <div className="ycnr-trust-glyph" aria-hidden="true">
-                  YCN
-                </div>
-                <h3>We speak business, not code.</h3>
-                <p>You describe the problem in your own words. We handle the technical side and explain each choice simply.</p>
-                <Link href="/about" className="ycn-v3-link">
-                  Meet the founder{" "}
-                  <ArrowUpRight
-                    size={14}
-                    strokeWidth={2}
-                    style={{ display: "inline", verticalAlign: "middle" }}
-                    aria-hidden="true"
-                  />
-                </Link>
-              </div>
-              <div className="ycnr-trust-notes">
-                <div tabIndex={0}>
-                  <span>01</span>
-                  <div>
-                    <h3>Agree on the scope.</h3>
-                    <p>Know what is included before development begins.</p>
+              <div className="ycnr-trust-layout">
+                <div className="ycnr-trust-feature">
+                  <span className="ycnr-trust-overline">Who you work with</span>
+                  <div className="ycnr-trust-glyph" aria-hidden="true">
+                    YCN
                   </div>
+                  <h3>We speak business, not code.</h3>
+                  <p>You describe the problem in your own words. We handle the technical side and explain each choice simply.</p>
+                  <Link href="/about" className="ycn-v3-link">
+                    Meet the founder{" "}
+                    <ArrowUpRight
+                      size={14}
+                      strokeWidth={2}
+                      style={{ display: "inline", verticalAlign: "middle" }}
+                      aria-hidden="true"
+                    />
+                  </Link>
                 </div>
-                <div tabIndex={0}>
-                  <span>02</span>
-                  <div>
-                    <h3>Review the work.</h3>
-                    <p>
-                      See progress and ask questions without needing technical
-                      language.
-                    </p>
+                <div className="ycnr-trust-notes">
+                  <div tabIndex={0}>
+                    <span>01</span>
+                    <div>
+                      <h3>Agree on the scope.</h3>
+                      <p>Know what is included before development begins.</p>
+                    </div>
                   </div>
-                </div>
-                <div tabIndex={0}>
-                  <span>03</span>
-                  <div>
-                    <h3>Own what you pay for.</h3>
-                    <p>
-                      Your domain and accounts stay in your name. Custom code is yours once paid in full.
-                    </p>
+                  <div tabIndex={0}>
+                    <span>02</span>
+                    <div>
+                      <h3>Review the work.</h3>
+                      <p>
+                        See progress and ask questions without needing technical
+                        language.
+                      </p>
+                    </div>
+                  </div>
+                  <div tabIndex={0}>
+                    <span>03</span>
+                    <div>
+                      <h3>Own your custom work.</h3>
+                      <p>
+                        Your domain and accounts stay in your name. Custom code is yours once paid in full.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -726,7 +728,7 @@ export function HomepageR2() {
               <details>
                 <summary>How do we agree on the cost?</summary>
                 <p>
-                  We discuss the scope, then provide a written quote in INR
+                  We discuss the scope, then provide a written quote in rupees
                   before work starts.
                 </p>
               </details>

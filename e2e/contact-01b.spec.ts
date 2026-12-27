@@ -97,6 +97,12 @@ function sha256(text: string): string {
 // Legal labels are identical across builds. Only production is indexable.
 async function assertLegalPages(page: Page, shotPrefix?: string) {
   const robots = SITE_ENV === "production" ? "index, follow" : "noindex, follow";
+  const visited = new Set<string>();
+  function checkStatus(route: string, status: number | undefined) {
+    // Only a previously loaded legal page can be revalidated from cache.
+    expect(visited.has(route) ? [200, 304] : [200]).toContain(status);
+    visited.add(route);
+  }
   for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
     for (const vp of [
@@ -108,7 +114,7 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
       const privacyResponse = await page.goto("/privacy", { waitUntil: "domcontentloaded" });
       await expect(page).toHaveTitle("Privacy Policy | YCN Labs");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", robots);
-      expect(privacyResponse?.status()).toBe(200);
+      checkStatus("/privacy", privacyResponse?.status());
       if (SITE_ENV === "production") {
         expect(privacyResponse?.headers()["x-robots-tag"]).toBeUndefined();
       }
@@ -127,7 +133,7 @@ async function assertLegalPages(page: Page, shotPrefix?: string) {
       const termsResponse = await page.goto("/terms", { waitUntil: "domcontentloaded" });
       await expect(page).toHaveTitle("Terms of Service | YCN Labs");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", robots);
-      expect(termsResponse?.status()).toBe(200);
+      checkStatus("/terms", termsResponse?.status());
       if (SITE_ENV === "production") {
         expect(termsResponse?.headers()["x-robots-tag"]).toBeUndefined();
       }

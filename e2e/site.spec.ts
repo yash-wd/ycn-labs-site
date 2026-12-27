@@ -134,6 +134,7 @@ async function auditCspRoutes(
   routes: string[],
   expectReportOnly: boolean
 ) {
+  const previewPolicy = "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';";
   const verifiedZodProbe = resolveVerifiedZodEvalProbe();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -188,6 +189,11 @@ async function auditCspRoutes(
       diagnostics.push(text);
       return;
     }
+    if (browserName === "webkit" && expectReportOnly && process.env.NEXT_PUBLIC_SITE_ENV !== "production" &&
+      text === `The Content Security Policy '${previewPolicy}' was delivered in report-only mode, but does not specify a 'report-to'; the policy will have no effect. Please either add a 'report-to' directive, or deliver the policy via the 'Content-Security-Policy' header.`) {
+      diagnostics.push(text);
+      return;
+    }
     const ffEval = parseFirefoxEvalConsoleDiagnostic(text);
     if (ffEval) {
       routeConsoleEvalDiagnostics.push({
@@ -214,7 +220,7 @@ async function auditCspRoutes(
 
     if (expectReportOnly) {
       expect(reportOnlyHeader, `${route} Report-Only CSP`).toBe(
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';"
+        previewPolicy
       );
       expect(reportOnlyHeader, `${route} Report-Only CSP`).not.toContain("upgrade-insecure-requests");
     } else {

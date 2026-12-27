@@ -10,7 +10,16 @@ import { readingPauses } from "./reading";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
-export function mountCinematic(root: HTMLElement) {
+// Capture the original layout before swapping reservations for pin spacers.
+export function paintedTargets(root: HTMLElement) {
+  const targets = root.querySelectorAll(
+    "h2, .ycnr-split-head, .ycnr-offer, .ycnr-numbergrid > li, #start > .ycnr-container, " +
+    ".ycnr-trust-notes > div, .ycnr-faq-mini details, [data-cinematic-stage]"
+  );
+  return new Set([...targets].filter(el => el.getBoundingClientRect().top < innerHeight));
+}
+
+export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
   const media = gsap.matchMedia();
   media.add({
     motion: "(prefers-reduced-motion: no-preference)",
@@ -18,6 +27,9 @@ export function mountCinematic(root: HTMLElement) {
   }, context => {
     if (!context.conditions?.motion) return;
     const desktop = context.conditions.desktop;
+    const painted = firstPaint ?? paintedTargets(root);
+    firstPaint = undefined;
+    const upcoming = (el: Element) => !painted.has(el) && el.getBoundingClientRect().top >= innerHeight;
     const events = new AbortController();
     const { signal } = events;
     const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
@@ -62,6 +74,7 @@ export function mountCinematic(root: HTMLElement) {
       return tween;
     }
     function heading(title: HTMLElement) {
+      if (!upcoming(title)) return;
       guard.observe(title);
       const label = title.innerText.replace(/\s+/g, " ");
       SplitText.create(title, {
@@ -182,6 +195,7 @@ export function mountCinematic(root: HTMLElement) {
         }, { once: true });
       } else {
         for (const step of steps) {
+          if (!upcoming(step)) continue;
           const tween = gsap.from(step, {
             x: 18, opacity: 0, duration: .74, ease: "power2.out",
             scrollTrigger: entrance(step, "top 82%"),
@@ -208,6 +222,7 @@ export function mountCinematic(root: HTMLElement) {
       // Read layout before applying transforms. Stagger only within a row.
       const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length;
       cards.forEach((card, index) => {
+        if (!upcoming(card)) return;
         const targets = index === cards.length - 1 ? [card, note] : [card];
         const tween = gsap.from(targets, {
           y: 18, opacity: 0, duration: .74, ease: "power2.out",
@@ -229,15 +244,17 @@ export function mountCinematic(root: HTMLElement) {
 
     setup(() => {
       const section = get("#why-ycn");
-      sectionArrivals(section, desktop, signal);
-      founderMotion(section, signal);
+      sectionArrivals(section, desktop, signal, upcoming);
+      founderMotion(section, signal, upcoming);
       for (const details of root.querySelectorAll<HTMLDetailsElement>(".ycnr-faq-mini details")) {
         animateAnswer(details, signal);
       }
 
       const start = get("#start");
       heading(get("#ycnr-final-heading"));
-      const arrival = gsap.from(get("#start > .ycnr-container"), {
+      const container = get("#start > .ycnr-container");
+      if (!upcoming(container)) return;
+      const arrival = gsap.from(container, {
         y: 18, opacity: 0, duration: .74, ease: "power2.out",
         scrollTrigger: entrance(start, "top 80%"),
       });
