@@ -496,6 +496,8 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
   outline-offset: 3px;
 }
 
+html:has(#navbar-root[data-calm-route]) { scroll-behavior: auto; }
+
 /* Reduced motion guarantee */
 @media (prefers-reduced-motion: reduce) {
   *,

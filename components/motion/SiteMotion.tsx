@@ -63,23 +63,40 @@ function revealContent(main: HTMLElement, signal: AbortSignal) {
 }
 
 // Include native controls, custom controls, and labels that forward taps.
-const keepClear = [
-  "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd", "figcaption", "blockquote",
+const controls = [
   "a[href]", "button", "input", "textarea", "select", "label", "summary", "iframe",
   "[contenteditable=true]", "[role=button]", "[role=link]", "[role=tab]", "[tabindex]:not([tabindex='-1'])",
 ].join(",");
+const keepClear = [
+  controls, "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd", "figcaption", "blockquote",
+].join(",");
 
-function blocked(control: HTMLElement) {
+function blocked(control: HTMLElement, narrow: boolean) {
   const box = control.getBoundingClientRect();
   // Allow space for the focus outline and the last few pixels of a reveal.
   const sideGap = 8;
   const verticalGap = 12;
-  for (const target of document.querySelectorAll(keepClear)) {
+  const obstacles: DOMRect[] = [];
+  for (const target of document.querySelectorAll(narrow ? controls : keepClear)) {
     if (target === control || target.contains(control)) continue;
     const rect = target.getBoundingClientRect();
-    if (rect.width && rect.height && rect.right > box.left - sideGap && rect.left < box.right + sideGap &&
-        rect.bottom > box.top - verticalGap && rect.top < box.bottom + verticalGap) return true;
+    if (!rect.width || !rect.height || rect.right <= box.left - sideGap || rect.left >= box.right + sideGap) continue;
+    if (narrow) obstacles.push(rect);
+    else if (rect.bottom > box.top - verticalGap && rect.top < box.bottom + verticalGap) return true;
   }
+  if (!narrow) return false;
+
+  // Whole cards can be links. Prefer the resting corner, then the closest
+  // clear spot above it, keeping the button in the lower half of the screen.
+  const restingTop = control.offsetTop;
+  let top = restingTop;
+  for (const rect of obstacles.sort((a, b) => b.bottom - a.bottom)) {
+    if (rect.bottom <= top - verticalGap) break;
+    if (rect.top >= top + box.height + verticalGap) continue;
+    top = Math.floor(rect.top - verticalGap - box.height);
+    if (top + box.height / 2 < innerHeight / 2) return true;
+  }
+  control.style.translate = top === restingTop ? "" : `0 ${top - restingTop}px`;
   return false;
 }
 
@@ -124,6 +141,7 @@ export function SiteMotion() {
     const hide = () => {
       fade?.cancel();
       fade = undefined;
+      control.style.removeProperty("translate");
       if (!control.hidden) control.hidden = true;
       if (control.inert) control.inert = false;
     };
@@ -147,6 +165,7 @@ export function SiteMotion() {
       const y = Math.max(0, Math.min(max, scrollY));
       const moving = y !== previous;
       if (moving) {
+        if (fade) hide();
         upward = narrow && y < previous;
         previous = y;
         clearTimeout(idle);
@@ -158,11 +177,10 @@ export function SiteMotion() {
         : y >= Math.min(560, innerHeight * .8);
       if (!eligible || (narrow && !upward && (moving || !fade)) ||
           document.querySelector('#navbar-menu-capsule-button[aria-expanded="true"]') ||
-          focused?.matches("input,textarea,select,[contenteditable=true]") || blocked(control)) {
+          focused?.matches("input,textarea,select,[contenteditable=true]") || blocked(control, narrow)) {
         return hide();
       }
-      if (fade && !moving && narrow) return;
-      if (fade) hide();
+      if (fade) return;
       if (control.hidden) control.hidden = false;
       control.style.setProperty("--read", String(Math.min(1, y / Math.max(1, max))));
     };

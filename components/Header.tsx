@@ -538,6 +538,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
   return (
     <header
       id="navbar-root"
+      data-calm-route={calm ? "" : undefined}
       data-still={calm || !isCinematicEnabled() ? "" : undefined}
       className="fixed top-0 left-0 right-0 z-50 h-16 bg-transparent border-transparent shadow-none pointer-events-none transition-opacity duration-250"
     >
