@@ -59,8 +59,8 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/brand/full-v1.1.0/favicon.ico", sizes: "any" },
-      { url: "/brand/full-v1.1.0/tab.png", type: "image/png", sizes: "32x32" },
+      { url: "/brand/favicon.ico", sizes: "any" },
+      { url: "/brand/ycn-favicon-32.png", type: "image/png", sizes: "32x32" },
     ],
     apple: [
       { url: "/brand/full-v1.1.0/touch.png", sizes: "180x180", type: "image/png" },

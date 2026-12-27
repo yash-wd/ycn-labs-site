@@ -307,8 +307,8 @@ test("official logo, icons, card and manifest match approved sources", async ({ 
     for (const meta of ['[property="og:image"]', '[name="twitter:image"]']) {
       await expect(page.locator("meta" + meta)).toHaveAttribute("content", "https://ycnlabs.com" + base + "share.png");
     }
-    for (const [rel, file] of [["icon", "favicon.ico"], ["icon", "tab.png"], ["apple-touch-icon", "touch.png"]]) {
-      await expect(page.locator('link[rel="' + rel + '"][href="' + base + file + '"]')).toHaveCount(1);
+    for (const [rel, href] of [["icon", "/brand/favicon.ico"], ["icon", "/brand/ycn-favicon-32.png"], ["apple-touch-icon", base + "touch.png"]]) {
+      await expect(page.locator('link[rel="' + rel + '"][href="' + href + '"]')).toHaveCount(1);
     }
     const org = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
       nodes.map(n => JSON.parse(n.textContent!)).find(data => data["@type"] === "ProfessionalService"));
