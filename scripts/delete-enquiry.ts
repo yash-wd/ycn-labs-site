@@ -11,9 +11,10 @@
  */
 import { pathToFileURL } from "node:url";
 import postgres from "postgres";
+import { lookupPhone, readPrivateLine } from "./chat-input.mjs";
 
 export interface DeleteEnquiryOptions {
-  mode: "single" | "retention";
+  mode: "single" | "retention" | "phone";
   leadId?: string;
   months?: number;
   confirmHost?: string | null;
@@ -29,7 +30,7 @@ export interface TableCounts {
 
 export interface DeleteEnquiryResult {
   host: string;
-  mode: "single" | "retention";
+  mode: "single" | "retention" | "phone";
   dryRun: boolean;
   months?: number;
   counts: TableCounts;
@@ -75,13 +76,16 @@ export function validateExplicitDatabaseUrl(rawUrl: string | undefined): {
 export function parseDeleteEnquiryArgs(argv: string[]): DeleteEnquiryOptions {
   let leadId: string | undefined;
   let retention = false;
+  let phone = false;
   let months: number | undefined;
   let confirmHost: string | null = null;
   let expectCount: number | null = null;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--retention") {
+    if (arg === "--phone-stdin") {
+      phone = true;
+    } else if (arg === "--retention") {
       retention = true;
     } else if (arg.startsWith("--lead-id=")) {
       leadId = arg.slice("--lead-id=".length).trim();
@@ -119,8 +123,17 @@ export function parseDeleteEnquiryArgs(argv: string[]): DeleteEnquiryOptions {
     } else if (arg === "--expect-count") {
       throw new Error("Use --expect-count=<N> with an explicit integer.");
     } else {
-      throw new Error(`Unknown argument: ${arg}`);
+      throw new Error("Unknown argument");
     }
+  }
+
+  if (phone) {
+    if (retention || months !== undefined || !leadId ||
+        (confirmHost !== null && expectCount !== 1) ||
+        (expectCount !== null && expectCount !== 1)) {
+      throw new Error("Use --phone-stdin --lead-id=<ref> with --confirm=<host> --expect-count=1 for deletion.");
+    }
+    return { mode: "phone", leadId, confirmHost, expectCount };
   }
 
   if (retention && leadId !== undefined) {
@@ -166,6 +179,12 @@ export function parseDeleteEnquiryArgs(argv: string[]): DeleteEnquiryOptions {
   };
 }
 
+function assertReconciled(row: postgres.Row) {
+  if ([row.notification_status, row.chat_completion_status].some(
+    (status) => status === "sending" || status === "unknown"
+  )) throw new Error("Resolve outstanding dispatch before deletion.");
+}
+
 export async function runDeleteEnquiry(
   options: DeleteEnquiryOptions,
   rawDatabaseUrl: string | undefined = process.env.DATABASE_URL,
@@ -182,11 +201,28 @@ export async function runDeleteEnquiry(
     );
   }
 
-  const sql = postgres(url, { max: 1, prepare: false });
+  // A shared phone is not a deletion key. Require both the verified phone
+  // and a single selected reference, and recheck after taking the row lock.
+  const phone = options.mode === "phone" ? lookupPhone(await readPrivateLine()) : null;
+  if (phone && (!options.leadId || (!dryRun && options.expectCount !== 1))) {
+    throw new Error("Phone deletion requires one selected reference");
+  }
+  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
   try {
     const counts = await sql.begin(async (tx) => {
-      if (options.mode === "single") {
+      if (options.mode === "single" || options.mode === "phone") {
         const targetLeadId = options.leadId!;
+        const [target] = await tx`
+          SELECT enquiry_kind, notification_status, chat_completion_status
+          FROM leads WHERE lead_id = ${targetLeadId}
+          ${phone ? tx`AND enquiry_kind = 'chat' AND phone = ${phone}` : tx``}
+          FOR UPDATE
+        `;
+        if (phone && !target) throw new Error("lead not found");
+        if (!dryRun && target?.enquiry_kind === "chat") {
+          if (!phone) throw new Error("Verified phone input required for chat.");
+          assertReconciled(target);
+        }
 
         if (dryRun) {
           const [leadCountRow] = await tx<{ c: number }[]>`
@@ -209,10 +245,7 @@ export async function runDeleteEnquiry(
           };
         }
 
-        const locked = await tx<{ lead_id: string }[]>`
-          SELECT lead_id FROM leads WHERE lead_id = ${targetLeadId} FOR UPDATE
-        `;
-        if (locked.length === 0) {
+        if (!target) {
           throw new Error("lead not found");
         }
 
@@ -229,6 +262,7 @@ export async function runDeleteEnquiry(
           DELETE FROM leads WHERE lead_id = ${targetLeadId} RETURNING lead_id
         `;
 
+        if (deletedLeads.length !== 1) throw new Error("Unexpected deletion count");
         return {
           leads: deletedLeads.length,
           lead_consent_events: deletedConsent.length,
@@ -276,8 +310,8 @@ export async function runDeleteEnquiry(
         );
       }
 
-      const locked = await tx<{ lead_id: string }[]>`
-        SELECT lead_id
+      const locked = await tx`
+        SELECT lead_id, enquiry_kind, notification_status, chat_completion_status
         FROM leads
         WHERE COALESCE(last_meaningful_contact_at, created_at) < now() - make_interval(months => ${months})
         ORDER BY id
@@ -299,7 +333,10 @@ export async function runDeleteEnquiry(
         };
       }
 
-      const targetIds = locked.map((row) => row.lead_id);
+      for (const row of locked) {
+        if (row.enquiry_kind === "chat") assertReconciled(row);
+      }
+      const targetIds = locked.map((row) => row.lead_id as string);
       const deletedConsent = await tx`
         DELETE FROM lead_consent_events WHERE lead_id = ANY(${targetIds}) RETURNING event_id
       `;
@@ -313,6 +350,7 @@ export async function runDeleteEnquiry(
         DELETE FROM leads WHERE lead_id = ANY(${targetIds}) RETURNING lead_id
       `;
 
+      if (deletedLeads.length !== locked.length) throw new Error("Unexpected deletion count");
       return {
         leads: deletedLeads.length,
         lead_consent_events: deletedConsent.length,
@@ -326,7 +364,7 @@ export async function runDeleteEnquiry(
       `${prefix}: leads=${counts.leads}, lead_consent_events=${counts.lead_consent_events}, lead_submission_receipts=${counts.lead_submission_receipts}, lead_submission_claims=${counts.lead_submission_claims}`
     );
     writeLine(
-      "External copies outside DB (handle manually per docs/RUNBOOK_ENQUIRY_DELETION.md): Zoho operator inbox (hello@ycnlabs.com) and Resend message logs within provider retention."
+      "External copies outside DB (handle manually per docs/RUNBOOK_ENQUIRY_DELETION.md): all local CSV and spreadsheet copies, Zoho operator inbox (hello@ycnlabs.com) and Resend message logs within provider retention."
     );
 
     return {
@@ -352,7 +390,8 @@ if (isCli) {
     const opts = parseDeleteEnquiryArgs(process.argv.slice(2));
     await runDeleteEnquiry(opts, process.env.DATABASE_URL);
   })().catch((err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = err instanceof Error && err.message === "lead not found"
+      ? err.message : "Deletion refused. Check arguments, host, counts and outstanding deliveries.";
     process.stderr.write(`Error: ${message}\n`);
     process.exit(1);
   });

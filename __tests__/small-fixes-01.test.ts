@@ -17,8 +17,8 @@ describe("YCN-SMALL-FIXES-01", () => {
 
   it("Footer uses the same logo pairing as the Header (dark letters on light, white letters on dark)", () => {
     const footer = read("components", "Footer.tsx");
-    const light = footer.indexOf('src="/brand/ycn-logo-light-transparent-224.png"');
-    const dark = footer.indexOf('src="/brand/ycn-logo-dark-transparent-224.png"');
+    const light = footer.indexOf('src="/brand/full-v1.1.0/web/logo-light-720.webp"');
+    const dark = footer.indexOf('src="/brand/full-v1.1.0/web/logo-dark-720.webp"');
     expect(light).toBeGreaterThan(-1);
     expect(dark).toBeGreaterThan(-1);
     expect(footer.slice(light, dark)).toContain('className="object-contain block dark:hidden"');

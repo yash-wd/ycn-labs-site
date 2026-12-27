@@ -11,14 +11,14 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0470B4",
     icons: [
       {
-        src: "/brand/ycn-icon-192.png",
+        src: "/brand/full-v1.1.0/app192.png",
         sizes: "192x192",
         type: "image/png",
       },
       {
-        src: "/brand/ycn-icon-512.webp",
+        src: "/brand/full-v1.1.0/app512.png",
         sizes: "512x512",
-        type: "image/webp",
+        type: "image/png",
       },
     ],
   };

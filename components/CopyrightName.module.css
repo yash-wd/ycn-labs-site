@@ -1,0 +1,56 @@
+.name {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  --ink: var(--brand-primary-hover);
+  --glint: var(--brand-primary);
+}
+
+:global(.dark) .name {
+  --ink: var(--brand-link);
+  --glint: var(--brand-primary-hover);
+}
+
+/* The moving sliver is a second, decorative impression of the letters.
+   No painted rectangle, even on browsers without text clipping. */
+.name[data-lit] {
+  color: var(--ink);
+  --lit: 1;
+  --shine: var(--tight);
+}
+@media (hover: hover) and (pointer: fine) {
+  .name:hover {
+    color: var(--ink);
+    --lit: 1;
+    --shine: var(--tight);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .name {
+    --tight: 0 0 2px color-mix(in srgb, var(--ink) 23%, transparent);
+    text-shadow: var(--shine, none);
+  }
+  .name > span::before {
+    content: attr(data-sheen);
+    position: absolute;
+    inset: 0;
+    color: var(--glint);
+    opacity: var(--lit, 0);
+    text-shadow: none;
+    pointer-events: none;
+    clip-path: polygon(-25% 0, -10% 0, -20% 100%, -35% 100%);
+  }
+  .name[data-lit] > span::before {
+    animation: sweep 850ms ease-in-out both;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .name:hover > span::before {
+      animation: sweep 850ms ease-in-out both;
+    }
+  }
+}
+
+@keyframes sweep {
+  to { clip-path: polygon(120% 0, 135% 0, 125% 100%, 110% 100%); }
+}
