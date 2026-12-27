@@ -3,10 +3,47 @@
  * Usage:
  *   pnpm tsx scripts/recover-leads.ts --list
  *   pnpm tsx scripts/recover-leads.ts --retry <leadId>
- *   pnpm tsx scripts/recover-leads.ts --delete-email <email>
+ *   node scripts/recover-leads.ts --list-chats | --phone-stdin | --email-stdin | --reference-stdin
  */
 
-import { getPendingOrFailedLeads, retryLeadNotification, deleteLeadByEmail } from "../lib/db/recovery";
+import postgres from "postgres";
+import { lookupPhone, readPrivateLine } from "./chat-input.mjs";
+
+async function listChats(command: string) {
+  const phone = command === "--phone-stdin" ? lookupPhone(await readPrivateLine()) : null;
+  const email = command === "--email-stdin" ? (await readPrivateLine()).trim().toLowerCase() : null;
+  const ref = command === "--reference-stdin" ? await readPrivateLine() : null;
+  if (!process.env.DATABASE_URL) throw new Error("Missing database target");
+  const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} });
+  try {
+    await sql.begin("read only", async (tx) => {
+      // Include partial chats even after creation mail succeeds. No automatic takeover.
+      const filter = phone ? tx`phone = ${phone}`
+        : email ? tx`lower(email) = ${email}`
+        : ref ? tx`lead_id = ${ref}`
+        : tx`(chat_step <> 'complete'
+          OR notification_status IN ('pending','sending','unknown','failed')
+          OR chat_completion_status IN ('pending','sending','unknown','failed'))`;
+      let total = 0;
+      const query = tx`
+        SELECT lead_id, chat_step, created_at, chat_completed_at,
+          notification_status, last_notification_attempt_at,
+          chat_completion_status, chat_completion_attempted_at,
+          coalesce(chat_token_expires_at > now(), false) AS editing,
+          EXISTS (SELECT 1 FROM lead_consent_events e
+                  WHERE e.lead_id = leads.lead_id AND e.event_action = 'withdrawn') AS withdrawn
+        FROM leads WHERE enquiry_kind = 'chat' AND ${filter} ORDER BY id
+      `;
+      for await (const batch of query.cursor(100)) {
+        for (const row of batch) process.stdout.write(JSON.stringify(row) + "\n");
+        total += batch.length;
+      }
+      process.stdout.write(JSON.stringify({ total }) + "\n");
+    });
+  } finally {
+    await sql.end();
+  }
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -19,16 +56,22 @@ YCN Labs — Contact Lead Recovery & Operator Tool
 Commands:
   --list                     List all pending or failed notification leads
   --retry <leadId>           Retry operator notification for a specific lead
-  --delete-email <email>     Delete all leads for an email (Data Subject Request)
+  --list-chats               Review incomplete chats and outstanding alerts
+  --phone-stdin | --email-stdin | --reference-stdin   Lookup via protected input
+  Use scripts/delete-enquiry.ts for deletion.
     `);
     process.exit(0);
   }
 
-  if (command === "--list") {
+  if (["--list-chats", "--phone-stdin", "--email-stdin", "--reference-stdin"].includes(command)
+      && args.length === 1) return listChats(command);
+
+  if (command === "--list" && args.length === 1) {
+    const { getPendingOrFailedLeads } = await import("../lib/db/recovery");
     console.log("🔍 Checking for pending or failed notifications...");
     const leadsList = await getPendingOrFailedLeads();
     if (leadsList.length === 0) {
-      console.log("✅ No pending or failed notifications found. All leads delivered.");
+      console.log("✅ No pending or failed notifications found. Check chats separately with --list-chats.");
     } else {
       console.log(`⚠️ Found ${leadsList.length} undelivered lead(s):\n`);
       for (const lead of leadsList) {
@@ -49,36 +92,19 @@ Commands:
     process.exit(0);
   }
 
-  if (command === "--retry") {
+  if (command === "--retry" && args.length === 2) {
+    const { retryLeadNotification } = await import("../lib/db/recovery");
     const leadId = args[1];
     if (!leadId) {
       console.error("❌ Error: Missing <leadId> argument");
       process.exit(1);
     }
-    console.log(`🔄 Retrying notification for lead: ${leadId}...`);
     const result = await retryLeadNotification(leadId);
-    if (result.success) {
-      console.log(`✅ Success: Notification sent for ${leadId}`);
-    } else {
-      console.error(`❌ Failed to send notification: ${result.error || result.reason}`);
-    }
+    process.stdout.write(JSON.stringify({ success: result.success, alreadySent: result.alreadySent }) + "\n");
     process.exit(result.success ? 0 : 1);
   }
 
-  if (command === "--delete-email") {
-    const email = args[1];
-    if (!email) {
-      console.error("❌ Error: Missing <email> argument");
-      process.exit(1);
-    }
-    console.log(`🗑️ Processing data subject deletion request for: ${email}...`);
-    const result = await deleteLeadByEmail(email);
-    console.log(`✅ Deletion complete. Removed ${result.deletedCount} record(s).`);
-    process.exit(0);
-  }
-
-  console.error(`❌ Unknown command: ${command}`);
-  process.exit(1);
+  throw new Error("Invalid recovery command");
 }
 
 main().catch(() => {
