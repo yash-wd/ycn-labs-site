@@ -114,7 +114,7 @@ export default function HowWeWorkPage() {
               Tell us what is difficult today. We will help you define the smallest useful first version.
             </p>
           </div>
-          <Link href="/contact" className={styles.ctaButton}>
+          <Link href="/start" className={styles.ctaButton}>
             Start a Project <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
           </Link>
         </section>
