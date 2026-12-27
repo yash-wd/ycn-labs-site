@@ -90,7 +90,7 @@ describe("Content Specification Authority & Anti-Drift Suite", () => {
   describe("3. Footer Canonical Statements", () => {
     it("renders primary and secondary ratified footer statements", () => {
       expect(normalizedCode).toContain(
-        normalize("YCN Labs - technology and software built around how businesses work.")
+        normalize("YCN Labs - a founder-led software and web studio in Hyderabad, India.")
       );
       expect(normalizedCode).toContain(normalize("Software, engineered to hold up."));
     });
