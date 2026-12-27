@@ -118,12 +118,20 @@ if (isCinematicEnabled()) {
           const go = (top: number) => scrollTo({ top, behavior: "instant" });
           go(scrollY + stage.getBoundingClientRect().top - innerHeight * .68);
           await new Promise(resolve => setTimeout(resolve, 530));
+          const desktop = matchMedia("(min-width: 1024px) and (pointer: fine)").matches;
+          const zoom = desktop ? .2 : .1;
+          const lift = desktop ? 100 : 60;
+          const steps = 26;
           const results = [];
           for (const mode of ["website", "webapp", "automation"]) {
             const panel = document.getElementById("panel-" + mode)!;
             document.getElementById("tab-" + mode)!.click();
             await new Promise(requestAnimationFrame);
             if (panel.hidden) throw Error("Missing active panel " + mode);
+            // From "top 85%" to "center center", the range varies with text wrapping.
+            const stageHeight = stage.getBoundingClientRect().height;
+            const W = panel.offsetWidth;
+            const R = .35 * innerHeight + stageHeight / 2;
             const read = () => {
               const m = new DOMMatrix(getComputedStyle(panel).transform);
               const r = panel.getBoundingClientRect(), base = stage.getBoundingClientRect();
@@ -135,10 +143,10 @@ if (isCinematicEnabled()) {
               const initial = read();
               let previous = initial;
               let worst = 0, reversal = 0;
-              for (let step = 0; step < 26; step++) {
+              for (let step = 0; step < steps; step++) {
                 go(scrollY + dir);
                 let quiet = 0;
-                for (let frame = 0; frame < 50 && quiet < (step === 25 ? 5 : 1); frame++) {
+                for (let frame = 0; frame < 50 && quiet < (step === steps - 1 ? 5 : 1); frame++) {
                   await new Promise(requestAnimationFrame);
                   const current = read();
                   const delta = current.map((value, i) => (value - previous[i]) * dir);
@@ -148,14 +156,23 @@ if (isCinematicEnabled()) {
                   previous = current;
                 }
               }
-              results.push({ mode, dir, worst, reversal, travel: dir * (previous[0] - initial[0]) });
+              results.push({
+                mode, dir, worst, reversal, stageHeight, W, R,
+                travel: dir * (previous[0] - initial[0]),
+                liftTravel: dir * (previous[1] - initial[1]),
+                expectedTravel: zoom * W * steps / R,
+                expectedLift: lift * steps / R,
+              });
             }
           }
           return results;
         });
         await test.info().attach("frame samples", { body: JSON.stringify(samples) });
         for (const result of samples) {
-          expect(result.travel).toBeGreaterThan(1);
+          expect(result.travel).toBeGreaterThan(0);
+          expect(result.liftTravel).toBeGreaterThan(0);
+          expect(Math.abs(result.travel - result.expectedTravel)).toBeLessThanOrEqual(.15 * result.expectedTravel);
+          expect(Math.abs(result.liftTravel - result.expectedLift)).toBeLessThanOrEqual(.15 * result.expectedLift);
           expect(result.reversal).toBeGreaterThanOrEqual(-.001);
           expect(result.worst).toBeLessThanOrEqual(1);
         }

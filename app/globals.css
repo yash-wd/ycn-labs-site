@@ -1079,6 +1079,7 @@ html.cinematic #hero-foundation-root:is([data-past], :focus-within) [data-motion
   .cinematic .ycnr[data-founder-fit] .ycnr-founder-track::after {
     content: "";
     display: block;
+    height: 85vh;
     height: round(nearest, 85vh, 1px);
   }
   .cinematic .ycnr[data-founder-fit] .ycnr-founder-track > div {
