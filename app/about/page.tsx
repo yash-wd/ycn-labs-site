@@ -14,8 +14,7 @@ export const metadata: Metadata = {
   },
 };
 
-/** Owner decision (10 Nov 2026): the photo slot stays hidden until a real photo exists. */
-const FOUNDER_PHOTO: string | null = null;
+const FOUNDER_PHOTO = "/founder/yaseen-320.webp";
 
 const PRINCIPLES = [
   {
@@ -66,11 +65,21 @@ export default function AboutPage() {
             <p style={{ marginBottom: "14px" }}>
               You can call me Yash. I started YCN Labs to help small and growing businesses in India build websites and web applications that fit the way they work. You don’t need a technical brief to talk to me. Tell me where an enquiry gets missed or what you keep doing by hand, and we’ll work out what’s worth building first.
             </p>
-            {FOUNDER_PHOTO ? (
-              <div style={{ position: "relative", aspectRatio: "4/5", marginTop: "20px", borderRadius: "14px", overflow: "hidden" }}>
-                <Image src={FOUNDER_PHOTO} alt="Yaseen, founder of YCN Labs" fill sizes="320px" style={{ objectFit: "cover" }} />
-              </div>
-            ) : null}
+            <picture className="mt-5 block aspect-[4/5] w-full max-w-[320px] overflow-hidden rounded-[14px]">
+              <source
+                type="image/webp"
+                srcSet={`${FOUNDER_PHOTO} 1x, /founder/yaseen-640.webp 2x, /founder/yaseen-960.webp 3x`}
+              />
+              <Image unoptimized src={FOUNDER_PHOTO} width={320} height={400} alt="Yaseen Sayyad, founder of YCN Labs" />
+            </picture>
+            <a
+              className="mt-2 inline-flex min-h-11 items-center text-[var(--link-text)] underline underline-offset-4 hover:decoration-2 active:opacity-80"
+              href="https://www.instagram.com/ycn.labs/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              YCN Labs on Instagram
+            </a>
           </div>
 
           <div className={`${styles.infoBox} ycn-v1-card`} data-motion-card>

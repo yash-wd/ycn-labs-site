@@ -43,6 +43,14 @@ export function Footer() {
             <p className="type-caption text-slate-500 dark:text-slate-400">
               Software, engineered to hold up.
             </p>
+            <a
+              href="https://www.instagram.com/ycn.labs/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center text-sm text-[var(--link-text)] underline underline-offset-4 hover:decoration-2 active:opacity-80"
+            >
+              Instagram
+            </a>
           </div>
 
           {/* Navigation Col */}

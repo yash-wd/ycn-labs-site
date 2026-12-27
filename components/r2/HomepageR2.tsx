@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { HeroSection } from "@/components/m08/HeroSection";
 import { ShowroomFoundation } from "@/components/m08/ShowroomFoundation";
+import storyStyles from "@/components/inner/inner-pages.module.css";
+import { GUIDE_PRICES } from "@/lib/guide-prices";
 
 type SceneType = "website" | "app" | "automation";
 
@@ -591,6 +593,13 @@ export function HomepageR2() {
             Need support after launch? We also offer maintenance under an agreed
             scope.
           </p>
+          <div className="mt-10 flex flex-wrap items-center gap-4">
+            <p className="ycnr-section-lead">Seen something close to what you need?</p>
+            <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/start">
+              Start a Project{" "}
+              <ArrowUpRight size={15} strokeWidth={2.2} className="ycnr-cta-arrow ycn-v2-arrow" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -639,6 +648,28 @@ export function HomepageR2() {
               </p>
             </li>
           </ol>
+        </div>
+      </section>
+
+      <section className="ycnr-section alt" id="story" aria-labelledby="story-question">
+        <div className="ycnr-container">
+          <div className="ycnr-split-head">
+            <div>
+              <p className="ycnr-kicker">YCN Labs</p>
+              <h2 id="story-question" className="ycnr-h2">What does YCN stand for?</h2>
+            </div>
+            <div className={storyStyles.proofItem}>
+              <div className={storyStyles.proofHeader}>
+                <h3>For us, Your Clear Next step.</h3>
+              </div>
+              <p>
+                A small business rarely needs a big technology plan. It needs to know what to do next:
+                fix the website, stop missing enquiries, or get one repeated task off someone&apos;s hands.
+                So every conversation with us is meant to end the same way: with one clear next step,
+                in plain words, that you are free to take or leave.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -726,9 +757,14 @@ export function HomepageR2() {
                 </p>
               </details>
               <details>
-                <summary>How do we agree on the cost?</summary>
+                <summary>What does it cost?</summary>
                 <p>
-                  We discuss the scope, then provide a written quote in rupees
+                  Business website: from ₹{GUIDE_PRICES.businessWebsite.toLocaleString("en-IN")}<br />
+                  Online store: from ₹{GUIDE_PRICES.onlineStore.toLocaleString("en-IN")}<br />
+                  Web app, CRM or admin system: from ₹{GUIDE_PRICES.webApp.toLocaleString("en-IN")}<br />
+                  Automation and larger work: quoted after we talk.<br /><br />
+                  These are guide prices, not a quote. Domain, hosting, paid third-party services and
+                  content writing are extra unless your quote includes them. You get a written quote in rupees
                   before work starts.
                 </p>
               </details>
@@ -754,6 +790,14 @@ export function HomepageR2() {
                   optional maintenance.
                 </p>
               </details>
+              <details>
+                <summary>How soon will I hear back?</summary>
+                <p>
+                  On WhatsApp, within one business day. By email or through the forms on this site,
+                  within two business days. If your question needs some research first, it can take
+                  up to three business days. Business days are Monday to Friday.
+                </p>
+              </details>
             </div>
           </div>
         </div>
@@ -777,24 +821,27 @@ export function HomepageR2() {
                 Tell us what is happening today. We&apos;ll suggest a first step.
               </p>
             </div>
-            <div className="ycnr-final-actions">
-              <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/start">
-                Start a Project{" "}
-                <ArrowUpRight
-                  size={15}
-                  strokeWidth={2.2}
-                  className="ycnr-cta-arrow ycn-v2-arrow"
-                  aria-hidden="true"
-                />
-              </Link>
-              <a
-                className="ycnr-cta ycnr-cta-outline"
-                href="https://wa.me/918500098868"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Chat on WhatsApp
-              </a>
+            <div className="grid min-w-0 gap-4">
+              <div className="ycnr-final-actions flex flex-wrap gap-4">
+                <Link className="ycnr-cta ycnr-cta-primary ycn-v2-cta" href="/start">
+                  Start a Project{" "}
+                  <ArrowUpRight
+                    size={15}
+                    strokeWidth={2.2}
+                    className="ycnr-cta-arrow ycn-v2-arrow"
+                    aria-hidden="true"
+                  />
+                </Link>
+                <a
+                  className="ycnr-cta ycnr-cta-outline"
+                  href="https://wa.me/918500098868"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Chat on WhatsApp
+                </a>
+              </div>
+              <p>We reply within one business day on WhatsApp and two by email.</p>
             </div>
           </div>
         </div>

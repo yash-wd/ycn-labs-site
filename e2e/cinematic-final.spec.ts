@@ -574,7 +574,12 @@ test("complete headings and final copy without preview settings", async ({ page 
   await expect(page.locator("#why-ycn")).toContainText("We speak business, not code.");
   await expect(page.locator("#why-ycn")).toContainText("Own your custom work.");
   await expect(page.locator(faq)).toContainText("a written quote in rupees before work starts.");
-  await expect(page.locator(faq + " summary")).toHaveCount(5);
+  await expect(page.locator(faq + " summary")).toHaveCount(6);
+  const reply = page.locator(faq + " details").nth(5);
+  await expect(reply.locator("summary")).toHaveText("How soon will I hear back?");
+  await expect(reply.locator("p")).toHaveText(
+    "On WhatsApp, within one business day. By email or through the forms on this site, within two business days. If your question needs some research first, it can take up to three business days. Business days are Monday to Friday."
+  );
   await expect(page.locator("#how-it-works")).not.toContainText("Concept demonstrations");
   await expect(page.locator("footer").last()).toContainText("Hyderabad, India.");
   for (const path of ["/about", "/what-we-solve"]) {

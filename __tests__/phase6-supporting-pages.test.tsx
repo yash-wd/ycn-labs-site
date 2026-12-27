@@ -130,13 +130,17 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
   });
 
   describe("5. /about Route", () => {
-    it("renders canonical H1, commitments, and no photo until one exists", () => {
+    it("renders canonical H1, commitments and one responsive 4:5 founder portrait", () => {
       const html = renderToString(<AboutPage />);
       expect(html).toContain("The work has someone accountable behind it.");
       expect(html).toContain("Four commitments we make to every client");
       expect(html).toContain("We care about clarity on the surface and engineering discipline underneath.");
       expect(html).toContain("We do not present concepts as client work or future capabilities as services already proven.");
-      expect(html).not.toContain("<img");
+      expect(html.match(/<img\b/g)).toHaveLength(1);
+      expect(html).toContain("aspect-[4/5]");
+      expect(html).toContain('alt="Yaseen Sayyad, founder of YCN Labs"');
+      expect(html).toContain('src="/founder/yaseen-320.webp"');
+      expect(html).toContain('/founder/yaseen-320.webp 1x, /founder/yaseen-640.webp 2x, /founder/yaseen-960.webp 3x');
     });
 
     it("does not invent quantitative team size, age, or false awards", () => {
