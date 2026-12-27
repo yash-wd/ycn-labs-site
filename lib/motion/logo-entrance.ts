@@ -1,8 +1,6 @@
-import { getImageProps } from "next/image";
-
 // Inlined in the server head, before hydration. Keep this function self-contained.
 // Animate the real mark, so there is no clone to hand off or hide on interruption.
-function startLogo(lightLogo: string, darkLogo: string) {
+function startLogo() {
   if (location.pathname !== "/") return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   if (reduced.matches || (document.referrer && new URL(document.referrer).origin === location.origin)
@@ -28,21 +26,26 @@ function startLogo(lightLogo: string, darkLogo: string) {
     if (artwork || signal.aborted) return;
     artwork = new Image();
     artwork.fetchPriority = "high";
-    artwork.addEventListener("load", () => {
+    const tryReady = () => {
       if (firstFrame !== undefined) begin();
-    }, { once: true, signal });
+    };
+    artwork.addEventListener("load", tryReady, { once: true, signal });
     // This script precedes next-themes. Match its "theme" key and dark
     // default so we need not wait for the hydration script to set a class.
     let light = root.classList.contains("light");
     if (!root.matches(".light, .dark")) {
       try { light = localStorage.getItem("theme") === "light"; } catch { /* Storage disabled. */ }
     }
-    artwork.src = light ? lightLogo : darkLogo;
+    const size = matchMedia("(max-width: 639px)").matches ? 480 : 720;
+    artwork.src = "/brand/full-v1.1.0/web/logo-" + (light ? "light" : "dark") + "-" + size + ".webp";
     const preload = document.createElement("link");
     preload.rel = "preload";
     preload.as = "image";
     preload.href = artwork.src;
     document.head.append(preload);
+    // WebKit can finish decoding well before it dispatches load or paints
+    // another frame. Use the same deadline and interruption checks then.
+    artwork.decode?.().then(tryReady, () => {});
   }
   // Let the parser finish a frame before reading dimensions. Measuring
   // every parser insertion forces layout while the page is still streaming.
@@ -123,15 +126,4 @@ function startLogo(lightLogo: string, darkLogo: string) {
   });
 }
 
-// Resolve the installed image loader on the server. Both preload and
-// displayed mark use this same resource, including on a cold visit.
-function entranceImage(theme: "light" | "dark") {
-  const { props } = getImageProps({
-    src: `/brand/ycn-logo-${theme}-transparent-448.png`,
-    alt: "", width: 448, height: 349,
-  });
-  return JSON.stringify(props.src);
-}
-
-export const logoEntrance =
-  `;(${startLogo.toString()})(${entranceImage("light")},${entranceImage("dark")});`;
+export const logoEntrance = `;(${startLogo.toString()})();`;

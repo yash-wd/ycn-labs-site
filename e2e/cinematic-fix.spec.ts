@@ -115,12 +115,13 @@ if (isCinematicEnabled()) {
       });
       const held = await page.locator(spacer).count() === 1;
       report("fit", width, height, held ? "held yes" : "held no", JSON.stringify(box));
-      expect(held).toBe(Math.ceil(box.height) + 88 <= height);
+      const bar = await page.locator("#navbar-root").evaluate(el => el.getBoundingClientRect().height);
+      expect(held).toBe(Math.ceil(box.height) + bar + 24 <= height);
       if (held) {
-        await jump(page, box.top - Math.max(76, (height - box.height) / 2 + 24) + height * .425);
+        await jump(page, box.top - Math.max(bar + 12, (height - box.height) / 2 + 24) + height * .425);
         const mid = await page.locator(spacer + " > div").boundingBox();
         report("mid", width, height, mid);
-        expect(mid!.y).toBeGreaterThanOrEqual(76);
+        expect(mid!.y).toBeGreaterThanOrEqual(bar + 12);
         expect(mid!.y + mid!.height).toBeLessThanOrEqual(height - 12);
       } else {
         await expect(page.locator(spacer)).toHaveCount(0);
@@ -146,7 +147,7 @@ if (isCinematicEnabled()) {
           return [Math.min(...boxes.map(r => r.top)), Math.max(...boxes.map(r => r.bottom))];
         });
         report("steps", bounds);
-        expect(bounds[0]).toBeGreaterThanOrEqual(64);
+        expect(bounds[0]).toBeGreaterThanOrEqual(bar);
         expect(bounds[1]).toBeLessThanOrEqual(height);
         await page.setViewportSize({ width, height: 900 });
         await expect(page.locator(spacer)).toHaveCount(1);

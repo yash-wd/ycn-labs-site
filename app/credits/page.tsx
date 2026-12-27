@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function CreditsPage() {
   return (
-    <div className="py-12 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="pt-20 pb-12 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="max-w-3xl mb-12 space-y-3">
         <p className="type-kicker text-[var(--action-blue)]">

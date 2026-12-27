@@ -43,7 +43,7 @@ export const metadata: Metadata = {
       "We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand.",
     images: [
       {
-        url: "/brand/ycn-og-1200x630.jpg",
+        url: "/brand/full-v1.1.0/share.png",
         width: 1200,
         height: 630,
         alt: "YCN Labs — Websites and software. Built around your business.",
@@ -55,15 +55,15 @@ export const metadata: Metadata = {
     title: "YCN Labs — Websites and software. Built around your business.",
     description:
       "We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand.",
-    images: ["/brand/ycn-og-1200x630.jpg"],
+    images: ["/brand/full-v1.1.0/share.png"],
   },
   icons: {
     icon: [
-      { url: "/brand/favicon.ico", sizes: "any" },
-      { url: "/brand/ycn-favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/brand/full-v1.1.0/favicon.ico", sizes: "any" },
+      { url: "/brand/full-v1.1.0/tab.png", type: "image/png", sizes: "32x32" },
     ],
     apple: [
-      { url: "/brand/ycn-icon-180.png", sizes: "180x180", type: "image/png" },
+      { url: "/brand/full-v1.1.0/touch.png", sizes: "180x180", type: "image/png" },
     ],
   },
 };
@@ -78,7 +78,7 @@ export default function RootLayout({
     "@type": "ProfessionalService",
     name: "YCN Labs",
     url: "https://ycnlabs.com",
-    logo: "https://ycnlabs.com/brand/ycn-logo-dark-transparent-448.png",
+    logo: "https://ycnlabs.com/brand/full-v1.1.0/logo-light.png",
     description:
       "Websites, web applications, and software products built around your business.",
   };

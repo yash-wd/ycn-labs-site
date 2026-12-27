@@ -20,7 +20,7 @@ import { YcnThemeToggle } from "@/components/ui/ycn-theme-toggle";
  * Architecture & Defect Resolutions:
  * - Transparent Header: #navbar-root is visually transparent (no background fill, no blur, no borders, no shadow).
  * - Pointer Events Contract: #navbar-root has pointer-events-none; interactive children use pointer-events-auto.
- *   64px (h-16) fixed height preserved for docking geometry.
+ *   Shared header height sets the docking geometry.
  * - Left Zone: Fixed YCN logo mark (#navbar-logo-target) preserved with exact geometry contract.
  * - Center Zone: Optically centered cluster (left: 50%, transform: translateX(-50%)) containing:
  *   [ Menu Capsule ] [ Theme Toggle ]
@@ -34,7 +34,7 @@ import { YcnThemeToggle } from "@/components/ui/ycn-theme-toggle";
  *   - Standalone right-side CTA removed from collapsed header.
  *   - Canonical 'Start a Project' CTA placed INSIDE the opened mobile menu (min 44px tap target).
  *   - Logo remains fixed on the left with generous separation across 360px, 375px, 414px.
- * - Full-Navbar Backdrop Blur: 16px backdrop blur covering the full 64px header footprint without border or shadow, inert during entrance takeover.
+ * - Full-Navbar Backdrop Blur: 16px backdrop blur covering the full header footprint without border or shadow, inert during entrance takeover.
  * - Site-Wide Shared Architecture: One shared Header globally mounted in root layout across all public routes.
  * - Theme Transition: Native View Transition (780ms) with radial expansion on LIGHT->DARK, true reverse radial contraction on DARK->LIGHT, and synchronized icon micro-motion.
  */
@@ -540,7 +540,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
       id="navbar-root"
       data-calm-route={calm ? "" : undefined}
       data-still={calm || !isCinematicEnabled() ? "" : undefined}
-      className="fixed top-0 left-0 right-0 z-50 h-16 bg-transparent border-transparent shadow-none pointer-events-none transition-opacity duration-250"
+      className="fixed top-0 left-0 right-0 z-50 h-[var(--header-height)] bg-transparent border-transparent shadow-none pointer-events-none transition-opacity duration-250"
     >
       {isCinematicEnabled() && pathname === "/" && (
         <svg className="logo-field" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">
@@ -577,7 +577,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
             className="flex items-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
             aria-label="YCN Labs — home"
           >
-            <div id="navbar-logo-target" className="relative w-[44px] h-[36px] sm:w-[52px] sm:h-[42px] shrink-0">
+            <div id="navbar-logo-target" className="relative w-[120px] h-[94px] shrink-0">
               <div
                 id="navbar-logo-image"
                 className={`w-full h-full relative transition-opacity duration-300 ${
@@ -585,23 +585,27 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                 }`}
               >
                 {/* Dark-letter logo on light canvas */}
-                <Image
-                  src="/brand/ycn-logo-light-transparent-448.png"
-                  alt=""
-                  fill
-                  priority
-                  sizes="(max-width: 640px) 44px, 52px"
-                  className="object-contain block dark:hidden"
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-light-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-light-720.webp"
+                    alt=""
+                    fill
+                    unoptimized
+                    className="object-contain block dark:hidden"
+                  />
+                </picture>
                 {/* White-letter logo on dark canvas */}
-                <Image
-                  src="/brand/ycn-logo-dark-transparent-448.png"
-                  alt=""
-                  fill
-                  priority
-                  sizes="(max-width: 640px) 44px, 52px"
-                  className="object-contain hidden dark:block"
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-dark-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-dark-720.webp"
+                    alt=""
+                    fill
+                    unoptimized
+                    className="object-contain hidden dark:block"
+                  />
+                </picture>
               </div>
             </div>
             <span id="navbar-brand-name" className="sr-only">
@@ -804,7 +808,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
             aria-hidden={!isMenuOpen ? "true" : undefined}
             inert={!isMenuOpen ? true : undefined}
             tabIndex={-1}
-            className={`fixed top-18 inset-x-4 max-w-sm mx-auto z-40 bg-[var(--bg-surface)]/95 rounded-2xl border border-[var(--border-subtle)] shadow-2xl backdrop-blur-md p-5 lg:hidden ${
+            className={`fixed top-[calc(var(--header-height)+8px)] inset-x-4 max-w-sm mx-auto z-40 bg-[var(--bg-surface)]/95 rounded-2xl border border-[var(--border-subtle)] shadow-2xl backdrop-blur-md p-5 lg:hidden ${
               isMenuOpen ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >

@@ -356,7 +356,7 @@ async function warmArtwork(page: Page) {
   try {
     await warm.goto("/");
     await warm.evaluate(async () => {
-      const link = document.querySelector<HTMLLinkElement>('link[rel=preload][as=image][href*="transparent-448"]')!;
+      const link = document.querySelector<HTMLLinkElement>('link[rel=preload][as=image][href*="/brand/full-v1.1.0/web/logo-"]')!;
       const image = new Image();
       image.src = link.href;
       await image.decode();
@@ -425,7 +425,8 @@ for (const resize of [false, true]) {
       expect(result.end - result.start).toBeLessThanOrEqual(2100);
       expect(result.end - result.paint).toBeLessThanOrEqual(2500);
       const theme = await page.locator("html").evaluate(el => el.classList.contains("dark") ? "dark" : "light");
-      await expect(page.locator('link[rel=preload][as=image][href*="logo-' + theme + '-transparent-448"]')).toHaveCount(1);
+      const href = new URL("/brand/full-v1.1.0/web/logo-" + theme + "-480.webp", page.url()).href;
+      await expect(page.locator('link[rel=preload][as=image][href="' + href + '"]')).toHaveCount(1);
     } else expect(result.start).toBe(0);
     await context.close();
   });
@@ -464,7 +465,7 @@ test("no script, no entrance or hidden copy", async ({ browser }) => {
     expect(await page.evaluate(() => {
       const logo = document.getElementById("navbar-logo-image")!;
       return !document.documentElement.hasAttribute("data-logo-flight") &&
-        logo.getBoundingClientRect().width <= 100 && getComputedStyle(logo).opacity === "1";
+        logo.getBoundingClientRect().width <= 120 && getComputedStyle(logo).opacity === "1";
     })).toBe(true);
     await page.waitForTimeout(12);
   } while (Date.now() < until);
@@ -588,9 +589,7 @@ if (isCinematicEnabled()) {
     await observe(page);
     let intercepted = false;
     await page.route(url => {
-      const source = url.searchParams.get("url") ?? url.pathname;
-      return /^\/brand\/ycn-logo-(light|dark)-transparent-448\.png$/.test(source)
-        && Number(url.searchParams.get("w") ?? 448) >= 448;
+      return /^\/brand\/full-v1\.1\.0\/web\/logo-(light|dark)-(480|720)\.webp$/.test(url.pathname);
     }, async route => {
       intercepted = true;
       await new Promise(resolve => setTimeout(resolve, 1000));

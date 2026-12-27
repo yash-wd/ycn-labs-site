@@ -10,25 +10,31 @@ export function Footer() {
           {/* Brand Col */}
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="inline-block">
-              <div className="relative w-36 h-8">
+              <div className="relative w-36 h-[113px]">
                 {/* Dark-letter logo on light canvas (same pairing as Header) */}
-                <Image
-                  src="/brand/ycn-logo-light-transparent-224.png"
-                  alt="YCN Labs"
-                  fill
-                  sizes="144px"
-                  className="object-contain block dark:hidden"
-                  style={{ objectPosition: "left center" }}
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-light-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-light-720.webp"
+                    alt="YCN Labs"
+                    fill
+                    unoptimized
+                    className="object-contain block dark:hidden"
+                    style={{ objectPosition: "left center" }}
+                  />
+                </picture>
                 {/* White-letter logo on dark canvas */}
-                <Image
-                  src="/brand/ycn-logo-dark-transparent-224.png"
-                  alt="YCN Labs"
-                  fill
-                  sizes="144px"
-                  className="object-contain hidden dark:block"
-                  style={{ objectPosition: "left center" }}
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-dark-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-dark-720.webp"
+                    alt="YCN Labs"
+                    fill
+                    unoptimized
+                    className="object-contain hidden dark:block"
+                    style={{ objectPosition: "left center" }}
+                  />
+                </picture>
               </div>
             </Link>
             <p className="type-copy-body text-slate-600 dark:text-slate-400 max-w-sm">

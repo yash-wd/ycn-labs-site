@@ -496,6 +496,20 @@ html.ycn-motion-ready [data-motion-css-hero] [data-motion-hero-support] {
   outline-offset: 3px;
 }
 
+:root {
+  --header-height: 116px;
+  scroll-padding-top: calc(var(--header-height) + 8px);
+}
+
+/* Each route already includes the original 64px clearance in its top spacing. */
+#main-content { padding-top: calc(var(--header-height) - 64px); }
+
+#mobile-nav-sheet {
+  max-height: calc(100dvh - var(--header-height) - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 html:has(#navbar-root[data-calm-route]) { scroll-behavior: auto; }
 
 /* Reduced motion guarantee */

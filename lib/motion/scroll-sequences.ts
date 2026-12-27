@@ -1,5 +1,5 @@
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { founderTop } from "./founder-fit";
+import { founderClearance, founderTop } from "./founder-fit";
 
 // One progress value for every demo, even across a rotation. The reading
 // timer must never play this transform independently of the scroll position.
@@ -119,7 +119,7 @@ export function repeatCards(group: HTMLElement, cards: HTMLElement[], desktop: b
       id: "founder", trigger: stage, pin: true,
       // Round the scroll threshold down so a fractional stage origin
       // cannot put its pinned edge just inside the header clearance.
-      start: () => Math.floor(stage.getBoundingClientRect().top + scrollY - (founderTop(stage) ?? 76)),
+      start: () => Math.floor(stage.getBoundingClientRect().top + scrollY - (founderTop(stage) ?? founderClearance())),
       end: () => "+=" + Math.round(innerHeight * .85),
     } : { trigger: group, start: "top bottom", end: "bottom top" }),
     onRefresh(self) {

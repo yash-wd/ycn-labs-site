@@ -61,7 +61,7 @@
 .requestRows b{border-radius:30px;border:1px solid var(--w-line);color:var(--w-accent);padding:4px 8px;font-size:.69rem}
 .quoteSheet{display:grid;gap:8px;position:relative;margin-top:15px}
 .quoteSheet>div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--w-line);padding:6px 0;font-size:.82rem}.quoteSheet span{color:var(--w-muted)}.quoteSheet>div:last-child{border:0;padding-top:10px;font-weight:700;font-size:1rem}.quoteSheet strong{font-weight:700}
-.detailHero{padding:60px 0 85px;background:var(--w-bg)}
+.detailHero{padding:80px 0 85px;background:var(--w-bg)}
 .backLink{display:inline-flex;align-items:center;gap:9px;color:var(--w-muted);min-height:44px;text-decoration:none;font-size:.94rem;font-weight:600;margin:0 0 40px}
 .backLink:hover{color:var(--w-accent)}
 .detailHeroGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:45px;align-items:center}
