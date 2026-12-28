@@ -65,7 +65,14 @@ async function throughName(page: Page) {
   await expect(page.locator("#chat-agreement")).toContainText(c.saving);
 }
 
-if (process.env.NEXT_PUBLIC_SITE_ENV === "test" && process.env.CHAT_ENABLED === "1") {
+const enabled = process.env.NEXT_PUBLIC_SITE_ENV === "test" && process.env.CHAT_ENABLED === "1";
+// Normal production suites discover this file too. An explicit chat run must
+// fail at collection if its test environment is missing.
+if (!enabled && (process.env.GITHUB_JOB === "guided-chat-chromium" ||
+    process.argv.some(arg => arg.endsWith("guided-chat.spec.ts")))) {
+  throw new Error("Guided chat requires NEXT_PUBLIC_SITE_ENV=test and CHAT_ENABLED=1");
+}
+if (enabled) {
   for (const width of [360, 393, 1440]) for (const theme of ["light", "dark"]) {
     test("guided chat " + width + " " + theme, async ({ page, context }) => {
       const posts = await mockChat(page);
@@ -79,9 +86,15 @@ if (process.env.NEXT_PUBLIC_SITE_ENV === "test" && process.env.CHAT_ENABLED === 
       const cookies = await context.cookies();
       await expect(page.locator(".chat-wait")).toHaveCount(0);
       await expect(page.locator(".chat-panel [aria-live]")).toHaveCount(1);
+      await expect(input(page)).toHaveAccessibleName(c.need);
+      await expect(input(page)).toHaveAttribute("maxlength", "1000");
       await input(page).press("Enter");
       await expect(page.locator(".chat-error")).toHaveText(c.errors.empty);
       await throughName(page);
+      await expect(input(page)).toHaveAccessibleName(c.mobile);
+      expect(await input(page).getAttribute("maxlength")).toBeNull();
+      await answer(page, "98765432101");
+      await expect(page.locator(".chat-error")).toHaveText(c.errors.mobile);
       await answer(page, "123");
       await expect(page.locator(".chat-error")).toHaveText(c.errors.mobile);
       await page.keyboard.press("Escape");

@@ -44,6 +44,8 @@
 .chat-invite button { border:0 }
 .chat-invite button:first-child { padding:7px 3px 8px 11px; text-align:left; font-weight:500; color:var(--ink); min-height:48px }
 .guided-chat:not([data-invite]) .chat-invite,
+body:has(:is(input,textarea,select,[contenteditable=true]):focus) .guided-chat :is(.chat-invite,[data-chat-launch]),
+body:has(.guided-chat):has(:is(input,textarea,select,[contenteditable=true]):focus) .site-top,
 .guided-chat:is([data-open],[data-blocked]) :is(.chat-invite,[data-chat-launch]),
 .site-top[data-chat-blocked], body:has(.guided-chat[data-open]) .site-top {
   visibility:hidden!important; pointer-events:none;
@@ -77,6 +79,7 @@ body:has(.guided-chat[data-open]) { overflow:hidden }
 .chat-panel:not([data-started]) .chat-bar p { margin:9px auto 0; max-width:320px; font-size:13px; line-height:1.48; text-wrap:balance }
 .chat-welcome { padding:22px 24px max(24px,env(safe-area-inset-bottom)); text-align:center }
 .chat-welcome p { margin:auto; max-width:330px; text-wrap:balance; line-height:1.45 }
+.chat-together { white-space:nowrap }
 .chat-welcome p+p { margin-top:10px; font-size:13px; color:var(--sub); line-height:1.55 }
 .chat-welcome a { color:var(--link); display:inline-flex; font-weight:600; min-height:46px; align-items:center; margin-block:-13px; text-decoration:underline; text-underline-offset:3px }
 .chat-welcome p:last-of-type { font-weight:500; margin:22px auto 12px }

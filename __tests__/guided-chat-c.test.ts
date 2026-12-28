@@ -26,7 +26,7 @@ function save(flow: Flow, next: string) {
 it("keeps Q1 and Q2 local, then submits only the canonical Q3 evidence", () => {
   const queued = q3();
   const body = createSchema.parse(JSON.parse(queued.pending!.body));
-  expect(body).toMatchObject({ need: "Awebsite", name: "Demo", mobile: "9876543210",
+  expect(body).toMatchObject({ need: "A website", name: "Demo", mobile: "9876543210",
     contactAgreement: true, startConfirmed: true, copySha256, ...notice });
   expect(closeLabel(queued, false)).toBe(c.closeBefore);
   expect(closeLabel(queued, true)).toBe(chatControls.uncertain);

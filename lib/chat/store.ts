@@ -221,7 +221,7 @@ export async function withdrawVerified(sql: postgres.Sql, cfg: Settings, id: str
     if (!lead) throw new ChatError(409, "MISSING_ENQUIRY");
     const [grant] = await tx`SELECT event_action FROM lead_consent_events WHERE lead_id=${id}
       AND outreach_channel=${channel} AND purpose_code='enquiry_processing'
-      ORDER BY captured_at DESC LIMIT 1`;
+      ORDER BY captured_at DESC, (event_action = 'withdrawn') DESC, event_id DESC LIMIT 1`;
     if (grant?.event_action === "withdrawn") return;
     if (grant?.event_action !== "granted") throw new ChatError(409, "MISSING_GRANT");
     await evidence(tx, id, "withdrawn", channel, { requestId: randomUUID(), messageId: randomUUID(),

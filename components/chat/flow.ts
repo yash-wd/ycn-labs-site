@@ -5,6 +5,13 @@ export type Question = "need" | "name" | "mobile" | "business" | "method" | "ema
 type Method = keyof typeof copy.thanks;
 const methods: Method[] = ["whatsapp", "phone", "email"];
 export const ordinal = { need: 1, name: 2, mobile: 3, business: 4, method: 5, email: 5, more: 6 };
+export const limits: Partial<Record<Question, number>> = {
+  need: 1000, name: 100, business: 160, email: 254, more: 1000,
+};
+
+export function singleLine(value: string) {
+  return value.replace(/\s+/gu, " ");
+}
 export const hints: Partial<Record<Question, string>> = {
   need: copy.needHelp, mobile: copy.mobileHelp, business: copy.businessHelp, more: copy.moreHelp,
 };
@@ -36,7 +43,7 @@ export function prepare(flow: Flow, raw: string, skip: boolean, notice: Notice):
   if (flow.pending) return { ...flow, error: undefined }; // Retry the exact bytes.
   const { answers, step } = flow;
   if (step === "welcome" || step === "complete") return flow;
-  const value = raw.replace(/[\r\n\u2028\u2029]/g, "").trim().normalize("NFC");
+  const value = singleLine(raw).trim().normalize("NFC");
   const invalid = (error: string) => ({ ...flow, error });
   if (skip && step !== "more") return invalid(copy.errors.empty);
   if (!skip && (!/[^\p{Z}\p{Cf}\p{M}]/u.test(value) || /[\p{Cc}\p{Cs}]/u.test(value))) {

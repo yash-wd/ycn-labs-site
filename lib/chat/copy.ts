@@ -49,8 +49,8 @@ export const chatCopy = {
 export const copyRevision = "guided-chat-v1";
 export const copySha256 = "9cefab4e0dc91c1ea88784d477be6f6edf90cface508af2181b5815f43a394c9";
 
-// Owner-approved controls, separate from the consent evidence digest.
+// Approved by Seat #1, 28 Dec 2026. Separate from the consent evidence digest.
 export const chatControls = {
   stay: "Keep chatting",
-  uncertain: "Close? We could not confirm whether your answers were saved.",
+  uncertain: "Close? We could not confirm whether your answers were saved. If they were, we will reply.",
 } as const;

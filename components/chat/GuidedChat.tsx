@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ArrowUp, MessageCircle, X } from "lucide-react";
 import { chatCopy as c, chatControls } from "@/lib/chat/copy";
-import { closeLabel, fresh, hints, ordinal, prepare, submit, type Notice, type Question } from "./flow";
+import { closeLabel, fresh, hints, limits, ordinal, prepare, singleLine, submit, type Notice, type Question } from "./flow";
 import { place } from "./position";
 import "./chat.css";
 
@@ -54,6 +54,8 @@ function Conversation({ notice, portrait, onExit }: Omit<Props, "dismissed"> & {
   const choices = q === "need" ? c.choices : q === "method" ? c.methods : null;
   const [intro, disclosure] = c.welcome.split(". ");
   const [before, after] = disclosure.split(c.policyLink);
+  const phrase = before.trimEnd().split(" ");
+  const together = phrase.splice(-2).join(" ");
   const closing = useRef(false);
 
   useLayoutEffect(() => {
@@ -167,7 +169,8 @@ function Conversation({ notice, portrait, onExit }: Omit<Props, "dismissed"> & {
       <span ref={live} className="sr-only" aria-live="polite" aria-atomic="true" />
       {step === "welcome" ? <div className="chat-welcome">
         <p>{intro}.</p>
-        <p>{before}<a href="/privacy" target="_blank" rel="noopener noreferrer">{c.policyLink}</a>{after}</p>
+        <p>{phrase.join(" ")} <span className="chat-together">{together}</span>{" "}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">{c.policyLink}</a>{after}</p>
         <p>{c.facts}</p>
         <button className="chat-action chat-start" onClick={() => arrive({ ...flow, step: "need" })}>{c.start}</button>
       </div> : <>
@@ -195,7 +198,20 @@ function Conversation({ notice, portrait, onExit }: Omit<Props, "dismissed"> & {
             : <div className="chat-row">
               <div className="chat-writer">
                 <input key={q} ref={input} type={q === "mobile" ? "tel" : "text"}
-                  aria-label={c.launcher + " " + ordinal[q] + "/6"}
+                  aria-label={c[q]} maxLength={limits[q]}
+                  onPaste={event => {
+                    // Native single-line inputs discard newlines before onChange.
+                    const raw = event.clipboardData.getData("text/plain");
+                    const pasted = singleLine(raw);
+                    if (pasted === raw) return;
+                    event.preventDefault();
+                    const field = event.currentTarget;
+                    const start = field.selectionStart ?? field.value.length;
+                    const stop = field.selectionEnd ?? start;
+                    const room = field.maxLength - (field.value.length - (stop - start));
+                    const insert = field.maxLength < 0 ? pasted : pasted.slice(0, Math.max(0, room)).replace(/[\uD800-\uDBFF]$/, "");
+                    if (insert) field.setRangeText(insert, start, stop, "end");
+                  }}
                   placeholder={q === "mobile" ? c.mobileHelp.split(".")[0] : undefined}
                   aria-describedby={q === "mobile" || q === "email" ? "chat-agreement" : undefined}
                   aria-invalid={!!error} autoComplete="off" spellCheck={false} autoCapitalize="off"

@@ -96,7 +96,7 @@ export async function dispatch(sql: postgres.Sql, cfg: Settings, alert: Alert,
     RETURNING ${attempted}::text AS stamp`;
   if (!claim) return;
   const current = sql`${target} AND ${status}='sending' AND ${attempted}::text=${claim.stamp}`;
-  const [row] = await sql`SELECT lead_id, name, phone, message, created_at, business_type,
+  const [row] = await sql`SELECT lead_id, name, phone, message, created_at AT TIME ZONE 'UTC' AS created_at, business_type,
     chat_reply_method, email, note, chat_completed_at FROM leads WHERE ${current} AND ${allowed}`;
   let outcome: Outcome = "skipped";
   if (row) {

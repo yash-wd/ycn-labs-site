@@ -21,18 +21,53 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
   let wake = 0;
   let disposed = false;
   let lift = 0;
-  let targets: Element[] = [];
+  let observed = new Map<Element, Element[]>();
+  const nearby = new Set<Element>();
+  let lane: IntersectionObserver;
+  const closing = document.querySelector(".ycnr-final");
   const refresh = () => {
     if (!disposed && !frame) frame = requestAnimationFrame(measure);
   };
+  // The widest stack is the desktop launcher plus invitation. Include a
+  // buffer for scrolling, the raised arrow, focus outlines and both ripples.
+  function resizeLane() {
+    lane?.disconnect();
+    nearby.clear();
+    const left = Math.max(0, innerWidth - 560);
+    const top = innerWidth <= 800 || innerHeight < 650 ? 480 : Math.min(0, 620 - innerHeight);
+    lane = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && observed.has(entry.target)) nearby.add(entry.target);
+        else nearby.delete(entry.target);
+      }
+      refresh();
+    }, { rootMargin: `${top}px 0px 160px -${left}px` });
+    for (const el of observed.keys()) lane.observe(el);
+    refresh();
+  }
   function scan() {
-    targets = Array.from(document.querySelectorAll(controls))
-      .filter(el => el !== arrow && !root.contains(el) && !el.contains(root));
+    const targets = new Map<Element, Element[]>();
+    for (const el of document.querySelectorAll(controls)) {
+      if (el === arrow || root.contains(el) || el.contains(root)) continue;
+      // The interactive demos have their own clipped scroll areas. Track
+      // each panel as a group so its controls stay protected as it scrolls.
+      const anchor = el.closest('[role="tabpanel"]') ?? el;
+      const group = targets.get(anchor);
+      if (group) group.push(el);
+      else targets.set(anchor, [el]);
+    }
+    for (const el of observed.keys()) {
+      if (!targets.has(el)) {
+        lane.unobserve(el);
+        nearby.delete(el);
+      }
+    }
+    for (const el of targets.keys()) if (!observed.has(el)) lane.observe(el);
+    observed = targets;
     refresh();
   }
   function activity() {
     last = performance.now();
-    refresh();
   }
   function measure() {
     frame = 0;
@@ -43,14 +78,13 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
     const focused = document.activeElement;
     const keyboard = viewport && viewport.height < innerHeight - 100 && viewport.scale === 1;
     const suppressed = document.hidden || root.hasAttribute("data-open") || keyboard ||
-      focused?.matches("input,textarea,select,[contenteditable=true]") ||
       document.querySelector('#navbar-menu-capsule-button[aria-expanded="true"], dialog[open]');
     const rest = launch.getBoundingClientRect();
     const right = innerWidth - rest.right;
     const bottom = innerHeight - rest.bottom - lift;
     const top = rest.top + lift;
     const boxes: DOMRect[] = [];
-    for (const el of targets) {
+    for (const anchor of nearby) for (const el of observed.get(anchor) ?? []) {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height || r.bottom < 0 || r.top >= innerHeight || el.closest("[hidden],[inert]")) continue;
       if (getComputedStyle(el).visibility === "hidden") continue;
@@ -67,12 +101,11 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
       next = Math.ceil(top + rest.height + 14 - Math.min(...conflicts.map(r => r.top)));
     }
     const hidden = !!suppressed || next > cap || top - next < 116;
-    const tip = teaser.getBoundingClientRect();
-    const safeTip = !hidden && !next && !hits(tip.left, tip.top, tip.width, tip.height, 9).length;
     const enabled = !dismissed.current && !calm.matches;
-    const invite = enabled && safeTip && now < end;
-    const closing = document.querySelector(".ycnr-final")?.getBoundingClientRect();
-    const reached = closing && closing.top < innerHeight && closing.bottom > 0;
+    const tip = enabled && !hidden && !next && now < end ? teaser.getBoundingClientRect() : null;
+    const invite = !!tip && !hits(tip.left, tip.top, tip.width, tip.height, 9).length;
+    const finalBox = enabled && !atEnd && now >= end && closing?.getBoundingClientRect();
+    const reached = finalBox && finalBox.top < innerHeight && finalBox.bottom > 0;
     if (!enabled || hidden) {
       burstUntil = 0;
       last = now;
@@ -113,22 +146,29 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
   const listen = (target: EventTarget, names: string[], fn: () => void) => {
     for (const name of names) target.addEventListener(name, fn, { passive: true, capture: true, signal: events.signal });
   };
-  listen(window, ["scroll", "pointerdown", "keydown", "pointermove", "focusin", "focusout"], activity);
-  listen(window, ["resize", "pageshow", "toggle", "transitionend", "animationend"], refresh);
-  listen(document, ["visibilitychange"], activity);
+  listen(window, ["pointerdown", "keydown", "pointermove", "focusin", "focusout"], activity);
+  listen(window, ["scroll"], () => { activity(); refresh(); });
+  listen(window, ["resize"], resizeLane);
+  listen(window, ["pageshow", "toggle", "transitionend", "animationend"], refresh);
+  listen(document, ["visibilitychange"], () => { activity(); refresh(); });
   listen(calm, ["change"], refresh);
   if (viewport) listen(viewport, ["resize", "scroll"], refresh);
-  const changes = new MutationObserver(scan);
+  const changes = new MutationObserver(records => {
+    if (records.some(record => record.type === "childList" && !root.contains(record.target))) scan();
+    else refresh();
+  });
   changes.observe(document.body, { childList: true, subtree: true, attributes: true,
     attributeFilter: ["open", "hidden", "inert", "aria-expanded", "data-open"] });
   const sizes = new ResizeObserver(refresh);
   for (const el of [document.body, launch, teaser]) sizes.observe(el);
   void document.fonts.ready.then(refresh);
+  resizeLane();
   scan();
   return () => {
     disposed = true;
     events.abort();
     sizes.disconnect();
+    lane.disconnect();
     changes.disconnect();
     clearTimeout(wake);
     cancelAnimationFrame(frame);
