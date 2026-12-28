@@ -977,7 +977,7 @@ export function ProjectBriefForm({
               type="button"
               aria-disabled="true"
               data-testid="form-preload-button"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm min-h-[44px] cursor-wait"
+              className="ycn-form-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm min-h-[44px] cursor-wait"
             >
               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
               <span>{FORMS_COPY.loadingButton}</span>
@@ -986,7 +986,7 @@ export function ProjectBriefForm({
             <button
               type="submit"
               data-testid="brief-next-button"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm shadow-xs hover:bg-[var(--action-blue-hover)] min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="ycn-form-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm shadow-xs hover:bg-[var(--action-blue-hover)] min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <span>{returnToReview ? FORMS_COPY.backToReviewButton : FORMS_COPY.nextButton}</span>
             </button>

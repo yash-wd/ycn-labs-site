@@ -12,6 +12,9 @@ import {
   FORMS_COPY,
 } from "../contact/forms-spec";
 
+// Skip Zod's runtime code-generation probe before constructing the browser schemas.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 const CONTROL_CHARS_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 
 function noControlChars(label: string) {

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LegalStatusBadge } from "@/components/legal/LegalStatusBadge";
+import { isStaging } from "@/lib/env/staging";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — YCN Labs",
+  title: "Privacy Policy",
   description:
     "Privacy policy for YCN Labs.",
   robots: {
-    index: false,
+    index: !isStaging(),
     follow: true,
   },
   alternates: {
@@ -142,7 +143,7 @@ const PRIVACY_SECTIONS: ReadonlyArray<{
       },
       {
         kind: "p",
-        text: "Some of this processing happens outside India. The forms, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.",
+        text: "Some of this processing happens outside India. The forms run in the United States, the database and rate limiting run in Singapore, and emails are sent from Japan. Our mailbox is in India. Netlify may keep its request logs in other countries.",
       },
       {
         kind: "p",
@@ -246,7 +247,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <LegalStatusBadge>
-          Version 2 · Final draft · Not yet in force
+          Version 2 · In force from 28 December 2026
         </LegalStatusBadge>
       </div>
 
