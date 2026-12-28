@@ -5,8 +5,8 @@
 //   level, platform           fixed lists
 //   environment               fixed list (production, preview, staging, development)
 //   event_id, timestamp       Sentry's own id (32 hex) and a number
-//   tags.route                "/api/contact"
-//   tags.stage                the six stage names used in app/api/contact/route.ts
+//   tags.route                contact and the two exact guided chat paths
+//   tags.stage                fixed stages for each route
 //   tags.category             the six notification error categories (sanitizeNotificationError)
 //   extra.requestId           a server-generated UUID (crypto.randomUUID in the route)
 //   exception type            an error class name, e.g. "PostgresError"
@@ -25,7 +25,9 @@ type Json = Record<string, unknown>;
 const LEVELS = new Set(["fatal", "error", "warning", "info", "debug", "log"]);
 const PLATFORMS = new Set(["node", "javascript"]);
 const ENVIRONMENTS = new Set(["production", "preview", "staging", "development"]);
-const ROUTES = new Set(["/api/contact"]);
+const CHAT = new Set(["/api/chat/create", "/api/chat/update"]);
+const CHAT_STAGES = new Set(["chat_create", "chat_update", "chat_notice", "chat_owner_delivery"]);
+const ROUTES = new Set(["/api/contact", ...CHAT]);
 const STAGES = new Set([
   "durable_acceptance",
   "idempotency_lookup",
@@ -119,13 +121,14 @@ export function allowListEvent<T extends object>(event: T): T {
   const t = (e.tags ?? {}) as Json;
   const tags: Json = {};
   if (inSet(ROUTES, t.route)) tags.route = t.route;
-  if (inSet(STAGES, t.stage)) tags.stage = t.stage;
+  if (inSet(inSet(CHAT, t.route) ? CHAT_STAGES : STAGES, t.stage)) tags.stage = t.stage;
   if (inSet(CATEGORIES, t.category)) tags.category = t.category;
   if (Object.keys(tags).length) out.tags = tags;
 
   const requestId = (e.extra as Json | undefined)?.requestId;
   if (typeof requestId === "string" && UUID.test(requestId)) out.extra = { requestId };
 
+  if (inSet(CHAT, t.route)) return out as T;
   const exception = pickException(e.exception);
   if (exception) out.exception = exception;
 

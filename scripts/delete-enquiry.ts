@@ -179,10 +179,18 @@ export function parseDeleteEnquiryArgs(argv: string[]): DeleteEnquiryOptions {
   };
 }
 
-function assertReconciled(row: postgres.Row) {
-  if ([row.notification_status, row.chat_completion_status].some(
+function unresolved(row: postgres.Row) {
+  return [row.notification_status, row.chat_completion_status].some(
     (status) => status === "sending" || status === "unknown"
-  )) throw new Error("Resolve outstanding dispatch before deletion.");
+  );
+}
+
+function warnUnresolved() {
+  console.warn("Dry run warning. Resolve outstanding chat dispatch before deletion.");
+}
+
+function assertReconciled(row: postgres.Row) {
+  if (unresolved(row)) throw new Error("Resolve outstanding dispatch before deletion.");
 }
 
 export async function runDeleteEnquiry(
@@ -225,6 +233,7 @@ export async function runDeleteEnquiry(
         }
 
         if (dryRun) {
+          if (target?.enquiry_kind === "chat" && unresolved(target)) warnUnresolved();
           const [leadCountRow] = await tx<{ c: number }[]>`
             SELECT COUNT(*)::int AS c FROM leads WHERE lead_id = ${targetLeadId}
           `;
@@ -273,11 +282,13 @@ export async function runDeleteEnquiry(
 
       const months = options.months!;
       if (dryRun) {
-        const [leadCountRow] = await tx<{ c: number }[]>`
-          SELECT COUNT(*)::int AS c
+        const [leadCountRow] = await tx<{ c: number; blocked: boolean }[]>`
+          SELECT COUNT(*)::int AS c, bool_or(enquiry_kind='chat' AND
+            (notification_status IN ('sending','unknown') OR chat_completion_status IN ('sending','unknown'))) AS blocked
           FROM leads
           WHERE COALESCE(last_meaningful_contact_at, created_at) < now() - make_interval(months => ${months})
         `;
+        if (leadCountRow?.blocked) warnUnresolved();
         const [consentCountRow] = await tx<{ c: number }[]>`
           SELECT COUNT(*)::int AS c
           FROM lead_consent_events e

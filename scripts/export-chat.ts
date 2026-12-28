@@ -29,7 +29,7 @@ type ExportRow = Record<(typeof columns)[number], string | Date | null>;
 export async function writePrivateCsv(directory: string, rows: AsyncIterable<ExportRow[]>) {
   const absolute = path.resolve(directory);
   if (process.platform !== "linux" || absolute !== directory || await realpath(directory) !== absolute
-    || /\/(Desktop|YCN_LABS_MASTER|Dropbox|OneDrive|Google Drive|\.git)(\/|$)/i.test(absolute)
+    || /\/(Desktop|YCN_LABS_MASTER|Dropbox|OneDrive|Google Drive|iCloud(?: Drive)?|Documents|Nextcloud|Syncthing|\.git)(\/|$)/i.test(absolute)
     || absolute === process.cwd() || absolute.startsWith(process.cwd() + "/")) {
     throw new Error("Unsafe output directory");
   }

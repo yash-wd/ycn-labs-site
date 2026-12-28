@@ -393,3 +393,9 @@ jobs:
           NEXT_PUBLIC_SITE_ENV: test
           DATABASE_URL: postgres://postgres@127.0.0.1:5432/ycn_chat_a_test
         run: node --test scripts/verify-chat-postgres.mjs
+
+      - name: Verify guided chat transactions and delivery claims on disposable PostgreSQL
+        env:
+          NEXT_PUBLIC_SITE_ENV: test
+          DATABASE_URL: postgres://postgres@127.0.0.1:5432/ycn_chat_a_test
+        run: pnpm exec vitest run --config vitest.chat.config.ts

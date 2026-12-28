@@ -1,8 +1,8 @@
 // Node 24. Run only on a disposable local Postgres cluster. Creates isolated
-// databases with random names, discarded with the service container.
+// databases with random names, removed after each case.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile, readdir, mkdtemp, stat, unlink, rmdir } from "node:fs/promises";
+import { readFile, readdir, mkdir, mkdtemp, stat, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -36,7 +36,17 @@ async function disposable(t) {
   }
   const connection = url.replace("ycn_chat_a_test", name);
   const sql = postgres(connection, options);
-  t.after(() => sql.end());
+  t.after(async () => {
+    await sql.end();
+    // Only the fresh database created above. A concurrency test may still hold a client.
+    assert.match(name, /^chat_test_[a-f0-9]{32}$/);
+    const cleanup = postgres(url, options);
+    try {
+      await cleanup`DROP DATABASE ${cleanup(name)} WITH (FORCE)`;
+    } finally {
+      await cleanup.end();
+    }
+  });
   function cli(file, args, input = "", success = true) {
     const result = spawnSync(process.execPath, ["scripts/" + file + ".ts", ...args], {
       input, encoding: "utf8", timeout: 15000,
@@ -232,4 +242,39 @@ test("private recovery, export, guarded erasure and shared numbers", async t => 
     assert.equal((await sql`SELECT 1 FROM ${sql(table)} WHERE lead_id='first'`).length, 0);
   }
   assert.equal((await sql`SELECT 1 FROM leads WHERE lead_id='second'`).length, 1);
+});
+
+test("chat operator safeguards: destination overrides, dry-run warnings and sync folders", async t => {
+  const { sql, connection, cli } = await seeded(t);
+  await sql`INSERT INTO leads ${sql(lead("pending-review", {
+    notification_status: "unknown", created_at: new Date("2020-01-01T00:00:00Z"),
+  }))}`;
+  function run(file, args, suffix = "") {
+    const result = spawnSync(process.execPath, ["scripts/" + file + ".ts", ...args], {
+      encoding: "utf8", timeout: 15000, env: { ...process.env, DATABASE_URL: connection + suffix },
+    });
+    assert.equal(result.signal, null);
+    assert.ok(!(result.stdout + result.stderr).includes(phone));
+    return result;
+  }
+  for (const key of ["host", "hostaddr", "HOST", "%68ost"]) {
+    const lookup = run("recover-leads", ["--list-chats"], "?" + key + "=127.0.0.1");
+    assert.equal(lookup.status, 1);
+    assert.match(lookup.stderr, /RECOVERY_TOOL_FAILURE/);
+  }
+  for (const args of [["--lead-id=pending-review"], ["--retention", "--months=1"]]) {
+    const dry = run("delete-enquiry", args);
+    assert.equal(dry.status, 0);
+    assert.match(dry.stderr, /Resolve outstanding chat dispatch/);
+    assert.match(dry.stdout, /DRY RUN.*leads=1/);
+  }
+  const base = await mkdtemp(join(tmpdir(), "chat-folders-"));
+  for (const folder of ["iCloud", "iCloud Drive", "Documents", "Nextcloud", "Syncthing"]) {
+    const directory = join(base, folder);
+    await mkdir(directory, { mode: 0o700 });
+    cli("export-chat", [directory, "--confirm=127.0.0.1", "--encrypted-offline"], "", false);
+    assert.deepEqual(await readdir(directory), []);
+    await rmdir(directory);
+  }
+  await rmdir(base);
 });
