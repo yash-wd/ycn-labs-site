@@ -3,7 +3,7 @@
   --paper:#fff; --tray:#f7fafc; --ink:#0b1220; --sub:#40536b; --line:#d7e1eb;
   --accent:var(--ycn-brand-700); --on:#fff; --link:var(--ycn-brand-800);
   --field:#51647d; --soft:#edf3f8; --ring:var(--accent); --error:#b42318;
-  --edge:max(24px,env(safe-area-inset-right)); --reserve:calc(80px + env(safe-area-inset-bottom));
+  --edge:var(--chat-edge); --reserve:calc(80px + env(safe-area-inset-bottom));
   --sx:1.1;
   color:var(--ink); font:16px/1.5 var(--font-inter),sans-serif;
 }
@@ -32,7 +32,6 @@
 }
 .guided-chat [data-chat-launch] {
   height:56px; padding:0 21px; gap:10px; font-size:15px; border-radius:40px;
-  translate:0 calc(-1 * var(--lift,0px));
 }
 .guided-chat [data-chat-launch] svg { width:26px; height:26px }
 .chat-invite {
@@ -46,12 +45,30 @@
 .guided-chat:not([data-invite]) .chat-invite,
 body:has(:is(input,textarea,select,[contenteditable=true]):focus) .guided-chat :is(.chat-invite,[data-chat-launch]),
 body:has(.guided-chat):has(:is(input,textarea,select,[contenteditable=true]):focus) .site-top,
-.guided-chat:is([data-open],[data-blocked]) :is(.chat-invite,[data-chat-launch]),
-.site-top[data-chat-blocked], body:has(.guided-chat[data-open]) .site-top {
+.guided-chat[data-open] :is(.chat-invite,[data-chat-launch]),
+body:has(.guided-chat[data-open]) .site-top,
+body:has(#navbar-menu-capsule-button[aria-expanded=true]) .guided-chat :is(.chat-invite,[data-chat-launch]),
+body:has(.guided-chat):has(#navbar-menu-capsule-button[aria-expanded=true]) .site-top {
   visibility:hidden!important; pointer-events:none;
 }
+body:has(.guided-chat) { --chat-edge:max(24px,env(safe-area-inset-right)) }
 body:has(.guided-chat) .site-top {
-  bottom:var(--chat-bottom,150px); right:var(--chat-right,24px); translate:none!important;
+  /* 80px host reserve + 56px launcher + 14px gap */
+  bottom:calc(150px + env(safe-area-inset-bottom));
+  right:calc(var(--chat-edge) + (var(--launcher-width,56px) - 46px) / 2);
+  translate:none!important;
+}
+/* Move part of the footer padding above its final row so links finish
+   below the launcher. Keep the total spacing on each breakpoint. */
+body:has(.guided-chat) > footer > div {
+  --footer-shift:24px;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom));
+}
+@media (min-width:768px) {
+  body:has(.guided-chat) > footer > div { --footer-shift:40px }
+}
+body:has(.guided-chat) > footer > div > div:last-child {
+  padding-top:calc(32px + var(--footer-shift));
 }
 body:has(.guided-chat[data-open]) { overflow:hidden }
 .guided-chat dialog {
@@ -120,7 +137,8 @@ body:has(.guided-chat[data-open]) { overflow:hidden }
 .chat-confirm .chat-row { margin-top:20px; flex-wrap:wrap }
 .chat-confirm button { flex:auto }
 @media (max-width:800px) {
-  .guided-chat { --edge:max(16px,env(safe-area-inset-right)); --sx:1.31 }
+  body:has(.guided-chat) { --chat-edge:max(16px,env(safe-area-inset-right)) }
+  .guided-chat { --sx:1.31 }
   .guided-chat [data-chat-launch] { width:56px; padding:0 }
   .guided-chat [data-chat-launch] span { display:none }
 }

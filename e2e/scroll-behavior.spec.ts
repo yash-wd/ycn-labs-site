@@ -1,3 +1,4 @@
+import { expectFixedStack, monitorStack } from "./fixed-stack";
 import { expect, test } from "@playwright/test";
 import { isCinematicEnabled } from "../lib/motion/config";
 
@@ -57,6 +58,8 @@ if (isCinematicEnabled()) {
             await expect(page.locator("button.site-top")).toBeAttached();
             await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(2500);
+            const chat = route === "/" && await page.locator("[data-chat-launch]").count() > 0;
+            if (chat) await page.evaluate(monitorStack);
             const steps = await page.evaluate(async () => {
               const button = document.querySelector<HTMLButtonElement>("button.site-top")!;
               const footer = document.querySelector("footer:not(main footer)")!;
@@ -85,6 +88,7 @@ if (isCinematicEnabled()) {
                       r.bottom > box.top - 12 && r.top < box.bottom + 12) collisions.push(el.outerHTML.slice(0, 120));
                   }
                 }
+                window.stackProbe?.sample();
                 samples.push({ y: scrollY, visible, eligible, collisions });
               }
               return samples;
@@ -95,8 +99,14 @@ if (isCinematicEnabled()) {
             process.stdout.write("arrow " + JSON.stringify({ engine: info.project.name, width, height,
               route, reducedMotion, total: steps.length, eligible: eligible.length, visible: positions.length, positions }) + "\n");
             expect(steps.at(-1)?.y).toBe(0);
-            expect(steps.filter(step => step.visible && !step.eligible)).toEqual([]);
-            expect(steps.filter(step => step.collisions.length)).toEqual([]);
+            if (chat) {
+              expect(steps.filter(step => step.visible !== (step.y > 0))).toEqual([]);
+              expect(eligible.filter(step => step.visible)).toHaveLength(width === 393 ? 61 : 65);
+              await expectFixedStack(page);
+            } else {
+              expect(steps.filter(step => step.visible && !step.eligible)).toEqual([]);
+              expect(steps.filter(step => step.collisions.length)).toEqual([]);
+            }
             expect(eligible.length).toBeGreaterThan(0);
             expect(positions.length * 2).toBeGreaterThanOrEqual(eligible.length);
           });

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUp } from "lucide-react";
-import { isCalmRoute } from "@/lib/motion/config";
+import { isCalmRoute, isCinematicEnabled } from "@/lib/motion/config";
 import { returnToTop } from "@/lib/motion/return-to-top";
 import { trackHeader } from "@/lib/motion/reading";
 
@@ -103,7 +103,7 @@ function blocked(control: HTMLElement, narrow: boolean) {
 export function SiteMotion() {
   const path = usePathname();
   const form = path === "/contact" || path === "/start";
-  const calm = isCalmRoute(path);
+  const calm = isCalmRoute(path) || !isCinematicEnabled();
   const returning = useRef<AbortController | null>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -146,7 +146,7 @@ export function SiteMotion() {
       if (control.inert) control.inert = false;
     };
     const expire = () => {
-      if (wide.matches || control.matches(":focus-visible")) return;
+      if (document.querySelector(".guided-chat") || wide.matches || control.matches(":focus-visible")) return;
       if (control.hidden) {
         upward = false;
         return;
@@ -163,6 +163,16 @@ export function SiteMotion() {
       const focused = document.activeElement;
       const narrow = !wide.matches;
       const y = Math.max(0, Math.min(max, scrollY));
+      if (document.querySelector(".guided-chat")) {
+        previous = y;
+        clearTimeout(idle);
+        if (fade) hide();
+        control.style.removeProperty("translate");
+        if (!y) return hide();
+        if (control.hidden) control.hidden = false;
+        control.style.setProperty("--read", String(Math.min(1, y / Math.max(1, max))));
+        return;
+      }
       const moving = y !== previous;
       if (moving) {
         if (fade) hide();

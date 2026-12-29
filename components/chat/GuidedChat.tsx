@@ -4,6 +4,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject 
 import { ArrowUp, MessageCircle, X } from "lucide-react";
 import { chatCopy as c, chatControls } from "@/lib/chat/copy";
 import { closeLabel, fresh, hints, limits, ordinal, prepare, singleLine, submit, type Notice, type Question } from "./flow";
+import { SiteMotion } from "@/components/motion/SiteMotion";
+import { isCinematicEnabled } from "@/lib/motion/config";
 import { place } from "./position";
 import "./chat.css";
 
@@ -276,18 +278,21 @@ export default function GuidedChat({ notice, portrait, dismissed }: Props) {
       else document.querySelector<HTMLElement>("header a[href]")?.focus({ preventScroll: true });
     }));
   }
-  return <div className="guided-chat" ref={root} data-open={open || undefined} data-blocked="">
-    <div className="chat-invite">
-      <button onClick={openChat} aria-haspopup="dialog">{c.teaser}</button>
-      <button className="chat-icon" aria-label={c.close} onClick={() => {
-        quiet();
-        launcher.current?.focus({ preventScroll: true });
-      }}><X aria-hidden /></button>
+  return <>
+    {!isCinematicEnabled() && <SiteMotion />}
+    <div className="guided-chat" ref={root} data-open={open || undefined}>
+      <div className="chat-invite">
+        <button onClick={openChat} aria-haspopup="dialog">{c.teaser}</button>
+        <button className="chat-icon" aria-label={c.close} onClick={() => {
+          quiet();
+          launcher.current?.focus({ preventScroll: true });
+        }}><X aria-hidden /></button>
+      </div>
+      <button ref={launcher} onClick={openChat} data-chat-launch="" className="chat-action"
+        aria-label={c.launcher} aria-haspopup="dialog" aria-expanded={open}>
+        <MessageCircle aria-hidden /><span>{c.launcher}</span>
+      </button>
+      {open && <Conversation notice={notice} portrait={portrait} onExit={closeChat} />}
     </div>
-    <button ref={launcher} onClick={openChat} data-chat-launch="" className="chat-action"
-      aria-label={c.launcher} aria-haspopup="dialog" aria-expanded={open}>
-      <MessageCircle aria-hidden /><span>{c.launcher}</span>
-    </button>
-    {open && <Conversation notice={notice} portrait={portrait} onExit={closeChat} />}
-  </div>;
+  </>;
 }
