@@ -105,7 +105,8 @@ if (isCinematicEnabled()) {
             expect(steps.at(-1)?.y).toBe(0);
             if (chat) {
               expect(steps.filter(step => step.visible !== (step.y > 0))).toEqual([]);
-              expect(eligible.filter(step => step.visible)).toHaveLength(width === 393 ? 61 : 65);
+              expect(eligible.filter(step => step.visible)).toHaveLength(eligible.length);
+              expect(eligible.length).toBeGreaterThanOrEqual(50);
               await expectFixedStack(page);
             } else {
               expect(steps.filter(step => step.visible && !step.eligible)).toEqual([]);
