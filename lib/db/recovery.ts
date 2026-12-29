@@ -5,7 +5,7 @@ import {
   leadSubmissionReceipts,
   leadSubmissionClaims,
 } from "./schema";
-import { eq, or, sql, inArray } from "drizzle-orm";
+import { and, eq, ne, or, sql, inArray } from "drizzle-orm";
 import { Resend } from "resend";
 import { sanitizeNotificationError } from "../security/sanitize";
 import { formatOperatorLeadNotification } from "../contact/notification";
@@ -39,7 +39,7 @@ export async function updateLeadNotificationStatus(
         notificationAttempts: sql`${leads.notificationAttempts} + 1`,
         updatedAt: now,
       })
-      .where(eq(leads.leadId, leadId));
+      .where(and(eq(leads.leadId, leadId), ne(leads.enquiryKind, "chat")));
   } else if (status === "skipped") {
     await db
       .update(leads)
@@ -47,7 +47,7 @@ export async function updateLeadNotificationStatus(
         notificationStatus: "skipped",
         updatedAt: now,
       })
-      .where(eq(leads.leadId, leadId));
+      .where(and(eq(leads.leadId, leadId), ne(leads.enquiryKind, "chat")));
   } else {
     await db
       .update(leads)
@@ -58,48 +58,54 @@ export async function updateLeadNotificationStatus(
         notificationAttempts: sql`${leads.notificationAttempts} + 1`,
         updatedAt: now,
       })
-      .where(eq(leads.leadId, leadId));
+      .where(and(eq(leads.leadId, leadId), ne(leads.enquiryKind, "chat")));
   }
 }
+
+// Explicit projection shared by the two form-only recovery operations.
+const formColumns = {
+  id: leads.id,
+  leadId: leads.leadId,
+  enquiryKind: leads.enquiryKind,
+  name: leads.name,
+  email: leads.email,
+  topic: leads.topic,
+  businessType: leads.businessType,
+  service: leads.service,
+  goals: leads.goals,
+  features: leads.features,
+  pages: leads.pages,
+  contentReadiness: leads.contentReadiness,
+  budgetRange: leads.budgetRange,
+  note: leads.note,
+  company: leads.company,
+  projectType: leads.projectType,
+  budget: leads.budget,
+  timeline: leads.timeline,
+  preferredContactMethod: leads.preferredContactMethod,
+  whatHappensToday: leads.whatHappensToday,
+  whatToChange: leads.whatToChange,
+  message: leads.message,
+  status: leads.status,
+  notificationStatus: leads.notificationStatus,
+  notificationAttempts: leads.notificationAttempts,
+  lastNotificationError: leads.lastNotificationError,
+  lastNotificationAttemptAt: leads.lastNotificationAttemptAt,
+  notifiedAt: leads.notifiedAt,
+  createdAt: leads.createdAt,
+};
 
 /**
  * Retrieves leads that have not yet been successfully delivered to the operator.
  */
 export async function getPendingOrFailedLeads(limit = 50) {
   return await db
-    .select({
-      id: leads.id,
-      leadId: leads.leadId,
-      enquiryKind: leads.enquiryKind,
-      name: leads.name,
-      email: leads.email,
-      topic: leads.topic,
-      businessType: leads.businessType,
-      service: leads.service,
-      goals: leads.goals,
-      features: leads.features,
-      pages: leads.pages,
-      contentReadiness: leads.contentReadiness,
-      budgetRange: leads.budgetRange,
-      note: leads.note,
-      company: leads.company,
-      projectType: leads.projectType,
-      budget: leads.budget,
-      timeline: leads.timeline,
-      preferredContactMethod: leads.preferredContactMethod,
-      whatHappensToday: leads.whatHappensToday,
-      whatToChange: leads.whatToChange,
-      message: leads.message,
-      status: leads.status,
-      notificationStatus: leads.notificationStatus,
-      notificationAttempts: leads.notificationAttempts,
-      lastNotificationError: leads.lastNotificationError,
-      lastNotificationAttemptAt: leads.lastNotificationAttemptAt,
-      notifiedAt: leads.notifiedAt,
-      createdAt: leads.createdAt,
-    })
+    .select(formColumns)
     .from(leads)
-    .where(or(eq(leads.notificationStatus, "pending"), eq(leads.notificationStatus, "failed")))
+    .where(and(
+      ne(leads.enquiryKind, "chat"),
+      or(eq(leads.notificationStatus, "pending"), eq(leads.notificationStatus, "failed"))
+    ))
     .limit(limit);
 }
 
@@ -117,13 +123,18 @@ export async function retryLeadNotification(leadId: string): Promise<RecoveryRes
     };
   }
 
-  const rows = await db.select().from(leads).where(eq(leads.leadId, leadId)).limit(1);
+  const rows = await db.select(formColumns).from(leads)
+    .where(and(eq(leads.leadId, leadId), ne(leads.enquiryKind, "chat"))).limit(1);
 
   if (!rows || rows.length === 0) {
     return { success: false, leadId, reason: "LEAD_NOT_FOUND" };
   }
 
   const lead = rows[0];
+
+  if (lead.enquiryKind === "chat" || !lead.email?.trim()) {
+    return { success: false, leadId, reason: "NOT_A_FORM_ENQUIRY" };
+  }
 
   if (lead.notificationStatus === "sent") {
     return { success: true, leadId, alreadySent: true };
@@ -184,6 +195,14 @@ export interface CompleteDeletionCounts {
   leads: number;
 }
 
+// Legacy programmatic helpers must never bypass chat identity / dispatch checks.
+function formDeletionIds(rows: { leadId: string; kind: string }[]) {
+  if (rows.some((row) => row.kind === "chat")) {
+    throw new Error("Use scripts/delete-enquiry.ts for chat deletion.");
+  }
+  return rows.map((row) => row.leadId);
+}
+
 async function deleteLeadsAndChildrenInTx(
   tx: Pick<typeof db, "delete">,
   leadIds: string[]
@@ -235,14 +254,11 @@ export async function deleteLeadByEmail(
   const normalized = email.trim().toLowerCase();
   const counts = await db.transaction(async (tx) => {
     const locked = await tx
-      .select({ leadId: leads.leadId })
+      .select({ leadId: leads.leadId, kind: leads.enquiryKind })
       .from(leads)
       .where(eq(leads.email, normalized))
       .for("update");
-    return deleteLeadsAndChildrenInTx(
-      tx,
-      locked.map((r) => r.leadId)
-    );
+    return deleteLeadsAndChildrenInTx(tx, formDeletionIds(locked));
   });
   return { success: true, deletedCount: counts.leads, counts };
 }
@@ -256,14 +272,11 @@ export async function deleteLeadById(
 ): Promise<{ success: boolean; deletedCount: number; counts: CompleteDeletionCounts }> {
   const counts = await db.transaction(async (tx) => {
     const locked = await tx
-      .select({ leadId: leads.leadId })
+      .select({ leadId: leads.leadId, kind: leads.enquiryKind })
       .from(leads)
       .where(eq(leads.leadId, leadId))
       .for("update");
-    return deleteLeadsAndChildrenInTx(
-      tx,
-      locked.map((r) => r.leadId)
-    );
+    return deleteLeadsAndChildrenInTx(tx, formDeletionIds(locked));
   });
   return { success: true, deletedCount: counts.leads, counts };
 }
@@ -283,16 +296,13 @@ export async function purgeLeadsOlderThan(
 
   const counts = await db.transaction(async (tx) => {
     const locked = await tx
-      .select({ leadId: leads.leadId })
+      .select({ leadId: leads.leadId, kind: leads.enquiryKind })
       .from(leads)
       .where(
         sql`COALESCE(${leads.lastMeaningfulContactAt}, ${leads.createdAt}) < now() - make_interval(months => ${months})`
       )
       .for("update");
-    return deleteLeadsAndChildrenInTx(
-      tx,
-      locked.map((r) => r.leadId)
-    );
+    return deleteLeadsAndChildrenInTx(tx, formDeletionIds(locked));
   });
   return { success: true, deletedCount: counts.leads, counts };
 }

@@ -65,11 +65,11 @@ describe("Phase 9: Security & Environmental Hardening", () => {
       expect(headerMap.get("Content-Security-Policy")).toBe("frame-ancestors 'none';");
     });
 
-    it("emits Content-Security-Policy-Report-Only in compiled staging and production builds while preserving framing enforcement and omitting it in development", async () => {
+    it("keeps Report-Only for compiled previews and staging only, preserving enforced framing and HSTS", async () => {
       const expectedReportOnly =
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;";
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';";
 
-      for (const siteEnv of ["staging", "production"]) {
+      for (const siteEnv of ["staging", "preview", "production"]) {
         vi.stubEnv("NODE_ENV", "production");
         vi.stubEnv("NEXT_PUBLIC_SITE_ENV", siteEnv);
         const headersConfig = (await nextConfig.headers?.()) ?? [];
@@ -79,11 +79,15 @@ describe("Phase 9: Security & Environmental Hardening", () => {
         );
 
         expect(headerMap.get("Content-Security-Policy")).toBe("frame-ancestors 'none';");
-        expect(headerMap.get("Content-Security-Policy-Report-Only")).toBe(expectedReportOnly);
-        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("unsafe-eval");
-        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toMatch(/\s\*(?:\s|;|$)/);
-        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("report-uri");
-        expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("report-to");
+        if (siteEnv === "production") {
+          expect(headerMap.has("Content-Security-Policy-Report-Only")).toBe(false);
+        } else {
+          expect(headerMap.get("Content-Security-Policy-Report-Only")).toBe(expectedReportOnly);
+          expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("unsafe-eval");
+          expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toMatch(/\s\*(?:\s|;|$)/);
+          expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("report-uri");
+          expect(headerMap.get("Content-Security-Policy-Report-Only")).not.toContain("report-to");
+        }
         expect(headerMap.get("Strict-Transport-Security")).toBe("max-age=63072000; includeSubDomains");
       }
 

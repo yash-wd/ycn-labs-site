@@ -76,6 +76,52 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_ENV: production
 
+  cinematic-chromium:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Assert credentials isolation
+        run: |
+          for var in DATABASE_URL RESEND_API_KEY LEAD_DESTINATION_EMAIL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN RATE_LIMIT_HASH_SECRET SENTRY_DSN; do
+            if [ -n "${!var}" ]; then
+              echo "::error::Unexpected credential present in CI environment: $var"
+              exit 1
+            fi
+          done
+          echo "Credentials isolation verified: zero provider credentials present."
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build (Production test configuration)
+        run: pnpm run build
+        env:
+          NEXT_PUBLIC_SITE_ENV: production
+          NEXT_PUBLIC_MOTION_ENABLED: "true"
+          NEXT_PUBLIC_MOTION_CINEMATIC: "true"
+
+      - name: Run Playwright Production tests (Chromium)
+        run: pnpm exec playwright test --project=chromium --grep-invert "@preview"
+        env:
+          NEXT_PUBLIC_SITE_ENV: production
+          NEXT_PUBLIC_MOTION_ENABLED: "true"
+          NEXT_PUBLIC_MOTION_CINEMATIC: "true"
+
   dev-preview-chromium:
     runs-on: ubuntu-latest
     steps:
@@ -309,4 +355,98 @@ jobs:
             }
           '
 
+  guided-chat-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ycn_chat_a_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ycn_chat_a_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify migration, recovery, deletion and export on disposable PostgreSQL
+        env:
+          NEXT_PUBLIC_SITE_ENV: test
+          DATABASE_URL: postgres://postgres@127.0.0.1:5432/ycn_chat_a_test
+        run: node --test scripts/verify-chat-postgres.mjs
+
+      - name: Verify guided chat transactions and delivery claims on disposable PostgreSQL
+        env:
+          NEXT_PUBLIC_SITE_ENV: test
+          DATABASE_URL: postgres://postgres@127.0.0.1:5432/ycn_chat_a_test
+        run: pnpm exec vitest run --config vitest.chat.config.ts
+
+  guided-chat-chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      NEXT_PUBLIC_SITE_ENV: test
+      CHAT_ENABLED: "1"
+      NEXT_PUBLIC_MOTION_ENABLED: "true"
+      NEXT_PUBLIC_MOTION_CINEMATIC: "true"
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/ycn_chat_a_test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ycn_chat_a_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ycn_chat_a_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify chat transactions against the isolated service
+        run: pnpm exec vitest run --config vitest.chat.config.ts
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build with the test-only chat window
+        run: pnpm run build
+
+      - name: Run guided chat browser cases
+        run: pnpm exec playwright test e2e/guided-chat.spec.ts --project=chromium

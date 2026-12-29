@@ -1,3 +1,7 @@
+import { logoEntrance } from "@/lib/motion/logo-entrance";
+import { SiteMotion } from "@/components/motion/SiteMotion";
+import { ChatIsland } from "@/components/chat/ChatIsland";
+import { noticeHash, testNotice } from "@/lib/chat/contract";
 import type { Metadata } from "next";
 // Fonts are self-hosted (YCN-FONTS-LOCAL-01): same files and rules next/font/google
 // produced, served from public/fonts so the build never downloads from Google.
@@ -9,7 +13,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { isMotionEnabled } from "@/lib/motion/config";
+import { isCinematicEnabled, isMotionEnabled } from "@/lib/motion/config";
 
 const MOTION_PREPAINT_SCRIPT =
   '(function(){try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){var r=document.documentElement;r.classList.add("ycn-motion-ready");setTimeout(function(){r.classList.remove("ycn-motion-ready");},1500);}}catch(e){}})();';
@@ -21,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | YCN Labs",
   },
   description:
-    "We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.",
+    "We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand.",
   keywords: [
     "business websites",
     "web applications",
@@ -38,10 +42,10 @@ export const metadata: Metadata = {
     siteName: "YCN Labs",
     title: "YCN Labs — Websites and software. Built around your business.",
     description:
-      "We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.",
+      "We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand.",
     images: [
       {
-        url: "/brand/ycn-og-1200x630.jpg",
+        url: "/brand/full-v1.1.0/share.png",
         width: 1200,
         height: 630,
         alt: "YCN Labs — Websites and software. Built around your business.",
@@ -52,8 +56,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "YCN Labs — Websites and software. Built around your business.",
     description:
-      "We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving.",
-    images: ["/brand/ycn-og-1200x630.jpg"],
+      "We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand.",
+    images: ["/brand/full-v1.1.0/share.png"],
   },
   icons: {
     icon: [
@@ -61,7 +65,7 @@ export const metadata: Metadata = {
       { url: "/brand/ycn-favicon-32.png", type: "image/png", sizes: "32x32" },
     ],
     apple: [
-      { url: "/brand/ycn-icon-180.png", sizes: "180x180", type: "image/png" },
+      { url: "/brand/full-v1.1.0/touch.png", sizes: "180x180", type: "image/png" },
     ],
   },
 };
@@ -76,20 +80,22 @@ export default function RootLayout({
     "@type": "ProfessionalService",
     name: "YCN Labs",
     url: "https://ycnlabs.com",
-    logo: "https://ycnlabs.com/brand/ycn-logo-dark-transparent-448.png",
+    logo: "https://ycnlabs.com/brand/full-v1.1.0/logo-light.png",
     description:
       "Websites, web applications, and software products built around your business.",
   };
 
   return (
-    <html lang="en" suppressHydrationWarning className="scroll-smooth">
+    <html lang="en" suppressHydrationWarning className={isCinematicEnabled() ? "scroll-smooth cinematic" : "scroll-smooth"}>
       <head>
         {/* Preload the Latin files, as next/font/google did for subsets: ["latin"]. */}
         <link rel="preload" href="/fonts/inter/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/space-grotesk/space-grotesk-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <JsonLd data={orgSchema} />
-        {isMotionEnabled() && (
-          <script dangerouslySetInnerHTML={{ __html: MOTION_PREPAINT_SCRIPT }} />
+        {isMotionEnabled() && isCinematicEnabled() && (
+          <script dangerouslySetInnerHTML={{
+            __html: MOTION_PREPAINT_SCRIPT + logoEntrance,
+          }} />
         )}
       </head>
       <body className="ycn-font-vars font-sans antialiased min-h-screen flex flex-col">
@@ -110,6 +116,10 @@ export default function RootLayout({
             {children}
           </main>
           <Footer />
+          {isCinematicEnabled() && <SiteMotion />}
+          {process.env.NEXT_PUBLIC_SITE_ENV === "test" && process.env.CHAT_ENABLED === "1" && (
+            <ChatIsland noticeVersionId={testNotice.id} noticeSha256={noticeHash} />
+          )}
         </ThemeProvider>
       </body>
     </html>
