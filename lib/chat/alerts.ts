@@ -35,10 +35,29 @@ export function notificationPath(send: Send, ownerDestination: string): Capture 
   };
 }
 
+const CHAT_MAIL_DEADLINE_MS = 3000;
+
 function delivery(cfg: Settings) {
   if (cfg.mode === "test") return undefined;
   const client = new Resend(cfg.mailKey);
-  return notificationPath(mail => client.emails.send(mail), cfg.destination);
+  return notificationPath(async mail => {
+    const controller = new AbortController();
+    const options: RequestInit = { signal: controller.signal };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Resend forwards request options to fetch. Bound the wait even if the
+    // transport ignores cancellation. An abort cannot prove non-delivery.
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error("Chat mail deadline exceeded"));
+        controller.abort();
+      }, CHAT_MAIL_DEADLINE_MS);
+    });
+    try {
+      return await Promise.race([client.emails.send(mail, options), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }, cfg.destination);
 }
 
 type Recovery = {
