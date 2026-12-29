@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  smallint,
   pgTable,
   serial,
   text,
@@ -18,7 +20,24 @@ export const leads = pgTable(
     idempotencyKey: text("idempotency_key"),
     enquiryKind: text("enquiry_kind").notNull(),
     name: text("name").notNull(),
-    email: text("email").notNull(),
+    // 0006 enforces email for every non-chat lead and completed email choice.
+    email: text("email"),
+    phone: text("phone"),
+    chatReplyMethod: text("chat_reply_method").$type<"phone" | "whatsapp" | "email">(),
+    chatStep: text("chat_step").$type<"business" | "method" | "email" | "more" | "complete">(),
+    chatRevision: smallint("chat_revision"),
+    chatNamespace: text("chat_namespace"),
+    chatNoticeId: text("chat_notice_id").references(
+      () => privacyNoticeVersions.noticeVersionId, { onDelete: "restrict" }
+    ),
+    chatCompletedAt: timestamp("chat_completed_at", { withTimezone: true }),
+    chatTokenHash: text("chat_token_hash"),
+    chatTokenExpiresAt: timestamp("chat_token_expires_at", { withTimezone: true }),
+    chatCompletionStatus: text("chat_completion_status")
+      .$type<"pending" | "sending" | "sent" | "failed" | "unknown" | "skipped">(),
+    chatCompletionAttemptedAt: timestamp("chat_completion_attempted_at", {
+      withTimezone: true, mode: "string",
+    }),
     topic: text("topic"),
     businessType: text("business_type"),
     service: text("service"),
@@ -50,6 +69,9 @@ export const leads = pgTable(
   },
   (table) => [
     uniqueIndex("idx_leads_idempotency_key").on(table.idempotencyKey),
+    index("idx_leads_chat_phone").on(table.phone).where(sql`${table.enquiryKind} = 'chat'`),
+    uniqueIndex("idx_leads_chat_token").on(table.chatNamespace, table.chatTokenHash)
+      .where(sql`${table.chatTokenHash} IS NOT NULL`),
   ]
 );
 

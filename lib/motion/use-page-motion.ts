@@ -3,13 +3,15 @@
 import { useEffect, type RefObject } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { isMotionEnabled } from "./config";
+import { isCinematicEnabled } from "./config";
+import { founderTop } from "./founder-fit";
 
 gsap.registerPlugin(ScrollTrigger);
 
 export interface UsePageMotionOptions {
   /** Skip hero G1/G2 if an entrance animation is currently active (H7). */
   deferHero?: boolean;
+  cinematic?: boolean;
 }
 
 /**
@@ -23,14 +25,93 @@ export function usePageMotion(
   rootRef: RefObject<HTMLElement | null>,
   options: UsePageMotionOptions = {}
 ) {
-  const { deferHero = false } = options;
+  const { deferHero = false, cinematic = false } = options;
 
   useEffect(() => {
-    if (!isMotionEnabled()) return;
+    if (!isCinematicEnabled()) return;
     const root = rootRef.current;
     if (!root) return;
 
     let cancelled = false;
+    if (cinematic) {
+      // Reserve the hold before the deferred chunk arrives. Measure again
+      // as fonts settle, including when the viewport height alone changes.
+      const stage = typeof ResizeObserver !== "undefined"
+        ? root.querySelector<HTMLElement>(".ycnr-founder-track > div") : null;
+      const reserve = () => {
+        if (!stage) return;
+        const top = founderTop(stage);
+        root.toggleAttribute("data-founder-fit", top !== null);
+        if (top !== null) stage.style.setProperty("--founder-top", top + "px");
+      };
+      const sizing = stage ? new ResizeObserver(reserve) : undefined;
+      if (stage) {
+        reserve();
+        sizing?.observe(stage);
+        window.addEventListener("resize", reserve);
+      }
+      const release = () => {
+        sizing?.disconnect();
+        window.removeEventListener("resize", reserve);
+        stage?.style.removeProperty("--founder-top");
+        root.removeAttribute("data-founder-fit");
+      };
+      let dispose: (() => void) | undefined;
+      let cancelIdle: (() => void) | undefined;
+      // WebKit may cancel a chunk request before pagehide on reload.
+      // Never leave the server-rendered page waiting on a rejected import.
+      let leaving = false;
+      const abandon = () => { leaving = true; };
+      const resume = () => { leaving = false; };
+      window.addEventListener("pageshow", resume);
+      // WebKit dispatches beforeunload before it rejects a cancelled request.
+      // Keep the listener only while the optional module is in flight.
+      function detach() {
+        window.removeEventListener("pageshow", resume);
+        window.removeEventListener("beforeunload", abandon);
+        window.removeEventListener("pagehide", abandon);
+      }
+      window.addEventListener("beforeunload", abandon, { once: true });
+      window.addEventListener("pagehide", abandon, { once: true });
+      void Promise.all([import("./cinematic"), document.fonts.ready]).then(([module]) => {
+        detach();
+        if (cancelled) return;
+        // Swap the two CSS reservations for live pin spacers in the same frame.
+        const frame = requestAnimationFrame(() => {
+          const position = window.scrollY;
+          const painted = module.paintedTargets(root);
+          release();
+          root.setAttribute("data-layout-ready", "");
+          dispose = module.mountCinematic(root, painted);
+          // Browser scroll anchoring can compensate for an intermediate
+          // spacer twice while the CSS and ScrollTrigger holds swap.
+          if (window.scrollY !== position) {
+            window.scrollTo({ top: position, behavior: "instant" });
+            ScrollTrigger.update();
+          }
+        });
+        cancelIdle = () => cancelAnimationFrame(frame);
+      }, (error: unknown) => {
+        if (cancelled) return;
+        release();
+        root.setAttribute("data-layout-ready", "");
+        // Keep static content available immediately. Allow the previous
+        // document to leave before reporting an active-page failure.
+        const report = window.setTimeout(() => {
+          detach();
+          if (!cancelled && !leaving) console.error("Cinematic module failed to load", error);
+        }, 500);
+        cancelIdle = () => clearTimeout(report);
+      });
+      return () => {
+        detach();
+        release();
+        cancelled = true;
+        cancelIdle?.();
+        dispose?.();
+        root.removeAttribute("data-layout-ready");
+      };
+    }
     const mm = gsap.matchMedia();
 
     const revealElementImmediately = (el: HTMLElement) => {
@@ -209,5 +290,5 @@ export function usePageMotion(
       root.removeEventListener("focusin", onFocusIn);
       mm.revert();
     };
-  }, [rootRef, deferHero]);
+  }, [rootRef, deferHero, cinematic]);
 }

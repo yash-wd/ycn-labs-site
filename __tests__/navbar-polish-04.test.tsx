@@ -116,7 +116,7 @@ describe("POLISH-NAV-04: Owner-Reported Defects & Polish Suite", () => {
     });
   });
 
-  describe("3. Theme Transition — Forward and True Reverse (Defect 3 & Claude E2)", () => {
+  describe("3. Theme Transition — Both directions (Defect 3 & Claude E2)", () => {
     it("wraps next-themes setTheme in flushSync for synchronous DOM capture within startViewTransition", () => {
       expect(themeToggleSource).toContain('import { flushSync } from "react-dom"');
       expect(themeToggleSource).toContain("flushSync(() => {");
@@ -124,23 +124,23 @@ describe("POLISH-NAV-04: Owner-Reported Defects & Polish Suite", () => {
     });
 
     it("tunes duration to visual acceptance window", () => {
-      expect(themeToggleSource).toMatch(/const duration = (620|780)/);
+      expect(themeToggleSource).toMatch(/const duration = 920/);
     });
 
     it("expands ::view-transition-new(root) outward on LIGHT -> DARK", () => {
-      expect(themeToggleSource).toContain('pseudoElement: "::view-transition-new(root)"');
-      expect(themeToggleSource).toContain("circle(${endRadius}px at ${x}px ${y}px)");
+      expect(themeToggleSource).toContain('root.dataset.themeTransition = "spread"');
+      expect(globalsCssSource).toContain("circle(var(--theme-radius) at var(--theme-origin))");
     });
 
-    it("contracts ::view-transition-old(root) back into toggle circle on DARK -> LIGHT (true visual reverse)", () => {
-      expect(themeToggleSource).toContain('pseudoElement: "::view-transition-old(root)"');
-      expect(themeToggleSource).toContain("const toggleRadius = rect ? Math.max(rect.width, rect.height) / 2 : 18");
-      expect(themeToggleSource).toContain("circle(${toggleRadius}px at ${x}px ${y}px)");
+    it("expands the new snapshot from the same live origin on DARK -> LIGHT", () => {
+      expect(globalsCssSource).toContain("circle(0 at var(--theme-origin))");
+      expect(themeToggleSource).toContain('root.style.setProperty("--theme-origin", `${x}px ${y}px`)');
+      expect(themeToggleSource).toContain('root.style.setProperty("--theme-radius", `${radius}px`)');
     });
 
-    it("configures CSS pseudo-element stacking context in globals.css for forward and reverse transitions", () => {
-      expect(globalsCssSource).toContain('[data-theme-transition="light-to-dark"]::view-transition-new(root)');
-      expect(globalsCssSource).toContain('[data-theme-transition="dark-to-light"]::view-transition-old(root)');
+    it("configures CSS pseudo-element stacking context in globals.css for both directions", () => {
+      expect(globalsCssSource).toContain('[data-theme-transition="spread"]::view-transition-new(root)');
+      expect(globalsCssSource).toContain('[data-theme-transition="spread"]::view-transition-old(root)');
       expect(globalsCssSource).toContain("z-index: 9999");
     });
 
