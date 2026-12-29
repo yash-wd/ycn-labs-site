@@ -467,7 +467,7 @@ jobs:
             --reporter=list,json
           node <<'NODE'
           const { stats } = require(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME);
-          if (process.env.CHAT_ENABLED !== "1" || stats.expected !== 14 ||
+          if (process.env.CHAT_ENABLED !== "1" || stats.expected !== 16 ||
               stats.skipped || stats.flaky || stats.unexpected) throw Error(JSON.stringify(stats));
           console.log(`::notice title=F1 Chromium::CHAT_ENABLED=1, ${stats.expected} passed, 0 skipped, 0 flaky`);
           NODE

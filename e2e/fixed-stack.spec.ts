@@ -92,7 +92,7 @@ if (process.env.CHAT_ENABLED === "1") {
       for (const width of [320, 360, 375, 393, 640, 768, 800, 801, 1024, 1280, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-        await expect(page.locator(".chat-invite")).toBeVisible();
+        await expect(page.locator(".chat-invite")).toBeHidden();
         await expect(page.locator("button.site-top")).toBeVisible();
         await page.evaluate(monitorStack);
         const blocked = await page.evaluate(() => {
@@ -154,5 +154,57 @@ if (process.env.CHAT_ENABLED === "1") {
     await expect(menu).toBeFocused();
     expect(await clear()).toBe(false);
     expect(await page.evaluate(() => window.stackProbe!.finish().faults)).toEqual([]);
+  });
+
+  test("first page scroll dismisses only the invitation for the rest of the visit", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const width of [393, 1440]) {
+      await page.setViewportSize({ width, height: width === 393 ? 852 : 900 });
+      await page.goto("/");
+      const invite = page.locator(".chat-invite");
+      const launch = page.locator("[data-chat-launch]");
+      await expect(invite).toBeVisible({ timeout: 12000 });
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(monitorStack);
+      await invite.locator("button").first().focus();
+      await page.evaluate(() => scrollTo({ top: 1, behavior: "instant" }));
+      await expect(invite).toBeHidden();
+      await expect(launch).toBeFocused();
+      await expect(launch).toBeVisible();
+      await expect(page.locator(".guided-chat")).toHaveAttribute("data-pulse", "");
+      await expect(page.locator("button.site-top")).toBeVisible();
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await expect(page.locator("button.site-top")).toBeHidden();
+      await expect(invite).toBeHidden();
+      await expect(launch).toBeVisible();
+      expect(await page.evaluate(() => window.stackProbe!.finish().faults)).toEqual([]);
+    }
+  });
+
+  test("scrolling before chat is ready prevents even a brief invitation", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const backToTop of [false, true]) {
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      const observed = await page.evaluateHandle(() => {
+        const state = { appeared: false };
+        new MutationObserver(() => { state.appeared = true; }).observe(document, {
+          subtree: true, attributes: true, attributeFilter: ["data-invite"],
+        });
+        scrollTo({ top: 90, behavior: "instant" });
+        return state;
+      });
+      await page.waitForSelector("#navbar-root[data-scrolled]", { state: "attached" });
+      if (backToTop) {
+        await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+        await page.waitForSelector("#navbar-root[data-scrolled]", { state: "detached" });
+      }
+      const launch = page.locator("[data-chat-launch]");
+      await expect(launch).toHaveCount(0);
+      await expect(launch).toBeVisible({ timeout: 12000 });
+      expect(await page.evaluate(() => scrollY)).toBe(backToTop ? 0 : 90);
+      await expect(page.locator(".chat-invite")).toBeHidden();
+      expect(await observed.evaluate(state => state.appeared)).toBe(false);
+    }
   });
 }

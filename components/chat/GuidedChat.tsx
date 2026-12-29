@@ -9,7 +9,7 @@ import { isCinematicEnabled } from "@/lib/motion/config";
 import { place } from "./position";
 import "./chat.css";
 
-type Props = { notice: Notice; portrait: HTMLImageElement; dismissed: RefObject<boolean> };
+type Props = { notice: Notice; portrait: HTMLImageElement; dismissed: RefObject<boolean>; scrolled: RefObject<boolean> };
 
 // Draw from the one already decoded local portrait. New <img> elements
 // would issue GETs on every turn when the browser cache is disabled.
@@ -40,7 +40,7 @@ function Prompt({ text, photo, help, animate = false }: {
   </div>;
 }
 
-function Conversation({ notice, portrait, onExit }: Omit<Props, "dismissed"> & { onExit: () => void }) {
+function Conversation({ notice, portrait, onExit }: Omit<Props, "dismissed" | "scrolled"> & { onExit: () => void }) {
   const panel = useRef<HTMLDialogElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -245,7 +245,7 @@ function Conversation({ notice, portrait, onExit }: Omit<Props, "dismissed"> & {
   </>;
 }
 
-export default function GuidedChat({ notice, portrait, dismissed }: Props) {
+export default function GuidedChat({ notice, portrait, dismissed, scrolled }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -253,13 +253,13 @@ export default function GuidedChat({ notice, portrait, dismissed }: Props) {
     const reset = () => setOpen(false);
     window.addEventListener("pagehide", reset);
     window.addEventListener("pageshow", reset);
-    const cleanup = place(root.current!, dismissed);
+    const cleanup = place(root.current!, dismissed, scrolled);
     return () => {
       cleanup();
       window.removeEventListener("pagehide", reset);
       window.removeEventListener("pageshow", reset);
     };
-  }, [dismissed]);
+  }, [dismissed, scrolled]);
   function quiet() {
     dismissed.current = true;
     root.current?.removeAttribute("data-invite");

@@ -2,7 +2,7 @@ const FOCUS_SCROLL_WINDOW_MS = 500;
 
 // The stack never follows page content. Only the width of the launcher
 // changes its centre, for example after a breakpoint or font change.
-export function place(root: HTMLElement, dismissed: { current: boolean }) {
+export function place(root: HTMLElement, dismissed: { current: boolean }, scrolled: { current: boolean }) {
   const launch = root.querySelector<HTMLElement>("[data-chat-launch]")!;
   const teaser = root.querySelector<HTMLElement>(".chat-invite")!;
   const arrow = document.querySelector<HTMLElement>(".site-top");
@@ -21,9 +21,14 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
   let frame = 0;
   let focusUntil = 0;
   let focusFrame = 0;
+  if (window.scrollY !== 0) scrolled.current = true;
 
   function activity(event: Event) {
     last = performance.now();
+    if (event.type === "scroll" && event.target === document && !scrolled.current) {
+      scrolled.current = true;
+      update();
+    }
     if (event.type === "focusin") focusUntil = last + FOCUS_SCROLL_WINDOW_MS;
     // An inner scroller can reveal the focus target after the first frame.
     if (event.type === "scroll" && last < focusUntil && !frame && !focusFrame) {
@@ -40,7 +45,8 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
     const end = began + (phone.matches ? 10000 : 30000);
     const enabled = !dismissed.current && !calm.matches &&
       getComputedStyle(launch).visibility === "visible" && !document.hidden;
-    const invite = enabled && now < end;
+    const initialPulse = enabled && now < end;
+    const invite = initialPulse && !scrolled.current;
     if (!enabled) {
       burstUntil = 0;
       last = now;
@@ -56,7 +62,7 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
       }
     }
     root.toggleAttribute("data-invite", invite);
-    root.toggleAttribute("data-pulse", invite || (enabled && now < burstUntil));
+    root.toggleAttribute("data-pulse", initialPulse || (enabled && now < burstUntil));
     if (enabled) {
       const due = now < end ? end : now < burstUntil ? burstUntil :
         idleBursts < 2 ? Math.max(last, end) + 20000 : Infinity;
