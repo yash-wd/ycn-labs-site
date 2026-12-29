@@ -58,7 +58,11 @@ if (isCinematicEnabled()) {
             await expect(page.locator("button.site-top")).toBeAttached();
             await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(2500);
-            const chat = route === "/" && await page.locator("[data-chat-launch]").count() > 0;
+            const chatOn = process.env.CHAT_ENABLED === "1";
+            if (route === "/" && chatOn)
+              await expect(page.locator("[data-chat-launch]"))
+                .toBeVisible({ timeout: 12000 });
+            const chat = route === "/" && chatOn;
             if (chat) await page.evaluate(monitorStack);
             const steps = await page.evaluate(async () => {
               const button = document.querySelector<HTMLButtonElement>("button.site-top")!;
