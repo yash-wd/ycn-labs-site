@@ -1,3 +1,5 @@
+const FOCUS_SCROLL_WINDOW_MS = 500;
+
 // The stack never follows page content. Only the width of the launcher
 // changes its centre, for example after a breakpoint or font change.
 export function place(root: HTMLElement, dismissed: { current: boolean }) {
@@ -17,9 +19,19 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
   let burstUntil = 0;
   let wake = 0;
   let frame = 0;
+  let focusUntil = 0;
+  let focusFrame = 0;
 
-  function activity() {
+  function activity(event: Event) {
     last = performance.now();
+    if (event.type === "focusin") focusUntil = last + FOCUS_SCROLL_WINDOW_MS;
+    // An inner scroller can reveal the focus target after the first frame.
+    if (event.type === "scroll" && last < focusUntil && !frame && !focusFrame) {
+      focusFrame = requestAnimationFrame(() => {
+        focusFrame = 0;
+        if (!frame) clearFocus();
+      });
+    }
   }
 
   function update() {
@@ -117,6 +129,7 @@ export function place(root: HTMLElement, dismissed: { current: boolean }) {
     changes.disconnect();
     clearTimeout(wake);
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(focusFrame);
     arrow?.style.removeProperty("--launcher-width");
   };
 }

@@ -105,4 +105,54 @@ if (process.env.CHAT_ENABLED === "1") {
       }
     });
   }
+
+  test("late inner scroll clears the focused Websites Menu only during the focus window", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(page.locator("[data-chat-launch]")).toBeVisible({ timeout: 12000 });
+    await page.evaluate(() => document.fonts.ready);
+    const menu = page.locator("#panel-website").getByRole("button", { name: "Menu", exact: true });
+    await expect(menu).toBeVisible();
+    await page.evaluate(monitorStack);
+    const originalY = await menu.evaluate(button => {
+      const launcher = document.querySelector("[data-chat-launch]")!.getBoundingClientRect();
+      scrollBy({ top: button.getBoundingClientRect().top - launcher.top, behavior: "instant" });
+      return scrollY;
+    });
+    await expect(page.locator("button.site-top")).toBeVisible();
+    await page.keyboard.press("Shift");
+    const setup = await menu.evaluate(async button => {
+      const screen = button.closest("article")!.parentElement!;
+      const launcher = document.querySelector("[data-chat-launch]")!.getBoundingClientRect();
+      const r = button.getBoundingClientRect();
+      const covered = r.right > launcher.left && r.left < launcher.right &&
+        r.top < launcher.bottom && r.bottom > launcher.top;
+      screen.scrollTop = screen.scrollHeight;
+      await new Promise(requestAnimationFrame);
+      const clipped = button.getBoundingClientRect().bottom <= screen.getBoundingClientRect().top;
+      button.focus({ preventScroll: true });
+      await new Promise(requestAnimationFrame);
+      const stillClipped = button.getBoundingClientRect().bottom <= screen.getBoundingClientRect().top;
+      screen.scrollTop = 0;
+      return { covered, clipped, stillClipped, keyboard: button.matches(":focus-visible") };
+    });
+    expect(setup).toEqual({ covered: true, clipped: true, stillClipped: true, keyboard: true });
+    const clear = () => menu.evaluate(button => window.stackProbe!.clear(button as HTMLElement));
+    await expect.poll(clear).toBe(true);
+    await expect(menu).toBeFocused();
+
+    // After the 500 ms focus window, intentional scrolling must stay put.
+    const after = await page.evaluate(async y => {
+      await new Promise(resolve => setTimeout(resolve, 600));
+      scrollTo({ top: y, behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return scrollY;
+    }, originalY);
+    expect(after).toBe(originalY);
+    await expect(menu).toBeFocused();
+    expect(await clear()).toBe(false);
+    expect(await page.evaluate(() => window.stackProbe!.finish().faults)).toEqual([]);
+  });
 }
