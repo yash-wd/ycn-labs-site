@@ -2,10 +2,9 @@ import postgres from "postgres";
 import { dispatch } from "./alerts";
 import { ChatError, createSchema, updateSchema } from "./contract";
 import { settings } from "./gate";
-import { checkLimit, testLimits } from "./limits";
+import { checkLimit, limitsFor } from "./limits";
 import { accept } from "./store";
 
-const limits = testLimits();
 const maxBytes = 16 * 1024;
 let pool: { url: string; sql: postgres.Sql } | undefined;
 
@@ -74,7 +73,7 @@ export function handler(operation: "create" | "update", database = connect) {
       if (request.method !== "POST") return methodDenied();
       const cfg = settings();
       perimeter(request, cfg.origin);
-      const retry = await checkLimit(request, operation, cfg.secret, limits);
+      const retry = await checkLimit(request, operation, cfg.secret, limitsFor(cfg), cfg.namespace);
       if (retry) return json(429, { error: "LIMITED" }, { "Retry-After": String(retry) });
       const raw = await read(request);
       const parsed = (operation === "create" ? createSchema : updateSchema).safeParse(raw);

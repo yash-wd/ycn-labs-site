@@ -334,3 +334,30 @@ test("interrupted completion claim stays put until inspected and manual recovery
   expect((await sql`SELECT chat_completion_status, notification_status FROM leads WHERE lead_id=${a.id}`)[0])
     .toEqual({ chat_completion_status: "sent", notification_status: "pending" });
 });
+
+test("a withdrawal wins an equal captured_at even when the grant has a higher event_id", async () => {
+  const a = await start();
+  await withdrawVerified(sql, cfg, a.id, "phone");
+  // Build the tie entirely in disposable Postgres so microseconds survive.
+  // With event_id alone the grant would win and a second withdrawal would be written.
+  const tied = await sql`INSERT INTO lead_consent_events
+    (event_id, lead_id, purpose_code, event_action, processing_basis_code, notice_version_id,
+     outreach_channel, occurred_at, captured_at, source_channel, form_revision, evidence_metadata)
+    SELECT w.event_id || '-grant', g.lead_id, g.purpose_code, g.event_action,
+      g.processing_basis_code, g.notice_version_id, g.outreach_channel, w.occurred_at,
+      w.captured_at, g.source_channel, g.form_revision, g.evidence_metadata
+    FROM lead_consent_events g JOIN lead_consent_events w USING (lead_id, outreach_channel)
+    WHERE g.lead_id=${a.id} AND g.outreach_channel='phone'
+      AND g.event_action='granted' AND w.event_action='withdrawn'
+    RETURNING event_id`;
+  expect(tied).toHaveLength(1);
+  const events = () => sql`SELECT event_id, event_action, captured_at::text AS stamp
+    FROM lead_consent_events WHERE lead_id=${a.id} AND outreach_channel='phone'
+    ORDER BY captured_at DESC, event_id DESC`;
+  const before = await events();
+  expect(before[0]).toMatchObject({ event_id: tied[0].event_id, event_action: "granted" });
+  expect(before[1]).toMatchObject({ event_action: "withdrawn", stamp: before[0].stamp });
+  await withdrawVerified(sql, cfg, a.id, "phone");
+  expect([...(await events())]).toEqual([...before]);
+  await expect(a.send(business())).rejects.toMatchObject({ status: 401 });
+});

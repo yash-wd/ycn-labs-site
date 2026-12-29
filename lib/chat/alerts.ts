@@ -1,21 +1,19 @@
 import type postgres from "postgres";
-import type { CreateEmailOptions } from "resend";
+import { Resend, type CreateEmailOptions } from "resend";
 import { VISITOR_ACK_EMAIL } from "../contact/notification";
 import { escapeHtml } from "../security/sanitize";
-import { namespace, testNotice } from "./contract";
 import { assertEnabled, type Settings } from "./gate";
 import type { Alert } from "./store";
 
 type Message = { subject: string; text: string; html?: string };
 type Outcome = "sent" | "failed" | "unknown" | "skipped";
-// Stage B has no live delivery gate. Tests inject an in-process capture only.
 export type Capture = {
   owner: (message: Message) => Promise<"accepted" | "rejected" | "unknown">;
   visitor: (to: string, message: Message) => Promise<void>;
 };
 
-// Same send contract as contact. No SDK client, key, or caller-controlled
-// routing in either POST handler. Only a definite rejection is retryable.
+// Same sender as contact. Neither route accepts an owner address from the
+// caller. Ambiguous responses require manual inspection before recovery.
 type Send = (mail: CreateEmailOptions) => Promise<{
   data: { id: string } | null;
   error: { statusCode?: number | null } | null;
@@ -35,6 +33,12 @@ export function notificationPath(send: Send, ownerDestination: string): Capture 
       await send({ ...message, from, to });
     },
   };
+}
+
+function delivery(cfg: Settings) {
+  if (cfg.mode === "test") return undefined;
+  const client = new Resend(cfg.mailKey);
+  return notificationPath(mail => client.emails.send(mail), cfg.destination);
 }
 
 type Recovery = {
@@ -70,16 +74,19 @@ function formatOwner(row: postgres.Row, kind: Alert["kind"]): Message {
 export async function dispatch(sql: postgres.Sql, cfg: Settings, alert: Alert,
   capture?: Capture, recovery?: Recovery) {
   assertEnabled(cfg);
+  if (cfg.mode === "production" && recovery &&
+      (!recovery.attempt || !["failed", "unknown"].includes(recovery.previous))) return;
+  capture ??= delivery(cfg);
   const { leadId, kind } = alert;
   const first = kind === "creation";
   const status = sql(first ? "notification_status" : "chat_completion_status");
   const attempted = sql(first ? "last_notification_attempt_at" : "chat_completion_attempted_at");
-  const target = sql`lead_id=${leadId} AND enquiry_kind='chat' AND chat_namespace=${namespace}
-    AND chat_notice_id=${testNotice.id} AND ${first ? sql`true` : sql`chat_step='complete'`}`;
+  const target = sql`lead_id=${leadId} AND enquiry_kind='chat' AND chat_namespace=${cfg.namespace}
+    AND chat_notice_id=${cfg.notice.id} AND ${first ? sql`true` : sql`chat_step='complete'`}`;
   const allowed = sql`chat_token_hash IS NOT NULL AND
     (SELECT count(DISTINCT outreach_channel) FROM lead_consent_events WHERE lead_id=${leadId}
       AND event_action='granted' AND purpose_code='enquiry_processing' AND source_channel='chat'
-      AND notice_version_id=${testNotice.id} AND outreach_channel IN ('phone','whatsapp'))=2
+      AND notice_version_id=${cfg.notice.id} AND outreach_channel IN ('phone','whatsapp'))=2
     AND NOT EXISTS (SELECT 1 FROM lead_consent_events
     WHERE lead_id=${leadId} AND event_action='withdrawn')`;
   if (!capture) {
@@ -114,17 +121,19 @@ export async function dispatch(sql: postgres.Sql, cfg: Settings, alert: Alert,
     ${first ? sql`, notified_at=CASE WHEN ${outcome}='sent' THEN clock_timestamp() ELSE NULL END,
       last_notification_error=${outcome === "failed" || outcome === "unknown" ? outcome : null}` : sql``}
     WHERE ${current} RETURNING lead_id`;
-  if (!saved.length || first || recovery || !row || row.chat_reply_method !== "email") return;
+  if (!saved.length) return "unknown";
+  if (first || recovery || !row || row.chat_reply_method !== "email") return outcome;
   const [visitor] = await sql`SELECT email FROM leads WHERE ${target} AND ${allowed}
     AND chat_reply_method='email' AND email IS NOT NULL
     AND EXISTS (SELECT 1 FROM lead_consent_events WHERE lead_id=${leadId}
-      AND notice_version_id=${testNotice.id} AND source_channel='chat'
+      AND notice_version_id=${cfg.notice.id} AND source_channel='chat'
       AND purpose_code='enquiry_processing' AND outreach_channel='email' AND event_action='granted')`;
-  if (!visitor) return;
+  if (!visitor) return outcome;
   assertEnabled(cfg);
   try {
     await capture.visitor(visitor.email, VISITOR_ACK_EMAIL);
   } catch {
     // Courtesy only. Never replay, log the exception or affect acceptance.
   }
+  return outcome;
 }

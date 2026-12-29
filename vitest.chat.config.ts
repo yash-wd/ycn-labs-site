@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   envDir: false,
   test: {
-    include: ["scripts/guided-chat.pg.ts"],
+    include: ["scripts/guided-chat.pg.ts", "scripts/chat-production.pg.ts"],
     environment: "node",
     passWithNoTests: false,
     testTimeout: 15000,

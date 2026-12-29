@@ -1,14 +1,14 @@
 import { createHmac } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
-import type { Redis } from "@upstash/redis";
+import { Redis } from "@upstash/redis";
 import { extractProductionClientIp } from "../contact/client-ip";
 import { ChatError, namespace } from "./contract";
+import type { Settings } from "./gate";
 
 type Result = Pick<Awaited<ReturnType<Ratelimit["limit"]>>, "limit" | "remaining" | "reset" | "success" | "reason">;
 type Check = (key: string) => Promise<Result>;
 export type Limits = { create: Check; hourly: Check; burst: Check };
 
-// Factory only. Stage B never constructs a provider client.
 export function upstashLimits(redis: Redis, scope: string): Limits {
   function bucket(name: string, count: number, period: "1 h" | "10 m") {
     const limiter = new Ratelimit({
@@ -44,13 +44,20 @@ export function testLimits(): Limits {
   return { create: window(5, 3600000), hourly: window(40, 3600000), burst: window(15, 600000) };
 }
 
+let local: Limits | undefined;
+export function limitsFor(cfg: Settings): Limits {
+  if (cfg.mode === "test") return local ??= testLimits();
+  const redis = new Redis({ url: cfg.redisUrl, token: cfg.redisToken, retry: false });
+  return upstashLimits(redis, cfg.namespace);
+}
+
 export async function checkLimit(
-  request: Request, operation: "create" | "update", secret: string, limits: Limits
+  request: Request, operation: "create" | "update", secret: string, limits: Limits, scope = namespace
 ) {
   const ip = extractProductionClientIp(request);
   const unavailable = new ChatError(503, "LIMIT_UNAVAILABLE");
   if (!ip.ok || secret.trim().length < 32) throw unavailable;
-  const key = createHmac("sha256", secret).update(namespace + ":ip:" + ip.rateLimitIp).digest("hex");
+  const key = createHmac("sha256", secret).update(scope + ":ip:" + ip.rateLimitIp).digest("hex");
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const checks = operation === "create" ? [limits.create] : [limits.hourly, limits.burst];

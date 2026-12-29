@@ -1,7 +1,7 @@
 import { logoEntrance } from "@/lib/motion/logo-entrance";
 import { SiteMotion } from "@/components/motion/SiteMotion";
 import { ChatIsland } from "@/components/chat/ChatIsland";
-import { noticeHash, testNotice } from "@/lib/chat/contract";
+import { chatWindow } from "@/lib/chat/gate";
 import type { Metadata } from "next";
 // Fonts are self-hosted (YCN-FONTS-LOCAL-01): same files and rules next/font/google
 // produced, served from public/fonts so the build never downloads from Google.
@@ -75,6 +75,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const chat = chatWindow();
   const orgSchema = {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
@@ -117,9 +118,7 @@ export default function RootLayout({
           </main>
           <Footer />
           {isCinematicEnabled() && <SiteMotion />}
-          {process.env.NEXT_PUBLIC_SITE_ENV === "test" && process.env.CHAT_ENABLED === "1" && (
-            <ChatIsland noticeVersionId={testNotice.id} noticeSha256={noticeHash} />
-          )}
+          {chat && <ChatIsland {...chat} />}
         </ThemeProvider>
       </body>
     </html>

@@ -51,8 +51,8 @@ export const updateSchema = z.union([
 export type Create = z.infer<typeof createSchema>;
 export type Update = z.infer<typeof updateSchema>;
 
-export function assertCurrentScript(input: Create) {
-  if (input.noticeVersionId !== testNotice.id || input.noticeSha256 !== noticeHash ||
+export function assertCurrentScript(input: Create, notice: { id: string; hash: string }) {
+  if (input.noticeVersionId !== notice.id || input.noticeSha256 !== notice.hash ||
       input.copyRevision !== copyRevision || input.copySha256 !== copySha256) {
     throw new ChatError(409, "NOTICE_CHANGED");
   }
