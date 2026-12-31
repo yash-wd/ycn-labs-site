@@ -214,31 +214,117 @@ export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
       heading(get("#showroom-title"));
       heading(get("#ycnr-build-heading"));
       heading(get("#ycnr-process-heading"));
-      const cards = all(".ycnr-offer");
+      const cards = all("#what-we-build .ycnr-offer[data-motion-card]");
       const offers = get(".ycnr-offers");
-      // The final row has only 18px of clearance. Carry the note with
-      // its last card throughout the rise, including reverse travel.
       const note = get("#what-we-build .ycnr-understated");
-      // Read layout before applying transforms. Stagger only within a row.
+      const distance = 56, startScale = 0.95, duration = 650, stagger = 120;
+      // Measure the untransformed grid. Each card has a reusable top and bottom
+      // timeline. Switching edges is safe only when fully settled or offscreen.
       const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length;
+      const prepare = (card: HTMLElement, sign: number) => gsap.fromTo(card,
+        { y: sign * distance, scale: startScale, opacity: 0 },
+        { y: 0, scale: 1, opacity: 1, duration: duration / 1000,
+          ease: "sine.inOut", paused: true, immediateRender: false });
+      const rows = cards.map((card, index) => {
+        const above = prepare(card, -1), below = prepare(card, 1);
+        let side = 0, value = 1, direction = 0, began = 0, from = 1;
+        const draw = (edge: number, progress: number) => {
+          if (edge === side && value === progress) return;
+          const timeline = edge < 0 ? above : below;
+          // A reused tween may still have its old time after the other one ran.
+          if (edge !== side) timeline.progress(progress === 0 ? 1 : 0);
+          timeline.progress(progress);
+          value = progress;
+          side = edge;
+        };
+        const settle = () => { direction = 0; if (value !== 1) draw(side, 1); };
+        card.addEventListener("focusin", settle, { signal });
+        return (top: number, h: number, height: number, delta: number, now: number, count: number) => {
+          if (card.matches(":focus")) { settle(); return; }
+          const edge = top + h / 2 < height / 2 ? -1 : 1;
+          const depth = edge < 0 ? top + h : height - top;
+          // Leave passed cards settled. Only arm a return while the entire
+          // untransformed card is still above the viewport. A jump that
+          // skips this band must never hide an already visible card.
+          if (edge < 0 && depth <= 0) {
+            if (delta > 0 || depth < -2 * distance) settle();
+            else if (delta < 0) { direction = 0; draw(-1, 0); }
+            return;
+          }
+          if (depth <= 0) { direction = 0; draw(edge, 0); return; }
+          // A section jump must expose even the staggered row at the edge immediately.
+          if (Math.abs(delta) >= height * .8 || depth >= height * .44 ||
+              (value !== 1 && side && side !== edge)) { settle(); return; }
+          const incoming = delta * edge > 0;
+          const rank = index % (count === 1 ? 2 : count);
+          const order = (delta || direction * edge) >= 0 ? rank : (count === 1 ? 1 : count - 1) - rank;
+          if (delta && (incoming ? value < 1 && (value > 0 || depth >= height * (edge < 0 ? .12 : .09))
+                                 : depth <= height * .29 && value > 0)) {
+            const next = incoming ? 1 : -1;
+            if (direction !== next) {
+              direction = next;
+              from = value;
+              began = now + (order * stagger);
+            }
+          }
+          if (!direction) return;
+          const elapsed = Math.max(0, now - began) / duration;
+          // A fast flick advances the timeline before the card can reach the reader.
+          // Preserve clearance before the existing note becomes visible.
+          const nearNote = edge > 0 && index >= cards.length - count;
+          const floor = Math.max(0, nearNote ? Math.min(1, (depth / h - .49) / .78)
+            : (depth / height - .20) / .24);
+          const ceiling = Math.min(1, depth / (height * .16));
+          const progress = direction > 0 ? Math.max(value, floor, Math.min(1, from + elapsed))
+            : Math.min(value, ceiling, Math.max(depth / (height * .44), from - elapsed));
+          draw(edge, progress);
+          if (progress === 1 && direction > 0) direction = 0;
+        };
+      });
+      let previousY = scrollY, activeUntil = 0;
+      // Scroll events and the GSAP ticker can both render before the same
+      // paint. Share its timestamp so the first frame cannot advance twice.
+      const frameTime = () => Number(document.timeline.currentTime ?? performance.now());
+      const wake = () => {
+        activeUntil = frameTime() + duration + 2 * stagger + 50;
+        update();
+      };
+      const update = () => {
+        const y = scrollY, height = innerHeight, now = frameTime();
+        if (now > activeUntil && y === previousY) return;
+        const origin = offers.getBoundingClientRect().top;
+        const first = cards[0].offsetTop;
+        const boxes = cards.map(card => [origin + card.offsetTop - first, card.offsetHeight]);
+        const count = boxes.filter(([top]) => top === origin).length;
+        rows.forEach((render, i) => render(boxes[i][0], boxes[i][1], height, y - previousY, now, count));
+        previousY = y;
+      };
+      wake();
+      window.addEventListener("resize", wake, { signal });
+      window.addEventListener("scroll", wake, { signal, passive: true });
+      gsap.ticker.add(update);
+      signal.addEventListener("abort", () => gsap.ticker.remove(update), { once: true });
+
       cards.forEach((card, index) => {
         if (!upcoming(card)) return;
-        const targets = index === cards.length - 1 ? [card, note] : [card];
-        const tween = gsap.from(targets, {
-          y: 18, opacity: 0, duration: .74, ease: "power2.out",
-          delay: (index % columns) * .1,
-          scrollTrigger: {
-            ...entrance(offers, "top 85%"),
-            // Preserve the 80ms rewind before the jump failsafe resumes reading.
-            onLeaveBack: self => { self.animation?.timeScale(-.74 / .08).resume(); },
-            onEnter: self => { self.animation?.timeScale(1); },
-            // Cross the boundary before starting. A fractional WebKit
-            // offset can otherwise start the rise on the threshold itself.
-            start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop + 1) + " 85%)",
-          },
-        });
-        reveals.set(card, tween);
-        finishOnFocus(card, tween);
+        // Keep the original motion on the note independently of the cards.
+        if (index === cards.length - 1) {
+          const caption = gsap.from(note, {
+            y: 18, opacity: 0, duration: .74, ease: "power2.out",
+            delay: (index % columns) * .1,
+            scrollTrigger: {
+              ...entrance(offers, "top 85%"),
+              // Preserve the 80ms rewind before the jump failsafe resumes reading.
+              onLeaveBack: self => { self.animation?.timeScale(-.74 / .08).resume(); },
+              onEnter: self => { self.animation?.timeScale(1); },
+              // Cross the boundary before starting. A fractional WebKit
+              // offset can otherwise start the rise on the threshold itself.
+              start: () => "clamp(top+=" + (card.offsetTop - cards[0].offsetTop + 1) + " 85%)",
+            },
+          });
+          reveals.set(note, caption);
+          finishOnFocus(card, caption);
+        }
       });
     });
 
