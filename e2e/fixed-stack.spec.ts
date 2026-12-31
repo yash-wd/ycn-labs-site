@@ -15,8 +15,12 @@ if (process.env.CHAT_ENABLED === "1") {
       await page.evaluate(monitorStack);
       await page.evaluate(async () => {
         for (let y = document.documentElement.scrollHeight - innerHeight; y > 0; y -= 120) {
+          const scrolled = new Promise(resolve =>
+            document.addEventListener("scroll", resolve, { once: true }));
           scrollTo({ top: y, behavior: "instant" });
-          await new Promise(resolve => setTimeout(resolve, 60));
+          await scrolled;
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
           window.stackProbe!.sample();
         }
       });

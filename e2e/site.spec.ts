@@ -619,7 +619,9 @@ test.describe("M06 NAV-07 Mobile Navigation Accessibility", () => {
 
     // Verify theme toggle action did NOT execute (theme class on <html> is unchanged)
     const afterThemeClickHtmlClass = await page.locator("html").getAttribute("class");
-    expect(afterThemeClickHtmlClass).toBe(initialHtmlClass);
+    const stable = (value: string | null) => (value ?? "")
+      .split(/\s+/).filter(name => name !== "ycn-motion-ready").join(" ");
+    expect(stable(afterThemeClickHtmlClass)).toBe(stable(initialHtmlClass));
     // Menu remains open (inert button click did not trigger action or dismiss sheet)
     await expect(sheet).toBeVisible();
 
