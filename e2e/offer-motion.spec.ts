@@ -164,6 +164,68 @@ if (isCinematicEnabled()) {
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/\/contact\/?$/);
       });
+
+      for (const stop of ["R1 below header", "R3 at 80%", "bottom peek under 9%"] as const) {
+        test(`settles every intersecting offer at rest: ${stop}`, async ({ page }) => {
+          await visit(page);
+          const result = await page.locator(offers).evaluateAll(async (nodes, position) => {
+            const cards = nodes as HTMLElement[];
+            const first = cards[0], last = cards[cards.length - 1];
+            const grid = first.parentElement!;
+            const header = document.querySelector("#navbar-root")!;
+            const origin = grid.getBoundingClientRect().top + scrollY;
+            const lastTop = origin + last.offsetTop - first.offsetTop;
+            const topStop = position === "R1 below header";
+            const reverse = position === "R3 at 80%";
+            const target = Math.round(topStop
+              ? origin + first.offsetHeight - header.getBoundingClientRect().height - 60
+              : lastTop - innerHeight * (reverse ? .8 : .92));
+            const step = async (y: number) => {
+              scrollTo({ top: y, behavior: "instant" });
+              await new Promise(requestAnimationFrame);
+            };
+            // Walk into the stop to avoid the section-jump shortcut. Restore
+            // the auto-hiding header before the last short downward step.
+            const start = reverse ? Math.ceil(lastTop + last.offsetHeight + 80) : target - innerHeight;
+            const end = topStop ? target + 32 : target;
+            const stride = reverse ? -12 : 12;
+            for (let y = start; reverse ? y > end : y < end; y += stride) await step(y);
+            if (topStop) {
+              await step(end);
+              await new Promise(requestAnimationFrame);
+              await step(target - 16);
+              await new Promise(requestAnimationFrame);
+            }
+            await step(target);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+
+            const gridTop = grid.getBoundingClientRect().top;
+            const visible = cards.filter(card => {
+              const box = card.getBoundingClientRect();
+              const top = gridTop + card.offsetTop - first.offsetTop;
+              return (top < innerHeight && top + card.offsetHeight > 0) ||
+                (box.top < innerHeight && box.bottom > 0);
+            });
+            return {
+              includesTarget: visible.includes(topStop ? first : last),
+              belowHeader: first.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom,
+              bottomDepth: (innerHeight - last.getBoundingClientRect().top) / innerHeight,
+              unsettled: visible.filter(card => {
+                const css = getComputedStyle(card);
+                return css.opacity !== "1" || !new DOMMatrix(css.transform).isIdentity;
+              }).map(card => card.textContent),
+            };
+          }, stop);
+          expect(result.includesTarget).toBe(true);
+          expect(result.unsettled).toEqual([]);
+          if (stop === "R1 below header") expect(Math.abs(result.belowHeader - 60)).toBeLessThan(2);
+          else if (stop === "R3 at 80%") expect(result.bottomDepth).toBeCloseTo(.2, 2);
+          else {
+            expect(result.bottomDepth).toBeGreaterThan(0);
+            expect(result.bottomDepth).toBeLessThan(.09);
+          }
+        });
+      }
     });
   }
 }

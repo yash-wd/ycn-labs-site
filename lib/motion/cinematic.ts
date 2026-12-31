@@ -218,6 +218,8 @@ export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
       const offers = get(".ycnr-offers");
       const note = get("#what-we-build .ycnr-understated");
       const distance = 56, startScale = 0.95, duration = 650, stagger = 120;
+      const pause = 150;
+      let settleAt = 0;
       // Measure the untransformed grid. Each card has a reusable top and bottom
       // timeline. Switching edges is safe only when fully settled or offscreen.
       const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length;
@@ -255,6 +257,16 @@ export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
           // A section jump must expose even the staggered row at the edge immediately.
           if (Math.abs(delta) >= height * .8 || depth >= height * .44 ||
               (value !== 1 && side && side !== edge)) { settle(); return; }
+          // Only intersecting layout boxes reach here. At rest, reverse a fade
+          // or start a peeking card without waiting for the rest of its row.
+          if (now >= settleAt) {
+            if (value === 1) { direction = 0; return; }
+            if (direction !== 1 || began > settleAt) {
+              direction = 1;
+              from = value;
+              began = settleAt;
+            }
+          }
           const incoming = delta * edge > 0;
           const rank = index % (count === 1 ? 2 : count);
           const order = (delta || direction * edge) >= 0 ? rank : (count === 1 ? 1 : count - 1) - rank;
@@ -281,23 +293,26 @@ export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
           if (progress === 1 && direction > 0) direction = 0;
         };
       });
-      let previousY = scrollY, activeUntil = 0;
+      let previousY = scrollY;
       // Scroll events and the GSAP ticker can both render before the same
       // paint. Share its timestamp so the first frame cannot advance twice.
       const frameTime = () => Number(document.timeline.currentTime ?? performance.now());
       const wake = () => {
-        activeUntil = frameTime() + duration + 2 * stagger + 50;
+        settleAt = frameTime() + pause;
         update();
       };
       const update = () => {
         const y = scrollY, height = innerHeight, now = frameTime();
-        if (now > activeUntil && y === previousY) return;
+        if (y !== previousY) settleAt = now + pause;
+        if (!settleAt) return;
         const origin = offers.getBoundingClientRect().top;
         const first = cards[0].offsetTop;
         const boxes = cards.map(card => [origin + card.offsetTop - first, card.offsetHeight]);
         const count = boxes.filter(([top]) => top === origin).length;
         rows.forEach((render, i) => render(boxes[i][0], boxes[i][1], height, y - previousY, now, count));
         previousY = y;
+        // Render the final frame even if a busy browser missed the deadline.
+        if (now >= settleAt + duration) settleAt = 0;
       };
       wake();
       window.addEventListener("resize", wake, { signal });
