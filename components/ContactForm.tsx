@@ -400,6 +400,7 @@ export function ContactForm({
       {/* 1. Topic */}
       <FormOptionGroup
         name="topic"
+        legendId="first-question"
         type="radio"
         legend={FORMS_COPY.contact.topicLegend}
         hint={FORMS_COPY.contact.topicHint}

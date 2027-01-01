@@ -6,7 +6,7 @@ import { MotionHeroWords, MotionPageScope } from "@/components/motion/MotionPrim
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "About — YCN Labs",
+  title: "About",
   description:
     "The work has someone accountable behind it. Learn about YCN Labs, our founder-led approach, and our working commitments.",
   alternates: {

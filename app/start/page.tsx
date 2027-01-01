@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Phone, MessageCircle, Mail, FileCheck, ArrowRight } from "lucide-react";
+import { Phone, MessageCircle, Mail, FileCheck, ArrowDown, ArrowRight } from "lucide-react";
 import { ProjectBriefForm } from "@/components/contact/ProjectBriefForm";
 import { DIRECT_CHANNELS } from "@/lib/contact/channels";
 import {
@@ -10,7 +10,8 @@ import {
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "Start a Project | YCN Labs",
+  title: "Start a Project",
+  alternates: { canonical: "/start" },
   description:
     "Answer a few quick questions, mostly by tapping, so we understand what you need before we reply.",
 };
@@ -35,6 +36,11 @@ export default async function StartProjectPage() {
           <p className={styles.heroLead}>
             Answer a few quick questions, mostly by tapping, so we understand what you need before we reply.
           </p>
+          {formState.mode !== "production_unavailable" && (
+            <a className={styles.formJump} href="#first-question">
+              PROJECT BRIEF <ArrowDown size={16} aria-hidden="true" />
+            </a>
+          )}
         </div>
       </header>
 

@@ -4,7 +4,7 @@ import { ArrowUpRight, CheckCircle2, FileText, Smartphone, Laptop, Key, ShieldCh
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "How We Work — YCN Labs",
+  title: "How We Work",
   description:
     "From first conversation to a handover you can understand. Six clear steps from problem to delivery with a written scope and a quote in rupees before any work starts, and working previews.",
   alternates: {

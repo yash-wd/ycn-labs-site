@@ -299,6 +299,62 @@ describe("Contact API Route Handler (/api/contact) - 01B Wired Scenarios", () =>
     expect(mockSendEmail).toHaveBeenCalledTimes(2); // Owner notification + visitor ack
   });
 
+  it.each([
+    { owner: true, visitor: false },
+    { owner: false, visitor: true },
+    { owner: true, visitor: true },
+  ])("bounds mail after a save (owner timeout $owner, visitor timeout $visitor)", async ({ owner, visitor }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const signals: AbortSignal[] = [];
+      for (const hang of [owner, visitor]) {
+        mockSendEmail.mockImplementationOnce((_, options: RequestInit) => {
+          signals.push(options.signal!);
+          return hang ? new Promise(() => {}) : Promise.resolve({ data: { id: "ok" }, error: null });
+        });
+      }
+      const pending = POST(new Request("https://ycnlabs.com/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-nf-client-connection-ip": "198.51.100.10" },
+        body: JSON.stringify(enableProductionNoticeStub()),
+      }));
+      for (const [index, hang] of [owner, visitor].entries()) {
+        if (!hang) continue;
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(signals[index].aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(signals[index].aborted).toBe(true);
+      }
+      const response = await pending;
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toMatchObject({
+        accepted: true, leadId: "lead_test_123", acknowledgementSent: !visitor,
+      });
+      expect(mockLeadInsertReturning).toHaveBeenCalledTimes(1);
+      expect(mockReceiptValues.mock.invocationCallOrder[0]).toBeLessThan(mockSendEmail.mock.invocationCallOrder[0]);
+      expect(mockSet).toHaveBeenCalledTimes(1);
+      expect(mockSet).toHaveBeenCalledWith(expect.objectContaining(owner
+        ? { notificationStatus: "failed", lastNotificationError: "NETWORK_TIMEOUT" }
+        : { notificationStatus: "sent" }));
+      expect(mockSendEmail).toHaveBeenCalledTimes(2);
+      expect(signals.map(signal => signal.aborted)).toEqual([owner, visitor]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves an unconfirmed owner alert recoverable without replaying the receipt", async () => {
+    mockSendEmail.mockResolvedValueOnce({ data: null, error: null });
+    const response = await POST(new Request("https://ycnlabs.com/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-nf-client-connection-ip": "198.51.100.10" },
+      body: JSON.stringify(enableProductionNoticeStub()),
+    }));
+    expect((await response.json()).data).toMatchObject({ accepted: true, acknowledgementSent: true });
+    expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({ notificationStatus: "failed" }));
+    expect(mockSendEmail).toHaveBeenCalledTimes(2);
+  });
+
   // Scenario 2: DB down → 503
   it("Scenario 2: DB down returns honest 503 and no email attempted", async () => {
     const prodPayload = enableProductionNoticeStub();

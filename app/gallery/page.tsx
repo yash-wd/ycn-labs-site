@@ -3,7 +3,7 @@ import Link from "next/link";
 import styles from "@/components/growth/growth.module.css";
 
 export const metadata: Metadata = {
-  title: "Learning gallery — YCN Labs",
+  title: "Learning gallery",
   description:
     "Short videos that explain websites and business software in plain language.",
   robots: { index: false, follow: true },

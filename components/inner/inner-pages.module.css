@@ -678,7 +678,30 @@
   align-items: start;
 }
 
+.formJump {
+  display: none;
+}
+
 @media (max-width: 768px) {
+  /* Only offer the shortcut while the first question is still on this page. */
+  .pageWrap:has(:global(#first-question)) .formJump {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--action-blue);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .formJump:hover,
+  .formJump:active {
+    text-decoration-thickness: 2px;
+  }
+
   .hero {
     padding: 70px 0 40px;
   }

@@ -6,7 +6,7 @@ import { WorkVisual } from '@/components/work/WorkVisual';
 import styles from '@/components/work/work.module.css';
 
 export const metadata: Metadata = {
-  title: 'Work & Evidence — YCN Labs',
+  title: 'Work & Evidence',
   description:
     'We show our work honestly. How YCN Labs classifies client work, internal products, and concept builds.',
   alternates: { canonical: '/work' },

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Asset Credits & Provenance — YCN Labs",
+  title: "Asset Credits & Provenance",
   description:
     "Licence disclosures, creative commons attributions, and source provenance for media assets used across YCN Labs.",
   alternates: {

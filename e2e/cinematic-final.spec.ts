@@ -478,9 +478,9 @@ test("calm routes preserve #73 main markup except primary button classes", async
   const page = await browser.newPage({ javaScriptEnabled: false });
   const hashes = {
     contact: process.env.NEXT_PUBLIC_SITE_ENV === "production"
-      ? "a3a578e07ede4c9efb488db85d5fbd9bc5f1fd72168200337cc91b83a12a99a8"
-      : "50c7ba722ea27da2e3d5308b02fef586a1e8d64db0886b4d814cdbf7c5e6a810",
-    start: "9c6d1270bdbfa0cf27d25f08c2d641a4af7062095e7d812826ec46eed7c4e8e8",
+      ? "7983800f3993f2e0439d53167b60216d2e0310ecaa8cf8a1d650ca7ef4f2043d"
+      : "e8bd352dce4eafeb580559fee950b46484148142ba3629e155a34fea21da3e4b",
+    start: "cbd0a38623a336a6baf741972e084b45c4763978ed588ddf554489c7fdeaf3b8",
     privacy: "efbbfdeb3b25e595029cf02e71f38169c164f65bed9be22bf4ed35a351127d5c",
     terms: "516df26be20de2d76549793ea22ad59bb6102295d5c36f96168de080d52967aa",
   };

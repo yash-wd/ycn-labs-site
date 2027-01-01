@@ -38,7 +38,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://ycnlabs.com",
+    // Resolve against the current route, preserving the shared image and site metadata.
+    url: "./",
     siteName: "YCN Labs",
     title: "YCN Labs — Websites and software. Built around your business.",
     description:

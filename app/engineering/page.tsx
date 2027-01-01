@@ -5,7 +5,7 @@ import { EngineeringSimulator } from "@/components/inner/EngineeringSimulator";
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "Engineering Practices — YCN Labs",
+  title: "Engineering Practices",
   description:
     "What happens when something fails matters as much as when it works. Concrete engineering standards, reliable error handling, and test-verified code.",
   alternates: {

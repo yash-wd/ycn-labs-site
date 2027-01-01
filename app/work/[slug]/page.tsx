@@ -13,9 +13,9 @@ export function generateStaticParams() { return workStudies.map(study => ({ slug
 export async function generateMetadata({ params }: Route): Promise<Metadata> {
   const { slug } = await params;
   const study = getWorkStudy(slug);
-  if (!study) return { title: 'Work — YCN Labs' };
+  if (!study) return { title: 'Work' };
   return {
-    title: `${study.heading} — ${study.category} | YCN Labs`,
+    title: `${study.heading} — ${study.category}`,
     description: `${study.lead} ${study.status === 'INTERNAL BUILD · IN DEVELOPMENT' ? 'Internal work in development.' : 'Original independent concept; not client work.'}`,
     alternates: { canonical: `/work/${slug}` },
   };

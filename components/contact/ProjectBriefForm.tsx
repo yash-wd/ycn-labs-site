@@ -195,6 +195,10 @@ export function ProjectBriefForm({
           ? paramStep
           : 1;
       const clamped = Math.min(TOTAL_STEPS, Math.max(1, candidate));
+      // A same-step jump to the first question also fires popstate. Leave
+      // native focus on its legend and preserve any validation errors.
+      if (clamped === 1 && window.location.hash === "#first-question" &&
+          formRef.current?.querySelector("#first-question")) return;
       setStep(clamped);
       setStepErrors({});
       setSubmitError(null);
@@ -233,6 +237,7 @@ export function ProjectBriefForm({
     }
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
+      if (url.hash === "#first-question") url.hash = "";
       url.searchParams.set("step", String(nextStep));
       window.history.pushState({ briefStep: nextStep }, "", url.toString());
     }
@@ -560,6 +565,7 @@ export function ProjectBriefForm({
       {step === 1 && (
         <FormOptionGroup
           name="businessType"
+          legendId="first-question"
           type="radio"
           legend={FORMS_COPY.brief.businessLegend}
           hint={FORMS_COPY.brief.businessHint}

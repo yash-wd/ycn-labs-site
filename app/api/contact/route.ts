@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import * as Sentry from "@sentry/nextjs";
-import { Resend } from "resend";
+import { Resend, type CreateEmailOptions } from "resend";
 import { db } from "@/lib/db/db";
 import { updateLeadNotificationStatus } from "@/lib/db/recovery";
 import { acceptEnquiryInTransaction } from "@/lib/contact/acceptance";
@@ -32,6 +32,28 @@ const RATE_LIMITED_MESSAGE =
 
 const IDEMPOTENCY_CONFLICT_MESSAGE =
   "We already received an earlier version of this request. To send your changes as a new request, press “Send my enquiry” again, or email us at hello@ycnlabs.com.";
+
+const MAIL_DEADLINE_MS = 3000;
+
+async function sendWithDeadline(client: Resend, message: CreateEmailOptions) {
+  const controller = new AbortController();
+  const options: RequestInit = { signal: controller.signal };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // A timeout is unconfirmed delivery. Bound the wait even if the SDK ignores abort.
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("Mail timeout"));
+      controller.abort();
+    }, MAIL_DEADLINE_MS);
+  });
+  try {
+    const result = await Promise.race([client.emails.send(message, options), deadline]);
+    if (!result.error && !result.data?.id) throw new Error("Mail delivery unconfirmed");
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
@@ -365,7 +387,7 @@ export async function POST(request: Request) {
             process.env.LEAD_DESTINATION_EMAIL || "hello@ycnlabs.com";
 
           try {
-            const ownerResult = await resend.emails.send({
+            const ownerResult = await sendWithDeadline(resend, {
               from: fromEmail,
               to: adminDestEmail,
               subject: formattedNotification.subject,
@@ -415,7 +437,7 @@ export async function POST(request: Request) {
 
           // Best-effort visitor acknowledgement: Seat #1 wording only, ZERO visitor-typed content
           try {
-            const ackResult = await resend.emails.send({
+            const ackResult = await sendWithDeadline(resend, {
               from: fromEmail,
               to: normalizedEmail,
               replyTo: "hello@ycnlabs.com",
