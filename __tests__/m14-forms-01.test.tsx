@@ -207,7 +207,7 @@ describe("YCN-FULL-V1-M14-FORMS-01 + Amendment 1", () => {
 
       // F1/B1: exact shared channel hrefs on both /contact and /start, zero unapproved +91 96765 65439
       for (const pageHtml of [html, contactHtml]) {
-        expect(pageHtml).toContain('href="tel:+918341226694"');
+        expect(pageHtml).toContain('href="tel:+918500098868"');
         expect(pageHtml).toContain('href="https://wa.me/918500098868"');
         expect(pageHtml).toContain('href="mailto:hello@ycnlabs.com"');
         expect(pageHtml).not.toContain("96765");

@@ -1554,7 +1554,7 @@ test.describe("inner pages integrity & accessibility", () => {
 test.describe("contact page (API mocked)", () => {
   test("direct channels point to the approved number and address", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/contact");
-    await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+    await expect(page.locator('a[href="tel:+918500098868"]')).toBeVisible();
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await expect(page.getByText("Your information is never sold or used for marketing lists.")).toHaveCount(0);
@@ -1668,7 +1668,7 @@ test.describe("contact page (API mocked)", () => {
     await expect(page.locator("form")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Send my enquiry" })).toBeVisible();
     await expect(page.getByTestId("contact-form-notice").locator('a[href="/privacy"]')).toBeVisible();
-    await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+    await expect(page.locator('a[href="tel:+918500098868"]')).toBeVisible();
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await ctx.close();

@@ -262,7 +262,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("We discuss scope and send a written quote before anyone commits to anything.");
       expect(html).not.toMatch(/fixed\s+(inr|price)/i);
       expect(html).toContain("hello@ycnlabs.com");
-      expect(html).toContain("+91 83412 26694");
+      expect(html).toContain("+91 85000 98868");
       expect(html).toContain("https://wa.me/918500098868");
       // Must not claim unverified response time guarantee per Claims register row 23
       expect(html).not.toContain("respond within one business day");

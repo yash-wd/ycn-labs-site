@@ -13,8 +13,8 @@ export const DIRECT_CHANNELS: readonly DirectChannelItem[] = [
   {
     kind: "call",
     label: "Call directly",
-    value: "+91 83412 26694",
-    href: "tel:+918341226694",
+    value: "+91 85000 98868",
+    href: "tel:+918500098868",
   },
   {
     kind: "whatsapp",
