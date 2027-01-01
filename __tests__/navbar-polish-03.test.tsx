@@ -120,15 +120,16 @@ describe("POLISH-NAV-03 + INPUT-GATE-01 Test Suite", () => {
       expect(headerSource).toContain('id="navbar-right-cta"');
     });
 
-    it("strictly preserves 64px (h-16) header height for entrance docking geometry contract", () => {
-      expect(headerSource).toMatch(/h-16/);
+    it("strictly preserves 116px header height for entrance docking geometry contract", () => {
+      expect(headerSource).toContain("h-[var(--header-height)]");
+      expect(fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8")).toContain("--header-height: 116px;");
     });
   });
 
   describe("3. Collapsed State Layout: Left Logo · Center Cluster · Right CTA", () => {
     it("preserves exact id='navbar-logo-target' and dimensions at left", () => {
       expect(headerSource).toContain('id="navbar-logo-target"');
-      expect(headerSource).toContain('className="relative w-[44px] h-[36px] sm:w-[52px] sm:h-[42px] shrink-0"');
+      expect(headerSource).toContain('className="relative w-[120px] h-[94px] shrink-0"');
     });
 
     it("renders optically centered cluster at left: 50% / translateX(-50%) on tablet/desktop", () => {
@@ -212,7 +213,7 @@ describe("POLISH-NAV-03 + INPUT-GATE-01 Test Suite", () => {
   describe("6. Mobile Responsive Vertical Panel & Non-destructive Scroll Lock", () => {
     it("uses centered vertical navigation panel below header (< 1024px)", () => {
       expect(headerSource).toContain('id="mobile-nav-sheet"');
-      expect(headerSource).toContain("fixed top-18 inset-x-4 max-w-sm mx-auto");
+      expect(headerSource).toContain("fixed top-[calc(var(--header-height)+8px)] inset-x-4 max-w-sm mx-auto");
       expect(headerSource).toContain("lg:hidden");
     });
 

@@ -1,3 +1,4 @@
+import { CopyrightName } from "./CopyrightName";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -9,33 +10,47 @@ export function Footer() {
           {/* Brand Col */}
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="inline-block">
-              <div className="relative w-36 h-8">
+              <div className="relative w-36 h-[113px]">
                 {/* Dark-letter logo on light canvas (same pairing as Header) */}
-                <Image
-                  src="/brand/ycn-logo-light-transparent-224.png"
-                  alt="YCN Labs"
-                  fill
-                  sizes="144px"
-                  className="object-contain block dark:hidden"
-                  style={{ objectPosition: "left center" }}
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-light-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-light-720.webp"
+                    alt="YCN Labs"
+                    fill
+                    unoptimized
+                    className="object-contain block dark:hidden"
+                    style={{ objectPosition: "left center" }}
+                  />
+                </picture>
                 {/* White-letter logo on dark canvas */}
-                <Image
-                  src="/brand/ycn-logo-dark-transparent-224.png"
-                  alt="YCN Labs"
-                  fill
-                  sizes="144px"
-                  className="object-contain hidden dark:block"
-                  style={{ objectPosition: "left center" }}
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-dark-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-dark-720.webp"
+                    alt="YCN Labs"
+                    fill
+                    unoptimized
+                    className="object-contain hidden dark:block"
+                    style={{ objectPosition: "left center" }}
+                  />
+                </picture>
               </div>
             </Link>
             <p className="type-copy-body text-slate-600 dark:text-slate-400 max-w-sm">
-              YCN Labs — technology and software built around how businesses work.
+              YCN Labs — a founder-led software and web studio in Hyderabad, India.
             </p>
             <p className="type-caption text-slate-500 dark:text-slate-400">
               Software, engineered to hold up.
             </p>
+            <a
+              href="https://www.instagram.com/ycn.labs/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center text-sm text-[var(--link-text)] underline underline-offset-4 hover:decoration-2 active:opacity-80"
+            >
+              Instagram
+            </a>
           </div>
 
           {/* Navigation Col */}
@@ -45,13 +60,13 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 type-copy-body text-sm">
               <li>
-                <Link href="/what-we-solve" className="hover:text-[var(--link-text)] transition-colors">
-                  What We Solve
+                <Link href="/work" className="hover:text-[var(--link-text)] transition-colors">
+                  Work
                 </Link>
               </li>
               <li>
-                <Link href="/work" className="hover:text-[var(--link-text)] transition-colors">
-                  Work
+                <Link href="/what-we-solve" className="hover:text-[var(--link-text)] transition-colors">
+                  What We Solve
                 </Link>
               </li>
               <li>
@@ -60,17 +75,17 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/engineering" className="hover:text-[var(--link-text)] transition-colors">
-                  Engineering
-                </Link>
-              </li>
-              <li>
                 <Link href="/about" className="hover:text-[var(--link-text)] transition-colors">
                   About
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-[var(--link-text)] transition-colors">
+                <Link href="/engineering" className="hover:text-[var(--link-text)] transition-colors">
+                  Engineering
+                </Link>
+              </li>
+              <li>
+                <Link href="/start" className="hover:text-[var(--link-text)] transition-colors">
                   Start a Project
                 </Link>
               </li>
@@ -103,8 +118,10 @@ export function Footer() {
         </div>
 
         <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption text-slate-500 dark:text-slate-400">
-          <p>© {new Date().getFullYear()} YCN Labs. All rights reserved.</p>
-          <p>Built with Next.js & TypeScript</p>
+          <p>© {new Date().getFullYear()} <CopyrightName />. All rights reserved.</p>
+          <p>
+            <Link href="/start" className="hover:underline">Have a problem to solve? Let&apos;s talk.</Link>
+          </p>
         </div>
       </div>
     </footer>

@@ -89,13 +89,13 @@ describe("POLISH-NAV-05: Owner Visual Refinement Suite", () => {
   });
 
   describe("2. Theme Transition — Slower, Cleaner, More Organic (Finding 2)", () => {
-    it("tunes duration to 780ms (within 700-850ms target) with calibrated cubic-bezier", () => {
-      expect(themeToggleSource).toContain("duration = 780");
-      expect(themeToggleSource).toContain('easing = "cubic-bezier(0.32, 0, 0.24, 1)"');
+    it("tunes duration to 920ms (D7) with calibrated cubic-bezier", () => {
+      expect(themeToggleSource).toContain("duration = 920");
+      expect(globalsCssSource).toContain("theme-spread var(--theme-spread-time, 920ms) cubic-bezier(.32,0,.24,1)");
     });
 
-    it("synchronizes Sun and Moon micro-motion to 780ms duration with matched cubic-bezier", () => {
-      expect(themeToggleSource).toContain("duration-[780ms] ease-[cubic-bezier(0.32,0,0.24,1)]");
+    it("synchronizes Sun and Moon micro-motion to 920ms duration with matched cubic-bezier", () => {
+      expect(themeToggleSource).toContain("duration-[920ms] ease-[cubic-bezier(0.32,0,0.24,1)]");
     });
 
     it("preserves synchronous DOM capture via flushSync inside startViewTransition", () => {
@@ -103,8 +103,8 @@ describe("POLISH-NAV-05: Owner Visual Refinement Suite", () => {
       expect(themeToggleSource).toContain("setTheme(nextTheme)");
     });
 
-    it("maintains true reverse stacking context for DARK -> LIGHT via globals.css", () => {
-      expect(globalsCssSource).toContain('[data-theme-transition="dark-to-light"]::view-transition-old(root)');
+    it("maintains new snapshot stacking context for DARK -> LIGHT via globals.css", () => {
+      expect(globalsCssSource).toContain('[data-theme-transition="spread"]::view-transition-new(root)');
       expect(globalsCssSource).toContain("z-index: 9999");
     });
   });
