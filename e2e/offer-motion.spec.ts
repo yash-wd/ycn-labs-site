@@ -125,7 +125,7 @@ if (isCinematicEnabled()) {
           for (const pass of passes) {
             for (const card of pass) {
               expect(card).toMatchObject({ crossed: true, still: true });
-              if (step === 12) expect(card).toMatchObject({ entered: true, exited: true });
+              if (step === 12) expect(card).toMatchObject({ entered: true, exited: false });
             }
           }
         }
@@ -213,7 +213,7 @@ if (isCinematicEnabled()) {
         expect(passes).toEqual([{ seen: 6, remaining: 0 }, { seen: 6, remaining: 0 }]);
       });
 
-      test("continuous upward travel releases the last rested offer for exit", async ({ page }) => {
+      test("a rested offer leaves at full strength on continuous travel", async ({ page }) => {
         await visit(page);
         const result = await page.locator(offers).evaluateAll(async nodes => {
           const first = nodes[0] as HTMLElement, last = nodes[nodes.length - 1] as HTMLElement;
@@ -225,20 +225,17 @@ if (isCinematicEnabled()) {
           const css = getComputedStyle(last);
           const rested = Math.abs(top() - innerHeight / 2) <= 1 &&
             css.opacity === "1" && new DOMMatrix(css.transform).isIdentity;
-          let exit = false;
           for (let distance = 8; distance < innerHeight; distance += 8) {
             scrollTo({ top: start - distance, behavior: "instant" });
             await new Promise(requestAnimationFrame);
-            if (last.getBoundingClientRect().top >= innerHeight) break;
-            const matrix = new DOMMatrix(css.transform);
-            if (Number(css.opacity) < 1 && Number(css.opacity) > 0 && matrix.m42 > 0) {
-              if (start - scrollY < innerHeight * .2) throw new Error("Early exit");
-              exit = true;
+            if (top() >= innerHeight) return { rested, left: true };
+            if (css.opacity !== "1" || !new DOMMatrix(css.transform).isIdentity) {
+              throw new Error(`Rested offer changed before leaving at ${scrollY}`);
             }
           }
-          return { rested, exit };
+          return { rested, left: false };
         });
-        expect(result).toEqual({ rested: true, exit: true });
+        expect(result).toEqual({ rested: true, left: true });
       });
 
       test("the last row clears the note throughout a continuous downward pass", async ({ page }) => {
@@ -254,6 +251,135 @@ if (isCinematicEnabled()) {
           const visible = (node: Element, box: DOMRect) =>
             box.top < innerHeight && box.bottom > 0 && Number(getComputedStyle(node).opacity) > .2;
           for (let y = start; y <= end; y += 8) {
+            scrollTo({ top: y, behavior: "instant" });
+            await new Promise(requestAnimationFrame);
+            const below = note.getBoundingClientRect();
+            if (!visible(note, below)) continue;
+            row.forEach((card, i) => {
+              const box = card.getBoundingClientRect();
+              if (visible(card, box)) minima[i] = Math.min(minima[i], below.top - box.bottom);
+            });
+          }
+          return minima;
+        });
+        expect(gaps).toHaveLength(width === 393 ? 1 : 3);
+        for (const gap of gaps) {
+          expect(Number.isFinite(gap)).toBe(true);
+          expect(gap).toBeGreaterThanOrEqual(0);
+        }
+      });
+
+      for (const step of [12, 48]) {
+        test(`settled offers stay clear until fully outside at ${step}px per frame`, async ({ page }) => {
+          await visit(page);
+          const passes = await page.locator(offers).evaluateAll(async (nodes, stride) => {
+            const cards = nodes as HTMLElement[];
+            const grid = cards[0].parentElement!;
+            const bounds = grid.getBoundingClientRect();
+            const start = Math.round(scrollY + bounds.top - innerHeight - 125);
+            const end = Math.ceil(scrollY + bounds.bottom + 125);
+            const passes = [];
+            for (const direction of [1, -1]) {
+              const settled = new Set<HTMLElement>();
+              const left = new Set<HTMLElement>();
+              const from = direction === 1 ? start : end;
+              for (let distance = 0; distance <= end - start; distance += stride) {
+                scrollTo({ top: from + direction * distance, behavior: "instant" });
+                await new Promise(requestAnimationFrame);
+                const origin = grid.getBoundingClientRect().top;
+                for (const card of cards) {
+                  const top = origin + card.offsetTop - cards[0].offsetTop;
+                  if (top >= innerHeight || top + card.offsetHeight <= 0) {
+                    if (settled.has(card)) left.add(card);
+                    continue;
+                  }
+                  const css = getComputedStyle(card);
+                  if (css.opacity === "1" && new DOMMatrix(css.transform).isIdentity) {
+                    settled.add(card);
+                  } else if (settled.has(card)) {
+                    throw new Error(`Offer changed while still in view at ${scrollY}: ${card.textContent}`);
+                  }
+                }
+              }
+              passes.push(left.size);
+            }
+            return passes;
+          }, step);
+          expect(passes).toEqual([6, 6]);
+        });
+      }
+
+      for (const edge of ["top", "bottom"] as const) {
+        test(`resuming from the ${edge} edge keeps visible opacity changes within 0.15`, async ({ page }) => {
+          await visit(page);
+          const peaks = await page.locator(offers).evaluateAll(async (nodes, edge) => {
+            const cards = nodes as HTMLElement[];
+            const first = cards[0], last = cards[cards.length - 1];
+            const down = edge === "top";
+            const frame = () => new Promise(requestAnimationFrame);
+            const read = () => cards.map(card => {
+              const box = card.getBoundingClientRect();
+              const layout = first.parentElement!.getBoundingClientRect().top + card.offsetTop - first.offsetTop;
+              const intersects = (box.top < innerHeight && box.bottom > 0) ||
+                (layout < innerHeight && layout + card.offsetHeight > 0);
+              return intersects ? Number(getComputedStyle(card).opacity) : null;
+            });
+            const maxima = [];
+            for (const offset of [0, 40, -40]) {
+              // Start each trial with a section jump, independent of the
+              // previous exit. Only measure motion after the 600 ms rest.
+              scrollTo({ top: 0, behavior: "instant" });
+              await frame();
+              await frame();
+              const grid = first.parentElement!.getBoundingClientRect();
+              const anchor = down ? grid.top : grid.top + last.offsetTop - first.offsetTop +
+                last.offsetHeight - innerHeight;
+              const start = Math.round(scrollY + anchor - offset);
+              scrollTo({ top: start, behavior: "instant" });
+              await frame();
+              await new Promise(resolve => setTimeout(resolve, 600));
+              const target = down ? first : last;
+              const rect = target.getBoundingClientRect();
+              const position = down ? rect.top : rect.bottom - innerHeight;
+              if (Math.abs(position - offset) > 1 || getComputedStyle(target).opacity !== "1") {
+                throw new Error(`Unsettled ${edge} start at offset ${offset}`);
+              }
+              let previous = read(), peak = 0;
+              const travel = Math.round(innerHeight * .6);
+              for (let distance = 0; distance < travel;) {
+                distance = Math.min(travel, distance + 12);
+                scrollTo({ top: start + (down ? distance : -distance), behavior: "instant" });
+                await frame();
+                const current = read();
+                current.forEach((opacity, i) => {
+                  const prior = previous[i];
+                  if (opacity !== null && prior !== null) peak = Math.max(peak, Math.abs(prior - opacity));
+                });
+                previous = current;
+              }
+              if (Math.abs(scrollY - start) !== travel) throw new Error("Incomplete offer traversal");
+              maxima.push(peak);
+            }
+            return maxima;
+          }, edge);
+          expect(peaks).toHaveLength(3);
+          for (const peak of peaks) expect(peak).toBeLessThanOrEqual(.15);
+        });
+      }
+
+      test("the last row clears the note throughout a continuous upward pass", async ({ page }) => {
+        await visit(page);
+        const gaps = await page.locator(offers).evaluateAll(async nodes => {
+          const cards = nodes as HTMLElement[];
+          const row = cards.filter(card => card.offsetTop === cards[cards.length - 1].offsetTop);
+          const note = document.querySelector("#what-we-build .ycnr-understated")!;
+          const grid = cards[0].parentElement!.getBoundingClientRect();
+          const start = Math.ceil(scrollY + grid.bottom + 125);
+          const end = Math.round(scrollY + grid.top - innerHeight - 125);
+          const minima = row.map(() => Infinity);
+          const visible = (node: Element, box: DOMRect) =>
+            box.top < innerHeight && box.bottom > 0 && Number(getComputedStyle(node).opacity) > .2;
+          for (let y = start; y >= end; y -= 8) {
             scrollTo({ top: y, behavior: "instant" });
             await new Promise(requestAnimationFrame);
             const below = note.getBoundingClientRect();

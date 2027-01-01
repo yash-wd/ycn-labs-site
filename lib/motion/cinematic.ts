@@ -229,8 +229,7 @@ export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
           ease: "sine.inOut", paused: true, immediateRender: false });
       const rows = cards.map((card, index) => {
         const above = prepare(card, -1), below = prepare(card, 1);
-        let side = 0, value = 1, direction = 0, began = 0, from = 1;
-        let heldAt: number | null = null;
+        let side = 0, value = 1, began: number | null = null;
         const draw = (edge: number, progress: number) => {
           if (edge === side && value === progress) return;
           const timeline = edge < 0 ? above : below;
@@ -240,73 +239,41 @@ export function mountCinematic(root: HTMLElement, firstPaint?: Set<Element>) {
           value = progress;
           side = edge;
         };
-        const settle = () => { direction = 0; if (value !== 1) draw(side, 1); };
+        const settle = () => { if (value !== 1) draw(side, 1); };
         card.addEventListener("focusin", settle, { signal });
         return (top: number, h: number, height: number, delta: number, now: number, count: number) => {
           const edge = top + h / 2 < height / 2 ? -1 : 1;
           const depth = edge < 0 ? top + h : height - top;
-          // Renew the hold at each rest. Use displacement, so reversing a
-          // short scroll cannot accumulate enough travel to start an exit.
-          if (depth <= 0) heldAt = null;
-          else if (now >= settleAt && value === 1) {
-            direction = 0;
-            heldAt = previousY;
-          }
           if (card.matches(":focus")) { settle(); return; }
-          if (heldAt !== null) {
-            if (Math.abs(previousY - heldAt) < height * .2) return;
-            heldAt = null;
-          }
-          // Leave passed cards settled. Only arm a return while the entire
-          // untransformed card is still above the viewport. A jump that
-          // skips this band must never hide an already visible card.
-          if (edge < 0 && depth <= 0) {
-            if (delta > 0 || depth < -2 * distance) settle();
-            else if (delta < 0) { direction = 0; draw(-1, 0); }
+          // Re-arm only outside the layout viewport, including a reversal
+          // immediately after the last pixel leaves. Keep distant passed
+          // cards settled so a jump across the preparation band stays clear.
+          if (depth <= 0) {
+            began = null;
+            if (edge < 0 && depth < -2 * distance) settle();
+            else draw(edge, 0);
             return;
           }
-          if (depth <= 0) { direction = 0; draw(edge, 0); return; }
-          // A section jump must expose even the staggered row at the edge immediately.
-          if (Math.abs(delta) >= height * .8 || depth >= height * .44 ||
-              (value !== 1 && side && side !== edge)) { settle(); return; }
-          // Only intersecting layout boxes reach here. At rest, reverse a fade
-          // or start a peeking card without waiting for the rest of its row.
-          if (now >= settleAt) {
-            if (value === 1) { direction = 0; return; }
-            if (direction !== 1 || began > settleAt) {
-              direction = 1;
-              from = value;
-              began = settleAt;
-            }
+          if (value === 1) return;
+          if (Math.abs(delta) >= height * .8 || depth >= height * .44 || side !== edge) {
+            settle();
+            return;
           }
-          const incoming = delta * edge > 0;
-          const rank = index % (count === 1 ? 2 : count);
-          const order = (delta || direction * edge) >= 0 ? rank : (count === 1 ? 1 : count - 1) - rank;
-          if (delta && (incoming ? value < 1 && (value > 0 || depth >= height * (edge < 0 ? .12 : .09))
-                                 : depth <= height * .29 && value > 0)) {
-            const next = incoming ? 1 : -1;
-            if (direction !== next) {
-              direction = next;
-              from = value;
-              began = now + (order * stagger);
-            }
+          // A pause starts even a barely visible card and bounds any pending stagger.
+          if (now >= settleAt) began = Math.min(began ?? settleAt, settleAt);
+          if (began === null) {
+            if (delta * edge <= 0 || depth < height * (edge < 0 ? .12 : .09)) return;
+            const rank = index % (count === 1 ? 2 : count);
+            const order = edge > 0 ? rank : Math.max(2, count) - 1 - rank;
+            began = now + order * stagger;
           }
-          if (!direction) return;
           const elapsed = Math.max(0, now - began) / duration;
           // A fast flick advances the timeline before the card can reach the reader.
           // Preserve clearance before the existing note becomes visible.
           const nearNote = edge > 0 && index >= cards.length - count;
           const floor = Math.max(0, nearNote ? Math.min(1, (depth / h - .49) / .78)
             : (depth / height - .20) / .24);
-          const ceiling = Math.min(1, depth / (height * .16));
-          const progress = direction > 0 ? Math.max(value, floor, Math.min(1, from + elapsed))
-            : Math.min(value, ceiling, Math.max(depth / (height * .44), from - elapsed));
-          draw(edge, progress);
-          if (progress === 1 && direction > 0) {
-            direction = 0;
-            // This can be the final tick before the idle loop sleeps.
-            if (now >= settleAt) heldAt = previousY;
-          }
+          draw(edge, Math.max(value, floor, Math.min(1, elapsed)));
         };
       });
       let previousY = scrollY;
