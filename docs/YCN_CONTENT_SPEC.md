@@ -300,7 +300,7 @@ This is a quotation/discovery commitment, not a guarantee of a specific software
 3. **What would you like to change?**  
    Required text area.
 4. **How should we contact you?**  
-   Use only channels YCN actually operates (calls: `+91 83412 26694`; WhatsApp: `+91 85000 98868`; email: `hello@ycnlabs.com`). Do not make WhatsApp mandatory unless operationally supported.
+   Use only channels YCN actually operates (calls: `[personal number removed]`; WhatsApp: `+91 85000 98868`; email: `hello@ycnlabs.com`). Do not make WhatsApp mandatory unless operationally supported.
 5. **Optional planning information**  
    Budget/timeline/project type may be offered as optional fields.
 

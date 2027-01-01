@@ -24,10 +24,10 @@ describe("YCN-V3-UI Day 4", () => {
   });
 
   it("offers call, WhatsApp and email with the Owner-approved number", () => {
-    expect(contact).toContain('href="tel:+918341226694"');
+    expect(contact).toContain('href="tel:+918500098868"');
     expect(contact).toContain('href="https://wa.me/918500098868"');
     expect(contact).toContain('href="mailto:hello@ycnlabs.com"');
-    expect(contact).toContain("+91 83412 26694");
+    expect(contact).toContain("+91 85000 98868");
     expect(contact).toMatch(/href="https:\/\/wa\.me\/918500098868"[^>]*rel="noopener noreferrer"|rel="noopener noreferrer"[^>]*href="https:\/\/wa\.me\/918500098868"/);
   });
 

@@ -94,6 +94,6 @@ describe("PR #33 review fixes", () => {
     }
     const credits = renderToStaticMarkup(<CreditsPage />);
     expect(credits).not.toMatch(/small_business_proprietor|clip1_|Solmaz/);
-    expect(credits).toContain("do not currently show any third-party photos or video");
+    expect(credits).toContain("Apart from the founder portrait below, the pages do not currently show any third-party photos or video.");
   });
 });

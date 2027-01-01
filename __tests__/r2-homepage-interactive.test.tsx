@@ -22,7 +22,7 @@ describe("Homepage R2 Candidate: Exact Copy & Integrity Verification", () => {
     expect(html).toContain("Websites that earn trust.");
     expect(html).toContain("Software that saves time.");
     expect(html).toContain(
-      "We turn business problems into digital products that help customers act, teams work clearly, and the business keep moving."
+      "We build websites, web apps and automation for small and growing businesses in India, to help you miss fewer enquiries and do less work by hand."
     );
   });
 
@@ -113,10 +113,10 @@ describe("Homepage R2 Candidate: Exact Copy & Integrity Verification", () => {
     expect(html).toContain("Founder-led.");
     expect(html).toContain("Fully accountable.");
     expect(html).toContain(
-      "The founder leads every project. When a project needs more hands, we will bring in specialists, and you will be told who is doing what before work starts."
+      "The founder leads every project. When a project needs more hands, we will bring in others to help, and you will be told who is doing what before work starts."
     );
     expect(html).not.toContain("Yaseen leads every project personally");
-    expect(html).toContain("Talk directly with the person building your project.");
+    expect(html).toContain("We speak business, not code.");
   });
 
   it("enforces the final section prompt without aggressive sales pressure", () => {
@@ -139,7 +139,7 @@ describe("Homepage R2 Candidate: Exact Copy & Integrity Verification", () => {
       "Examples only. Example Home Repairs, Example Home Supplies, Example Learning Hub and the example shop shown above are not real businesses or clients. Nothing you do here is submitted, bought or sent."
     );
     expect(html).toContain(
-      "Concept demonstrations are clearly labelled; we do not present them as client results."
+      "No. Anything marked example, demo or concept is a demonstration of what we can build, not completed client work."
     );
   });
 

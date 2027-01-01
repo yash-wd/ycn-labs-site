@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       authors: article.authorName ? [article.authorName] : undefined,
       images: [
         {
-          url: '/brand/ycn-og-1200x630.jpg',
+          url: '/brand/full-v1.1.0/share.png',
           width: 1200,
           height: 630,
           alt: leafTitle,
@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       card: 'summary_large_image',
       title: leafTitle,
       description: metaDescription,
-      images: ['/brand/ycn-og-1200x630.jpg'],
+      images: ['/brand/full-v1.1.0/share.png'],
     },
     robots: { index: canIndex, follow: true },
   };

@@ -17,7 +17,7 @@ export interface LeadNotificationRecord {
   leadId: string;
   enquiryKind?: string | null;
   name: string;
-  email: string;
+  email: string | null;
   // Quick Contact fields
   topic?: string | null;
   message?: string | null;
@@ -75,6 +75,11 @@ export function formatOperatorLeadNotification(
   lead: LeadNotificationRecord,
   options: { isRetry?: boolean; retryAttempt?: number } = {}
 ): FormattedOperatorNotification {
+  // Chat has separate creation and completion alerts. Never send a chat
+  // through the legacy formatter (including chats that supplied an email).
+  if (lead.enquiryKind === "chat" || !lead.email?.trim()) {
+    throw new Error("FORM_NOTIFICATION_REQUIRES_EMAIL_AND_NON_CHAT_KIND");
+  }
   const kind =
     lead.enquiryKind === "brief"
       ? "brief"

@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page, type Request } from "@playwright/test";
 
 // YCN-V3 & R2 browser regressions suite. Runs against a local production build.
 // Contact form tests mock /api/contact to verify UI behavior, recovery and idempotency.
@@ -132,8 +132,9 @@ async function auditCspRoutes(
   browser: Browser,
   browserName: string,
   routes: string[],
-  expectedReportOnlyExact: boolean
+  expectReportOnly: boolean
 ) {
+  const previewPolicy = "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self';";
   const verifiedZodProbe = resolveVerifiedZodEvalProbe();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -177,14 +178,20 @@ async function auditCspRoutes(
 
   page.on("pageerror", (e) => pageErrors.push(e.message));
   page.on("console", (msg) => {
-    if (msg.type() !== "error") return;
     const text = msg.text();
+    if (msg.type() !== "error" && !/content[- ]security[- ]policy/i.test(text)) return;
     if (
       /^The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy\.$/i.test(
         text
       )
     ) {
       routeUpgradeDiagnostics.push(text);
+      diagnostics.push(text);
+      return;
+    }
+    if (browserName === "webkit" && expectReportOnly && process.env.NEXT_PUBLIC_SITE_ENV !== "production" &&
+      text === `The Content Security Policy '${previewPolicy}' was delivered in report-only mode, but does not specify a 'report-to'; the policy will have no effect. Please either add a 'report-to' directive, or deliver the policy via the 'Content-Security-Policy' header.`) {
+      diagnostics.push(text);
       return;
     }
     const ffEval = parseFirefoxEvalConsoleDiagnostic(text);
@@ -209,22 +216,17 @@ async function auditCspRoutes(
     const currentOrigin = new URL(page.url()).origin;
     const headers = res?.headers() ?? {};
     expect(headers["content-security-policy"], `${route} enforced CSP`).toBe("frame-ancestors 'none';");
-    const reportOnlyHeader = headers["content-security-policy-report-only"] ?? "";
+    const reportOnlyHeader = headers["content-security-policy-report-only"];
 
-    if (expectedReportOnlyExact) {
+    if (expectReportOnly) {
       expect(reportOnlyHeader, `${route} Report-Only CSP`).toBe(
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests;"
+        previewPolicy
       );
+      expect(reportOnlyHeader, `${route} Report-Only CSP`).not.toContain("upgrade-insecure-requests");
     } else {
-      expect(reportOnlyHeader, `${route} Report-Only CSP`).toContain("default-src 'self'");
+      expect(reportOnlyHeader, `${route} Report-Only CSP`).toBeUndefined();
     }
-    if (routeUpgradeDiagnostics.length > 0) {
-      expect(reportOnlyHeader, `${route} upgrade-insecure-requests console diagnostic requires Report-Only directive`).toContain(
-        "upgrade-insecure-requests"
-      );
-      expect(routeUpgradeDiagnostics.length, `${route} duplicate upgrade-insecure-requests warnings`).toBeLessThanOrEqual(1);
-      diagnostics.push(...routeUpgradeDiagnostics);
-    }
+    expect(routeUpgradeDiagnostics, `${route} ignored directive warnings`).toEqual([]);
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
@@ -267,26 +269,79 @@ async function auditCspRoutes(
     const unexpectedEvents = sanitizedEvents.filter((ev) => !ev.matchedVerifiedBuildProbe);
     expect(unexpectedEvents, `${route} unexpected CSP events`).toEqual([]);
     const evalProbesThisRoute = sanitizedEvents.filter((ev) => ev.matchedVerifiedBuildProbe);
-    expect(evalProbesThisRoute.length, `${route} duplicate eval probes`).toBeLessThanOrEqual(1);
-
-    // C03: Correlate any browser console eval diagnostic directly to this route's verified structured Zod probe
+    expect(evalProbesThisRoute, `${route} Zod eval probes`).toEqual([]);
+    expect(routeConsoleEvalDiagnostics, `${route} console eval diagnostics`).toEqual([]);
     expect(routeUnexpectedConsoleErrors, `${route} unexpected console errors`).toEqual([]);
-    for (const cDiag of routeConsoleEvalDiagnostics) {
-      const diagSourcePath = toSanitizedSourcePath(cDiag.fileUrl, currentOrigin);
-      const matched = evalProbesThisRoute.some(
-        (p) => p.sourcePath === diagSourcePath && p.lineNumber === cDiag.line
-      );
-      expect(matched, `${route} uncorrelated console eval diagnostic: ${cDiag.text}`).toBe(true);
-    }
-    expect(
-      routeConsoleEvalDiagnostics.length,
-      `${route} extra console eval diagnostics beyond structured probe count`
-    ).toBeLessThanOrEqual(evalProbesThisRoute.length);
   }
 
   expect(perRouteTelemetry).toHaveLength(routes.length);
   expect(pageErrors).toEqual([]);
   return { ctx, page, perRouteTelemetry, diagnostics };
+}
+
+for (const [width, height] of [[375, 812], [393, 852], [1440, 900]]) {
+  test(`public pages emit no CSP diagnostics or page errors at ${width}x${height}`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const missing = "/no-such-page";
+    const routes = width === 393
+      ? ["/"]
+      : [...PAGES, "/start", "/blog/before-you-rebuild-your-business-website", missing];
+
+    for (const route of routes) {
+      // Each navigation gets a fresh page so a cached schema cannot hide a first-load probe.
+      const page = await browser.newPage({ viewport: { width, height } });
+      const errors: string[] = [];
+      const expected404: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        const text = message.text();
+        if (route === missing && message.type() === "error" &&
+            text === "Failed to load resource: the server responded with a status of 404 (Not Found)") {
+          // WebKit can report the navigation failure before page.url() commits.
+          expected404.push(message.location().url);
+          return;
+        }
+        // Chromium logs the report-only eval probe at info level.
+        if (route === missing || message.type() === "error" || /content[- ]security[- ]policy/i.test(text)) {
+          errors.push(text);
+        }
+      });
+      try {
+        const response = await page.goto(route, { waitUntil: "networkidle" });
+        const label = `${route} at ${width}px`;
+        if (route === "/") {
+          // The initial load already reached networkidle. Track new requests as
+          // "What we build" comes into view and Next.js prefetches /contact.
+          const pending = new Set<Request>();
+          let lastActivity = Date.now();
+          const finished = (request: Request) => {
+            pending.delete(request);
+            lastActivity = Date.now();
+          };
+          page.on("request", request => pending.add(request));
+          page.on("requestfinished", finished);
+          page.on("requestfailed", finished);
+          await page.evaluate(async () => {
+            const bottom = document.documentElement.scrollHeight - innerHeight;
+            for (let y = 0; y < bottom; y += innerHeight / 2) {
+              window.scrollTo({ top: y + innerHeight / 2, behavior: "instant" });
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+          });
+          lastActivity = Date.now();
+          await expect.poll(() => pending.size === 0 && Date.now() - lastActivity >= 500).toBe(true);
+          expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY), label)
+            .toBeLessThanOrEqual(1);
+        }
+        expect(response?.status(), label).toBe(route === missing ? 404 : 200);
+        expect(expected404.length, label).toBeLessThanOrEqual(1);
+        for (const url of expected404) expect(url, label).toBe(page.url());
+        expect(errors, label).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    }
+  });
 }
 
 test.describe("every route", () => {
@@ -564,7 +619,9 @@ test.describe("M06 NAV-07 Mobile Navigation Accessibility", () => {
 
     // Verify theme toggle action did NOT execute (theme class on <html> is unchanged)
     const afterThemeClickHtmlClass = await page.locator("html").getAttribute("class");
-    expect(afterThemeClickHtmlClass).toBe(initialHtmlClass);
+    const stable = (value: string | null) => (value ?? "")
+      .split(/\s+/).filter(name => name !== "ycn-motion-ready").join(" ");
+    expect(stable(afterThemeClickHtmlClass)).toBe(stable(initialHtmlClass));
     // Menu remains open (inert button click did not trigger action or dismiss sheet)
     await expect(sheet).toBeVisible();
 
@@ -898,7 +955,7 @@ test.describe("Integrated Homepage Hero & Six-Mode Showroom", () => {
   test("Hero CTA button contrast and focus indicators across light and dark themes", async ({ browser }) => {
     for (const theme of ["light", "dark"] as const) {
       const { ctx, page } = await open(browser, "/", { theme });
-      const primaryCta = page.locator('#hero-foundation-root a[href="/contact"]');
+      const primaryCta = page.locator('#hero-foundation-root a[href="/start"]');
       const secondaryCta = page.locator('#hero-foundation-root a[href="/what-we-solve"]');
 
       await expect(primaryCta).toBeVisible();
@@ -936,6 +993,38 @@ test.describe("Integrated Homepage Hero & Six-Mode Showroom", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errors).toEqual([]);
       await ctx.close();
+    }
+  });
+
+  test("founder card mark stays clear of the text without horizontal overflow", async ({ browser }) => {
+    for (const theme of ["light", "dark"] as const) {
+      const { ctx, page } = await open(browser, "/", { theme, reduced: true });
+      try {
+        await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
+        await page.evaluate(() => document.fonts.ready);
+        const card = page.locator("#why-ycn .ycnr-trust-feature");
+        const mark = card.locator(".ycnr-trust-glyph");
+        await expect(mark).toHaveAttribute("aria-hidden", "true");
+        for (const width of [320, 360, 375, 414, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          const label = `${theme} at ${width}px`;
+          const { overlaps, overflow } = await card.evaluate((el) => {
+            const glyph = el.querySelector(".ycnr-trust-glyph")!.getBoundingClientRect();
+            const overlaps = [".ycnr-trust-overline", "h3", "p", "a"].filter((selector) => {
+              const text = el.querySelector(selector)!.getBoundingClientRect();
+              return glyph.left < text.right && glyph.right > text.left &&
+                glyph.top < text.bottom && glyph.bottom > text.top;
+            });
+            return { overlaps, overflow: document.documentElement.scrollWidth > window.innerWidth };
+          });
+          await expect(mark, label).toBeVisible();
+          expect(overlaps, label).toEqual([]);
+          expect(overflow, label).toBe(false);
+        }
+        await expect(mark).toHaveText("YCN");
+      } finally {
+        await ctx.close();
+      }
     }
   });
 
@@ -1316,7 +1405,7 @@ test.describe("inner pages integrity & accessibility", () => {
       await expect(page.locator("main")).toHaveCount(1);
       await expect(page.locator("#main-content")).toBeVisible();
       if (route !== "/contact") {
-        await expect(page.locator('a[href="/contact"]:has-text("Start a Project")').first()).toBeVisible();
+        await expect(page.locator('a[href="/start"]:has-text("Start a Project")').first()).toBeVisible();
       }
       await ctx.close();
     }
@@ -1465,7 +1554,7 @@ test.describe("inner pages integrity & accessibility", () => {
 test.describe("contact page (API mocked)", () => {
   test("direct channels point to the approved number and address", async ({ browser }) => {
     const { ctx, page } = await open(browser, "/contact");
-    await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+    await expect(page.locator('a[href="tel:+918500098868"]')).toBeVisible();
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await expect(page.getByText("Your information is never sold or used for marketing lists.")).toHaveCount(0);
@@ -1579,7 +1668,7 @@ test.describe("contact page (API mocked)", () => {
     await expect(page.locator("form")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Send my enquiry" })).toBeVisible();
     await expect(page.getByTestId("contact-form-notice").locator('a[href="/privacy"]')).toBeVisible();
-    await expect(page.locator('a[href="tel:+918341226694"]')).toBeVisible();
+    await expect(page.locator('a[href="tel:+918500098868"]')).toBeVisible();
     await expect(page.locator(`a[href="${WA}"]`).first()).toBeVisible();
     await expect(page.locator('a[href="mailto:hello@ycnlabs.com"]')).toBeVisible();
     await ctx.close();
@@ -1769,7 +1858,7 @@ test.describe("M08 preview and unpublished editorial route isolation", () => {
 });
 
 test.describe("M13-CSP-HEADERS-02A Report-Only headers and CSP-R01 theme persistence", () => {
-  test("emits Report-Only candidate alongside enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser, browserName }, testInfo) => {
+  test("omits Report-Only and keeps enforced frame-ancestors 'none' across key production routes with zero asset violations", async ({ browser, browserName }, testInfo) => {
     const { ctx, perRouteTelemetry, diagnostics } = await auditCspRoutes(
       browser,
       browserName,
@@ -1780,7 +1869,7 @@ test.describe("M13-CSP-HEADERS-02A Report-Only headers and CSP-R01 theme persist
         "/blog/before-you-rebuild-your-business-website",
         "/contact",
       ],
-      true
+      false
     );
     await testInfo.attach("production-csp-per-route-telemetry", {
       body: JSON.stringify({ perRouteTelemetry, diagnostics }, null, 2),

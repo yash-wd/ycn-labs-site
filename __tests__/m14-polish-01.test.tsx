@@ -33,9 +33,9 @@ describe("YCN-FULL-V1-M14-POLISH-01", () => {
     expect(privacySrc).not.toContain("type-mono");
   });
 
-  it("P2: Footer logos use object-contain with left-center objectPosition without changing w-36 h-8", () => {
+  it("P2: Footer logos use object-contain with left-center objectPosition in the approved 144 × 113 box", () => {
     const footerSrc = fs.readFileSync(path.join(ROOT, "components/Footer.tsx"), "utf8");
-    expect(footerSrc).toContain("w-36 h-8");
+    expect(footerSrc).toContain("w-36 h-[113px]");
     expect(footerSrc).toContain("object-contain block dark:hidden");
     expect(footerSrc).toContain("object-contain hidden dark:block");
     expect(footerSrc).toContain('style={{ objectPosition: "left center" }}');
