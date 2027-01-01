@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
+import { isCalmRoute, isCinematicEnabled } from "@/lib/motion/config";
 import { gsap } from "gsap";
 import { isDevIntroReplay } from "@/components/homepage/vnext/entrance-diagnostics";
 import { ENTRANCE_INTERIM_BYPASS } from "@/components/homepage/vnext/entrance-interim";
@@ -19,7 +20,7 @@ import { YcnThemeToggle } from "@/components/ui/ycn-theme-toggle";
  * Architecture & Defect Resolutions:
  * - Transparent Header: #navbar-root is visually transparent (no background fill, no blur, no borders, no shadow).
  * - Pointer Events Contract: #navbar-root has pointer-events-none; interactive children use pointer-events-auto.
- *   64px (h-16) fixed height preserved for docking geometry.
+ *   Shared header height sets the docking geometry.
  * - Left Zone: Fixed YCN logo mark (#navbar-logo-target) preserved with exact geometry contract.
  * - Center Zone: Optically centered cluster (left: 50%, transform: translateX(-50%)) containing:
  *   [ Menu Capsule ] [ Theme Toggle ]
@@ -33,7 +34,7 @@ import { YcnThemeToggle } from "@/components/ui/ycn-theme-toggle";
  *   - Standalone right-side CTA removed from collapsed header.
  *   - Canonical 'Start a Project' CTA placed INSIDE the opened mobile menu (min 44px tap target).
  *   - Logo remains fixed on the left with generous separation across 360px, 375px, 414px.
- * - Full-Navbar Backdrop Blur: 16px backdrop blur covering the full 64px header footprint without border or shadow, inert during entrance takeover.
+ * - Full-Navbar Backdrop Blur: 16px backdrop blur covering the full header footprint without border or shadow, inert during entrance takeover.
  * - Site-Wide Shared Architecture: One shared Header globally mounted in root layout across all public routes.
  * - Theme Transition: Native View Transition (780ms) with radial expansion on LIGHT->DARK, true reverse radial contraction on DARK->LIGHT, and synchronized icon micro-motion.
  */
@@ -54,6 +55,15 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
   const isNavigatingFromMenuRef = useRef(false);
 
   const pathname = usePathname();
+  const calm = isCalmRoute(pathname);
+  useEffect(() => {
+    const bar = document.getElementById("navbar-root")!;
+    const update = () => bar.toggleAttribute("data-scrolled", window.scrollY > 0);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
   const [takeoverMode, setTakeoverMode] = useState(false);
 
   // Entrance Takeover Synchronization
@@ -304,12 +314,12 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (prefersReduced) {
+    if (prefersReduced || !isCinematicEnabled() || calm) {
       if (isDesktopExpanded) {
         setIsRailVisible(true);
         gsap.set(trigger, { opacity: 0, pointerEvents: "none" });
         gsap.set(rail, { opacity: 1, pointerEvents: "auto" });
-        gsap.set(shell, { width: 484 });
+        gsap.set(shell, { width: Math.max(484, Math.ceil(rail.scrollWidth) + 4) });
       } else {
         setIsRailVisible(false);
         if (shellViewportRef.current) shellViewportRef.current.scrollLeft = 0;
@@ -328,11 +338,12 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
 
       // Calculate required expanded width dynamically from rail's scrollWidth
       const targetExpandedWidth = Math.max(484, Math.ceil(rail.scrollWidth) + 4);
-      const collapsedWidth = 104;
+      // A reopen in mid-collapse starts at the painted width.
+      const collapsedWidth = shell.getBoundingClientRect().width;
 
       if (shellViewportRef.current) shellViewportRef.current.scrollLeft = 0;
       gsap.set(rail, { opacity: 1, pointerEvents: "auto" });
-      gsap.set(items, { opacity: 0, x: -8 });
+      if (!isRailVisible) gsap.set(items, { opacity: 0, x: -8 });
 
       const tl = gsap.timeline();
       desktopTimelineRef.current = tl;
@@ -374,7 +385,6 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
     } else if (hasDesktopOpenedRef.current) {
       gsap.killTweensOf([shell, trigger, rail, items]);
 
-      const currentWidth = shell.getBoundingClientRect().width || 484;
       const collapsedWidth = 104;
 
       const tl = gsap.timeline({
@@ -433,7 +443,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
       desktopTimelineRef.current?.kill();
       desktopTimelineRef.current = null;
     };
-  }, [isDesktopExpanded]);
+  }, [isDesktopExpanded, calm]);
 
   // Mobile Sheet Motion (POLISH-NAV-05: vertical panel 520ms power3.out, items delayed 80ms w/ 45ms stagger; reverse close 420ms power2.inOut)
   useEffect(() => {
@@ -443,19 +453,20 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (prefersReduced) {
+    if (prefersReduced || !isCinematicEnabled() || calm) {
       setIsSheetVisible(isMenuOpen);
       return;
     }
 
     const items = sheet.querySelectorAll("nav > a, #mobile-menu-cta-wrapper");
+    const tl = gsap.timeline();
 
     if (isMenuOpen) {
       setIsSheetVisible(true);
-      gsap.killTweensOf([sheet, items]);
-      gsap.set(sheet, { opacity: 0, y: -10, scale: 0.95, transformOrigin: "top center" });
-
-      const tl = gsap.timeline();
+      if (!isSheetVisible) {
+        gsap.set(sheet, { opacity: 0, y: -10, scale: 0.95, transformOrigin: "top center" });
+        gsap.set(items, { opacity: 0, y: 8 });
+      }
       tl.to(sheet, {
         opacity: 1,
         y: 0,
@@ -463,9 +474,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         duration: 0.52, // 520ms deliberate opening
         ease: "power3.out",
       });
-      tl.fromTo(
+      tl.to(
         items,
-        { opacity: 0, y: 8 },
         {
           opacity: 1,
           y: 0,
@@ -476,11 +486,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         0.08 // 80ms delay
       );
     } else if (isSheetVisible) {
-      gsap.killTweensOf([sheet, items]);
-      const tl = gsap.timeline({
-        onComplete: () => {
-          setIsSheetVisible(false);
-        },
+      tl.eventCallback("onComplete", () => {
+        setIsSheetVisible(false);
       });
       tl.to(items, {
         opacity: 0,
@@ -501,7 +508,8 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
         0.06
       );
     }
-  }, [isMenuOpen, isSheetVisible]);
+    return () => { tl.kill(); };
+  }, [isMenuOpen, calm]);
 
   const activeTakeover = isTakeoverActive || takeoverMode;
   const isExpandedAny = isDesktopExpanded || isMenuOpen;
@@ -530,8 +538,17 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
   return (
     <header
       id="navbar-root"
-      className="fixed top-0 left-0 right-0 z-50 h-16 bg-transparent border-transparent shadow-none pointer-events-none transition-opacity duration-250"
+      data-calm-route={calm ? "" : undefined}
+      data-still={calm || !isCinematicEnabled() ? "" : undefined}
+      className="fixed top-0 left-0 right-0 z-50 h-[var(--header-height)] bg-transparent border-transparent shadow-none pointer-events-none transition-opacity duration-250"
     >
+      {isCinematicEnabled() && pathname === "/" && (
+        <svg className="logo-field" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+          <ellipse cx="500" cy="500" rx="240" ry="240" />
+          <path pathLength="1" d="M70 700 C260 700 248 430 463 430" />
+          <path pathLength="1" d="M930 260 C720 260 756 570 536 570" />
+        </svg>
+      )}
       {/* Full-Navbar Backdrop Blur Layer (POLISH-NAV-05 & Claude E1/E2) */}
       <div
         id="navbar-backdrop"
@@ -560,7 +577,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
             className="flex items-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
             aria-label="YCN Labs — home"
           >
-            <div id="navbar-logo-target" className="relative w-[44px] h-[36px] sm:w-[52px] sm:h-[42px] shrink-0">
+            <div id="navbar-logo-target" className="relative w-[120px] h-[94px] shrink-0">
               <div
                 id="navbar-logo-image"
                 className={`w-full h-full relative transition-opacity duration-300 ${
@@ -568,23 +585,27 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
                 }`}
               >
                 {/* Dark-letter logo on light canvas */}
-                <Image
-                  src="/brand/ycn-logo-light-transparent-448.png"
-                  alt=""
-                  fill
-                  priority
-                  sizes="(max-width: 640px) 44px, 52px"
-                  className="object-contain block dark:hidden"
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-light-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-light-720.webp"
+                    alt=""
+                    fill
+                    unoptimized
+                    className="object-contain block dark:hidden"
+                  />
+                </picture>
                 {/* White-letter logo on dark canvas */}
-                <Image
-                  src="/brand/ycn-logo-dark-transparent-448.png"
-                  alt=""
-                  fill
-                  priority
-                  sizes="(max-width: 640px) 44px, 52px"
-                  className="object-contain hidden dark:block"
-                />
+                <picture>
+                  <source media="(max-width: 639px)" srcSet="/brand/full-v1.1.0/web/logo-dark-480.webp" />
+                  <Image
+                    src="/brand/full-v1.1.0/web/logo-dark-720.webp"
+                    alt=""
+                    fill
+                    unoptimized
+                    className="object-contain hidden dark:block"
+                  />
+                </picture>
               </div>
             </div>
             <span id="navbar-brand-name" className="sr-only">
@@ -787,7 +808,7 @@ export function Header({ isTakeoverActive = false }: { isTakeoverActive?: boolea
             aria-hidden={!isMenuOpen ? "true" : undefined}
             inert={!isMenuOpen ? true : undefined}
             tabIndex={-1}
-            className={`fixed top-18 inset-x-4 max-w-sm mx-auto z-40 bg-[var(--bg-surface)]/95 rounded-2xl border border-[var(--border-subtle)] shadow-2xl backdrop-blur-md p-5 lg:hidden ${
+            className={`fixed top-[calc(var(--header-height)+8px)] inset-x-4 max-w-sm mx-auto z-40 bg-[var(--bg-surface)]/95 rounded-2xl border border-[var(--border-subtle)] shadow-2xl backdrop-blur-md p-5 lg:hidden ${
               isMenuOpen ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >

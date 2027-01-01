@@ -1,4 +1,5 @@
 import { MetadataRoute } from "next";
+import { workStudies } from "@/lib/ycn-work-studies";
 import { isStaging } from "@/lib/env/staging";
 import { isProductionBlogIndexable, publishedArticles } from "@/lib/ycn-growth-content";
 
@@ -12,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "",
     "/what-we-solve",
     "/work",
+    ...workStudies.map(({ slug }) => `/work/${slug}`),
     "/how-we-work",
     "/engineering",
     "/about",

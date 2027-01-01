@@ -195,6 +195,10 @@ export function ProjectBriefForm({
           ? paramStep
           : 1;
       const clamped = Math.min(TOTAL_STEPS, Math.max(1, candidate));
+      // A same-step jump to the first question also fires popstate. Leave
+      // native focus on its legend and preserve any validation errors.
+      if (clamped === 1 && window.location.hash === "#first-question" &&
+          formRef.current?.querySelector("#first-question")) return;
       setStep(clamped);
       setStepErrors({});
       setSubmitError(null);
@@ -233,6 +237,7 @@ export function ProjectBriefForm({
     }
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
+      if (url.hash === "#first-question") url.hash = "";
       url.searchParams.set("step", String(nextStep));
       window.history.pushState({ briefStep: nextStep }, "", url.toString());
     }
@@ -560,6 +565,7 @@ export function ProjectBriefForm({
       {step === 1 && (
         <FormOptionGroup
           name="businessType"
+          legendId="first-question"
           type="radio"
           legend={FORMS_COPY.brief.businessLegend}
           hint={FORMS_COPY.brief.businessHint}
@@ -977,7 +983,7 @@ export function ProjectBriefForm({
               type="button"
               aria-disabled="true"
               data-testid="form-preload-button"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm min-h-[44px] cursor-wait"
+              className="ycn-form-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm min-h-[44px] cursor-wait"
             >
               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
               <span>{FORMS_COPY.loadingButton}</span>
@@ -986,7 +992,7 @@ export function ProjectBriefForm({
             <button
               type="submit"
               data-testid="brief-next-button"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm shadow-xs hover:bg-[var(--action-blue-hover)] min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="ycn-form-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[var(--action-blue)] text-[var(--text-on-action)] font-semibold text-sm shadow-xs hover:bg-[var(--action-blue-hover)] min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <span>{returnToReview ? FORMS_COPY.backToReviewButton : FORMS_COPY.nextButton}</span>
             </button>

@@ -35,7 +35,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain('href="/what-we-solve"');
       expect(html).toContain("What We Solve");
       expect(html).not.toContain('href="/what-we-build"');
-      expect(html).toContain("YCN Labs — technology and software built around how businesses work.");
+      expect(html).toContain("YCN Labs — a founder-led software and web studio in Hyderabad, India.");
       expect(html).toContain("Software, engineered to hold up.");
       expect(html).toContain('href="/credits"');
       expect(html).toContain('href="/privacy"');
@@ -60,7 +60,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("A page, a shared sheet, or custom software?");
       expect(html).toContain("Sometimes the answer is a better spreadsheet.");
       expect(html).toContain("Start a Project");
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
     });
 
     it("contains zero unverified digital-marketing or cybersecurity claims", () => {
@@ -115,7 +115,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("What we need from you");
       expect(html).toContain("What if the plan changes?");
       expect(html).toContain("Start a Project");
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
       expect(html).toContain("Handover of domain access, accounts and documentation, as listed in your agreement.");
       expect(html).toContain("Fixes and support after launch, as written in your agreement.");
       expect(html).not.toContain("Post-launch warranty fixes");
@@ -130,13 +130,17 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
   });
 
   describe("5. /about Route", () => {
-    it("renders canonical H1, commitments, and no photo until one exists", () => {
+    it("renders canonical H1, commitments and one responsive 4:5 founder portrait", () => {
       const html = renderToString(<AboutPage />);
       expect(html).toContain("The work has someone accountable behind it.");
       expect(html).toContain("Four commitments we make to every client");
       expect(html).toContain("We care about clarity on the surface and engineering discipline underneath.");
       expect(html).toContain("We do not present concepts as client work or future capabilities as services already proven.");
-      expect(html).not.toContain("<img");
+      expect(html.match(/<img\b/g)).toHaveLength(1);
+      expect(html).toContain("aspect-[4/5]");
+      expect(html).toContain('alt="Yaseen Sayyad, founder of YCN Labs"');
+      expect(html).toContain('src="/founder/yaseen-320.webp"');
+      expect(html).toContain('/founder/yaseen-320.webp 1x, /founder/yaseen-640.webp 2x, /founder/yaseen-960.webp 3x');
     });
 
     it("does not invent quantitative team size, age, or false awards", () => {
@@ -160,7 +164,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("Before work starts, the agreement sets out plainly what you own and what is licensed.");
       expect(html).not.toContain("No proprietary lock-in");
       expect(html).toContain("The founder leads every project.");
-      expect(html).toContain("When a project needs more hands, we will bring in specialists");
+      expect(html).toContain("When a project needs more hands, we will bring in others to help");
       expect(html).not.toContain("Yaseen leads every project");
       expect(html).toContain("Tell us what you&#x27;re trying to make easier.");
       expect(html).not.toContain("Tell me what");
@@ -258,7 +262,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("We discuss scope and send a written quote before anyone commits to anything.");
       expect(html).not.toMatch(/fixed\s+(inr|price)/i);
       expect(html).toContain("hello@ycnlabs.com");
-      expect(html).toContain("+91 83412 26694");
+      expect(html).toContain("+91 85000 98868");
       expect(html).toContain("https://wa.me/918500098868");
       // Must not claim unverified response time guarantee per Claims register row 23
       expect(html).not.toContain("respond within one business day");
@@ -310,7 +314,7 @@ describe("Phase 6: Supporting Pages & Canonical Navigation", () => {
       expect(html).toContain("This path does not go anywhere.");
       expect(html).toContain('href="/"');
       expect(html).toContain('href="/work"');
-      expect(html).toContain('href="/contact"');
+      expect(html).toContain('href="/start"');
       expect(html).toContain("Start a Project");
     });
   });

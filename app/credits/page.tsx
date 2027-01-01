@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Asset Credits & Provenance — YCN Labs",
+  title: "Asset Credits & Provenance",
   description:
     "Licence disclosures, creative commons attributions, and source provenance for media assets used across YCN Labs.",
   alternates: {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function CreditsPage() {
   return (
-    <div className="py-12 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="pt-20 pb-12 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="max-w-3xl mb-12 space-y-3">
         <p className="type-kicker text-[var(--action-blue)]">
@@ -31,7 +31,10 @@ export default function CreditsPage() {
           Photos and video
         </p>
         <p className="type-copy-body text-[var(--text-secondary)]">
-          The pages do not currently show any third-party photos or video. The demonstration screens are drawn in code by YCN Labs, and the names in them are illustrative.
+          Apart from the founder portrait below, the pages do not currently show any third-party photos or video. The demonstration screens are drawn in code by YCN Labs, and the names in them are illustrative.
+        </p>
+        <p className="type-copy-body text-[var(--text-secondary)]">
+          Founder portrait: studio photograph of Yaseen Sayyad, with some AI-assisted edits.
         </p>
       </div>
 

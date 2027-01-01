@@ -465,7 +465,7 @@ describe("Staging & Production Fail-Closed Contact Isolation (Amendment 8)", () 
       expect(html).not.toContain("<form");
       expect(html).not.toContain("Send my enquiry");
       expect(html).toContain("hello@ycnlabs.com");
-      expect(html).toContain("+91 83412 26694");
+      expect(html).toContain("+91 85000 98868");
 
       const res = await POST(createValidRequest());
       const json = await res.json();

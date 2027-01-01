@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Phone, MessageCircle, Mail, FileCheck, ArrowRight } from "lucide-react";
+import { Phone, MessageCircle, Mail, FileCheck, ArrowDown, ArrowRight } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
 import { DIRECT_CHANNELS } from "@/lib/contact/channels";
 import {
@@ -10,7 +10,7 @@ import {
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "Start a Project — YCN Labs",
+  title: "Start a Project",
   description:
     "Tell us what is slow, lost or difficult in your business today. We'll tell you plainly what could help and what it would cost, before you commit to anything.",
   alternates: {
@@ -35,6 +35,11 @@ export default function ContactPage() {
           <p className={styles.heroLead}>
             Tell us what is slow, lost or difficult in your business today. We&apos;ll tell you plainly what could help and what it would cost, before you commit to anything.
           </p>
+          {formState.mode !== "production_unavailable" && (
+            <a className={styles.formJump} href="#first-question">
+              ENQUIRY FORM <ArrowDown size={16} aria-hidden="true" />
+            </a>
+          )}
         </div>
       </header>
 

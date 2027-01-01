@@ -4,7 +4,7 @@ import { ArrowUpRight, CheckCircle2, FileText, Smartphone, Laptop, Key, ShieldCh
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "How We Work — YCN Labs",
+  title: "How We Work",
   description:
     "From first conversation to a handover you can understand. Six clear steps from problem to delivery with a written scope and a quote in rupees before any work starts, and working previews.",
   alternates: {
@@ -114,7 +114,7 @@ export default function HowWeWorkPage() {
               Tell us what is difficult today. We will help you define the smallest useful first version.
             </p>
           </div>
-          <Link href="/contact" className={styles.ctaButton}>
+          <Link href="/start" className={styles.ctaButton}>
             Start a Project <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
           </Link>
         </section>

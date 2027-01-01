@@ -7,7 +7,7 @@ import { MotionHeroWords, MotionPageScope } from "@/components/motion/MotionPrim
 import styles from "@/components/inner/inner-pages.module.css";
 
 export const metadata: Metadata = {
-  title: "What We Solve — YCN Labs",
+  title: "What We Solve",
   description:
     "Pick the business problem that sounds familiar. We build websites, web apps, automation, admin systems, online stores and learning platforms.",
   alternates: {
@@ -77,7 +77,7 @@ export default function WhatWeSolvePage() {
               Tell us what is happening today in your business. We will suggest a practical first step.
             </p>
           </div>
-          <Link href="/contact" className={`${styles.ctaButton} ycn-v2-cta`}>
+          <Link href="/start" className={`${styles.ctaButton} ycn-v2-cta`}>
             Start a Project <ArrowUpRight size={16} strokeWidth={2} className="ycn-v2-arrow" aria-hidden="true" />
           </Link>
         </section>

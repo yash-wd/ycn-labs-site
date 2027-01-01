@@ -8,6 +8,7 @@ interface FormOptionGroupProps {
   name: string;
   type: "radio" | "checkbox";
   legend: string;
+  legendId?: string;
   hint: string;
   description?: string;
   options: readonly FormOption[];
@@ -27,6 +28,7 @@ export function FormOptionGroup({
   name,
   type,
   legend,
+  legendId,
   hint,
   description,
   options,
@@ -50,7 +52,11 @@ export function FormOptionGroup({
       aria-describedby={error && errorId ? errorId : undefined}
       className="space-y-2.5 border-0 p-0 m-0 scroll-mt-24"
     >
-      <legend className="block text-[14px] font-semibold text-[var(--text-primary)] font-sans leading-snug">
+      <legend
+        id={legendId}
+        tabIndex={legendId ? -1 : undefined}
+        className="block text-[14px] font-semibold text-[var(--text-primary)] font-sans leading-snug"
+      >
         {legend}{" "}
         <span className="font-normal text-xs text-[var(--text-secondary)]">
           — {hint}
